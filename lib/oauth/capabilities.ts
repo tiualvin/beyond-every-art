@@ -47,17 +47,7 @@ export function collectionCapabilities(
   })
 }
 
-/**
- * The publishing capability, which is not derived from anything.
- *
- * Every other row here is read off the plugin config precisely so it cannot
- * understate what a connector reaches. This one has no config to read: it is
- * not a collection operation (`posts.update` covers a draft edit and a publish
- * alike — that is why `refuseMcpPublish` exists at all) and it is not a tool.
- * So it is named once, here, and both the consent screen and the guard take it
- * from this module.
- */
-export const PUBLISH_CAPABILITY = `${PUBLISH_FIELD}.${PUBLISH_OPERATION}`
+export { PUBLISH_CAPABILITY } from '../mcp/api-keys'
 
 /** Custom tool names, which are individually grantable. */
 export function toolCapabilities(tools = mcpTools): string[] {

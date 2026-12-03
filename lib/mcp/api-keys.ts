@@ -95,6 +95,9 @@ export const PUBLISH_FIELD = 'publish'
 /** The single operation inside that group. */
 export const PUBLISH_OPERATION = 'live'
 
+/** The form value for the API key’s publishing capability. */
+export const PUBLISH_CAPABILITY = `${PUBLISH_FIELD}.${PUBLISH_OPERATION}`
+
 const publishCapability = {
   name: PUBLISH_FIELD,
   type: 'group' as const,
