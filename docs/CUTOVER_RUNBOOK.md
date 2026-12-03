@@ -158,9 +158,8 @@ on cutover day.
       be verified at all, because the `noindex` gate keeps it off on staging.
 - [x] ~~Verify a password-reset email is delivered.~~ **Not applicable.** No
       transactional provider is configured, by decision — nothing member-facing
-      sends mail, and an administrator lockout is recovered with
-      `pnpm bootstrap:admin` over SSH. [`EMAIL.md`](EMAIL.md) records what makes
-      that decision expire.
+      sends mail. Administrators
+      [recover locked accounts over SSH](EMAIL.md#recover-an-existing-administrator-over-ssh).
 
 ## Post-launch monitoring (first weeks)
 

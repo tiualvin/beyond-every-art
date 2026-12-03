@@ -827,9 +827,9 @@ For transactional messages:
 
 - A low-cost transactional provider; a Resend adapter is written and tested.
 - **Not configured, deliberately** — see [`EMAIL.md`](EMAIL.md). Nothing
-  member-facing sends mail yet, and an administrator lockout is recovered with
-  `pnpm bootstrap:admin` over SSH. The decision expires when the account model
-  lands.
+  member-facing sends mail yet. Administrators
+  [recover locked accounts over SSH](EMAIL.md#recover-an-existing-administrator-over-ssh).
+  The decision expires when the account model lands.
 
 For newsletters:
 
