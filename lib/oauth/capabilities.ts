@@ -8,7 +8,11 @@
 // `mcpPluginConfig` and `mcpTools`, and adding a collection there adds a row
 // here with no second edit.
 
-import { PUBLISH_FIELD, PUBLISH_OPERATION } from '../mcp/api-keys'
+import {
+  PUBLISH_CAPABILITY,
+  PUBLISH_FIELD,
+  PUBLISH_OPERATION,
+} from '../mcp/api-keys'
 import { mcpPluginConfig } from '../mcp/plugin'
 import { mcpTools } from '../mcp/tools'
 
@@ -47,7 +51,7 @@ export function collectionCapabilities(
   })
 }
 
-export { PUBLISH_CAPABILITY } from '../mcp/api-keys'
+export { PUBLISH_CAPABILITY }
 
 /** Custom tool names, which are individually grantable. */
 export function toolCapabilities(tools = mcpTools): string[] {
