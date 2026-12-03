@@ -212,9 +212,8 @@ discrepancy. Fix the root cause and re-run until it reports `"ok": true`.
       than configure a provider, the decision is to send no transactional mail
       for now: it reaches administrators only, since `Members` is not an
       authentication collection, the account model is not built, and the public
-      forms record rows without sending. An administrator lockout is recovered
-      with `pnpm bootstrap:admin` over SSH. [`EMAIL.md`](EMAIL.md) carries the
-      reasoning and what makes the decision expire.
+      forms record rows without sending. Administrators
+      [recover locked accounts over SSH](EMAIL.md#recover-an-existing-administrator-over-ssh).
 
 - [x] **Health** endpoint (`/health`) returns `status: ok`. Covered by
       `seo-and-health.spec.ts`, which asserts `{ status: 'ok', db: 'up' }`.

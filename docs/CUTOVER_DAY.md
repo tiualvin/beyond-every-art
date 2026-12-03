@@ -364,7 +364,6 @@ If something later makes an import necessary, it is `migrate:ghost` **and**
 - Stripe handover, before **cancelling** Ghost rather than before the flip.
   Re-check the account is still zero customers and zero subscriptions, and use
   `invoice.paid` rather than `invoice.payment_succeeded`.
-- Administrator password reset does not send mail, by decision. Recovery is
-  `docker compose run --rm migrate pnpm bootstrap:admin` over SSH. See
-  [`EMAIL.md`](EMAIL.md).
+- Administrator password reset does not send mail, by decision. Use the
+  [administrator recovery command over SSH](EMAIL.md#recover-an-existing-administrator-over-ssh).
 - The box wants a reboot: 37 updates, 18 of them ESM security. Not today.

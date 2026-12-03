@@ -156,6 +156,41 @@ const mcpHeaders = (token: string) => ({
   'Content-Type': 'application/json',
 })
 
+test('advertised OAuth registration and token URLs reach their handlers directly', async ({
+  request,
+}) => {
+  const discovery = await request.get(
+    '/.well-known/oauth-authorization-server',
+    {
+      maxRedirects: 0,
+    },
+  )
+  expect(discovery.status()).toBe(200)
+  const metadata = await discovery.json()
+  const registrationUrl = new URL(metadata.registration_endpoint)
+  const tokenUrl = new URL(metadata.token_endpoint)
+  expect(registrationUrl.origin).toBe(ISSUER)
+  expect(tokenUrl.origin).toBe(ISSUER)
+
+  // Handler-specific validation errors prove the requests arrived without a
+  // redirect, without creating any client or grant records.
+  const registration = await request.post(registrationUrl.href, {
+    data: { redirect_uris: ['http://evil.test/cb'] },
+    maxRedirects: 0,
+  })
+  expect(registration.status(), registrationUrl.href).toBe(400)
+  expect(await registration.json()).toMatchObject({
+    error: 'invalid_redirect_uri',
+  })
+
+  const exchange = await request.post(tokenUrl.href, {
+    form: { grant_type: 'authorization_code', resource: `${ISSUER}/other` },
+    maxRedirects: 0,
+  })
+  expect(exchange.status(), tokenUrl.href).toBe(400)
+  expect(await exchange.json()).toMatchObject({ error: 'invalid_target' })
+})
+
 test.describe('OAuth authorization server', () => {
   // Serial, with a single sign-in shared by every test that needs one.
   //
@@ -224,7 +259,6 @@ test.describe('OAuth authorization server', () => {
     expect(server.status()).toBe(200)
     const metadata = await server.json()
     expect(metadata.issuer).toBe(ISSUER)
-    expect(metadata.registration_endpoint).toBe(`${ISSUER}/oauth/register`)
     expect(metadata.code_challenge_methods_supported).toEqual(['S256'])
   })
 

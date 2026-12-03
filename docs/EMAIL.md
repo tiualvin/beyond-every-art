@@ -45,16 +45,24 @@ accounts collection. The newsletter and app-waitlist server actions write rows
 and send nothing. So the only mail the application would send is Payload's
 **administrator** password reset and verification.
 
-And an administrator lockout has a recovery path that does not need email:
+### Recover an existing administrator over SSH
+
+From an interactive SSH session on the VPS, run this in the deployment
+checkout with its current `migrate` image:
 
 ```bash
-docker compose run --rm migrate pnpm bootstrap:admin
+docker compose run --rm migrate pnpm recover:admin
 ```
 
-with `PAYLOAD_BOOTSTRAP_EMAIL`, `PAYLOAD_BOOTSTRAP_NAME` and
-`PAYLOAD_BOOTSTRAP_PASSWORD` set. The password must be at least 14 characters
-and mix three of the four character classes; `validateBootstrapPassword` in
-`scripts/bootstrap-admin.ts` enforces it.
+Enter the existing administrator's email, verify the account shown, and type
+`yes`. Enter the new password twice at the hidden prompts. Keep the terminal
+attached. If running the command directly through SSH, allocate a terminal
+with `ssh -t`.
+
+The command updates the password and clears the account's login lockout in one
+transaction. It refuses missing users and users without the administrator
+role. Use the separate `pnpm bootstrap:admin` command to create the first
+administrator on an empty database.
 
 **Anyone locking themselves out of Payload needs SSH to get back in.** That is
 the whole cost of this decision, and it is acceptable while the administrators

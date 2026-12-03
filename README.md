@@ -38,6 +38,8 @@ The command creates exactly one administrator and refuses to run once any user
 exists. Remove the bootstrap values from your environment immediately afterward.
 Additional accounts must be created by an administrator in Payload Admin.
 
+For an existing administrator, see [Recover an existing administrator over SSH](docs/EMAIL.md#recover-an-existing-administrator-over-ssh).
+
 ## Editorial roles
 
 - Administrators manage accounts, all editorial collections, migration member
