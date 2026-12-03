@@ -1,11 +1,7 @@
 // `@types/node` describes a Node release; this project runs a specific one.
 //
-// Dependabot offered 26.2.0 while every runtime here is Node 20 — `.nvmrc`,
-// all four Dockerfile stages, all three CI jobs, and the `engines` floor. Types
-// that far ahead of the runtime accept `node:` APIs added after Node 20, which
-// then compile cleanly and throw in production. That is the failure the CI
-// workflow already warns about in another form: something that "passed here and
-// broke the Docker build".
+// Types ahead of the deployed runtime can accept newer Node APIs that compile
+// cleanly and then throw in production.
 //
 // So the major is held level with the runtime rather than moved forward, and
 // this test is what notices when the two drift apart — in either direction. If
@@ -42,16 +38,19 @@ describe('@types/node tracks the Node this project runs', () => {
 
   it('matches the engines floor and every CI job', () => {
     expect(major(packageJson.engines.node)).toBe(runtime)
-    for (const line of read('.github/workflows/ci.yml').matchAll(
-      /node-version:\s*(\d+)/g,
-    )) {
-      expect(Number(line[1])).toBe(runtime)
+    for (const workflow of ['ci', 'audit']) {
+      const jobs = read(`.github/workflows/${workflow}.yml`).matchAll(
+        /node-version:\s*(\d+)/g,
+      )
+      for (const job of jobs) expect(Number(job[1])).toBe(runtime)
     }
   })
 
-  it('matches every stage of the Dockerfile', () => {
-    const images = [...read('Dockerfile').matchAll(/FROM node:(\d+)/g)]
-    expect(images.length).toBeGreaterThan(0)
-    for (const image of images) expect(Number(image[1])).toBe(runtime)
+  it('matches the application and backup images', () => {
+    for (const file of ['Dockerfile', 'docker/backup/Dockerfile']) {
+      const images = [...read(file).matchAll(/FROM node:(\d+)/g)]
+      expect(images.length).toBeGreaterThan(0)
+      for (const image of images) expect(Number(image[1])).toBe(runtime)
+    }
   })
 })

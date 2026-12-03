@@ -26,8 +26,8 @@
 //
 // Scripts run through `tsx` do not need this: its CLI registers the loader
 // before anything is imported, and `migrate:ghost`, which loads the same
-// config, ran 8 times in 8 under the same conditions. Node 22 does not need it
-// either (the same CLI ran every time there), but every runtime here is Node 20.
+// config, ran 8 times in 8 under the same conditions. Keep the explicit
+// resolution while the migration wrapper is shared across environments.
 
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'

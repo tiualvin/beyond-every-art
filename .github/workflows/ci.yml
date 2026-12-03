@@ -36,7 +36,7 @@ jobs:
         with: { run_install: false }
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Poppler and qpdf, which publication processing runs. The tests in
@@ -309,7 +309,7 @@ jobs:
         with: { run_install: false }
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium

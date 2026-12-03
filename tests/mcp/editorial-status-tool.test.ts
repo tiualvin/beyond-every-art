@@ -1,5 +1,6 @@
 import type { PayloadRequest } from 'payload'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { mcpTools } from '../../lib/mcp/tools'
 
@@ -118,8 +119,8 @@ describe('editorialStatus', () => {
 
   it('bounds the window', () => {
     const { days } = tool().parameters
-    expect(days.safeParse(90).success).toBe(true)
-    expect(days.safeParse(91).success).toBe(false)
-    expect(days.safeParse(0).success).toBe(false)
+    expect(z.safeParse(days, 90).success).toBe(true)
+    expect(z.safeParse(days, 91).success).toBe(false)
+    expect(z.safeParse(days, 0).success).toBe(false)
   })
 })

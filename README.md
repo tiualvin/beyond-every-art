@@ -4,7 +4,7 @@ Migration-first Next.js and Payload CMS foundation for moving Beyond Every Art f
 
 ## Local setup
 
-1. Install Node 20 and enable Corepack: `corepack enable`.
+1. Install Node 24 LTS and enable Corepack: `corepack enable`.
 2. Copy `.env.example` to `.env` and replace the development secret.
 3. Start PostgreSQL: `docker compose up -d postgres`.
 4. Install dependencies: `pnpm install` (commit the generated `pnpm-lock.yaml`).
