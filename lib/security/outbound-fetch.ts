@@ -1,7 +1,6 @@
 // Fetching a URL that somebody else chose.
 //
-// This exists for one tool — `uploadMediaFromUrl` — and it is the reason that
-// tool took a second pass to write. "Download the image at this address" reads
+// Used by the URL and native-file image upload tools. "Download the image at this address" reads
 // like a one-liner and is the classic server-side request forgery primitive:
 // the address is chosen by the caller, the request is made by the server, and
 // the server sits inside a private network with a database, a metadata service
@@ -71,7 +70,7 @@ function isPublicIPv4(address: string): boolean {
     return false
   }
 
-  const [a, b] = parts
+  const [a, b, c] = parts
 
   if (a === 0) return false // "this network"
   if (a === 10) return false // RFC 1918
@@ -80,7 +79,7 @@ function isPublicIPv4(address: string): boolean {
   if (a === 172 && b >= 16 && b <= 31) return false // RFC 1918
   if (a === 192 && b === 168) return false // RFC 1918
   if (a === 100 && b >= 64 && b <= 127) return false // CGNAT
-  if (a === 192 && b === 0) return false // IETF protocol assignments
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false // IETF protocol assignments
   if (a === 198 && (b === 18 || b === 19)) return false // benchmarking
   if (a === 198 && b === 51) return false // TEST-NET-2
   if (a === 203 && b === 0) return false // TEST-NET-3
@@ -91,25 +90,18 @@ function isPublicIPv4(address: string): boolean {
 
 /** Whether an IPv6 address is public, including the v4 it may embed. */
 function isPublicIPv6(address: string): boolean {
-  const value = address
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0]
+  if (address.includes('%')) return false
+  const value = new URL(`https://[${address}]`).hostname.slice(1, -1)
 
-  // An IPv4-mapped or IPv4-compatible address is an IPv4 address wearing a hat.
-  // `::ffff:127.0.0.1` is loopback, and checking it as "some IPv6 string" would
-  // wave it straight through.
-  const embedded = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(value)
-  if (embedded) return isPublicIPv4(embedded[1])
+  const mapped = /^::ffff:([a-f0-9]+):([a-f0-9]+)$/.exec(value)
+  if (mapped) {
+    const high = parseInt(mapped[1], 16)
+    const low = parseInt(mapped[2], 16)
+    return isPublicIPv4([high >> 8, high & 255, low >> 8, low & 255].join('.'))
+  }
 
-  if (value === '::' || value === '::1') return false
-  if (/^f[cd]/.test(value)) return false // unique local, fc00::/7
-  if (/^fe[89ab]/.test(value)) return false // link-local, fe80::/10
-  if (value.startsWith('ff')) return false // multicast
-  if (value.startsWith('64:ff9b')) return false // NAT64, wraps IPv4
-  if (value.startsWith('2002:')) return false // 6to4, wraps IPv4
-
-  return true
+  // Only global unicast, excluding Teredo and 6to4 transition addresses.
+  return /^[23][a-f0-9]{3}:/.test(value) && !/^(2001:0?:|2002:)/.test(value)
 }
 
 export function isPublicAddress(address: string): boolean {
@@ -120,7 +112,14 @@ export function isPublicAddress(address: string): boolean {
 }
 
 /** Rejections a model can act on, rather than a generic failure. */
-export class OutboundFetchError extends Error {}
+export class OutboundFetchError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message)
+  }
+}
 
 /**
  * Validates the scheme and resolves the host, returning the addresses to pin.
@@ -177,6 +176,7 @@ function requestOnce(
   url: URL,
   address: string,
   maxBytes: number,
+  signal: AbortSignal,
 ): Promise<{
   bytes: Buffer
   contentType: string | null
@@ -186,10 +186,12 @@ function requestOnce(
   const options: RequestOptions = {
     headers: {
       // Named so an operator reading their own access log knows what called.
-      'User-Agent': 'beyond-every-art-mcp/1.0 (+uploadMediaFromUrl)',
+      'User-Agent': 'beyond-every-art-mcp/1.0',
       Accept: 'image/png,image/jpeg,image/webp',
     },
-    host: url.hostname,
+    agent: false,
+    host: url.hostname.replace(/^\[|\]$/g, ''),
+    family: isIP(address),
     // The pin. TLS still validates the certificate against `servername`, so
     // connecting by address does not weaken verification.
     lookup: (_hostname, _opts, callback) => {
@@ -201,8 +203,7 @@ function requestOnce(
     method: 'GET',
     path: `${url.pathname}${url.search}`,
     port: url.port || 443,
-    servername: url.hostname,
-    timeout: TIMEOUT_MS,
+    signal,
   }
 
   return new Promise((resolve, reject) => {
@@ -210,9 +211,8 @@ function requestOnce(
       const status = res.statusCode ?? 0
       const location = res.headers.location ?? null
 
-      // A redirect carries no bytes worth keeping.
-      if (status >= 300 && status < 400) {
-        res.resume()
+      if (status !== 200) {
+        res.destroy()
         resolve({ bytes: Buffer.alloc(0), contentType: null, location, status })
         return
       }
@@ -259,14 +259,12 @@ function requestOnce(
       res.on('error', reject)
     })
 
-    req.on('timeout', () => {
-      req.destroy()
-      reject(new OutboundFetchError('The image took too long to download.'))
-    })
-    req.on('error', (error) =>
+    req.on('error', () =>
       reject(
         new OutboundFetchError(
-          `The image could not be downloaded: ${error.message}`,
+          signal.aborted
+            ? 'The image took too long to download.'
+            : 'The image could not be downloaded.',
         ),
       ),
     )
@@ -281,17 +279,50 @@ function requestOnce(
 export async function fetchPublicBytes(
   rawUrl: string,
   maxBytes: number,
+  options: { httpsPortOnly?: boolean } = {},
 ): Promise<FetchedBytes> {
   let url: URL
   try {
     url = new URL(rawUrl)
   } catch {
-    throw new OutboundFetchError(`\`${rawUrl}\` is not a valid URL.`)
+    throw new OutboundFetchError('The download address is not a valid URL.')
   }
 
+  const controller = new AbortController()
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new OutboundFetchError('The image took too long to download.'))
+    }, TIMEOUT_MS)
+  })
+
+  try {
+    return await Promise.race([
+      download(url, maxBytes, controller.signal, options.httpsPortOnly),
+      timeout,
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function download(
+  initialUrl: URL,
+  maxBytes: number,
+  signal: AbortSignal,
+  httpsPortOnly = false,
+): Promise<FetchedBytes> {
+  let url = initialUrl
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    if (url.username || url.password || (httpsPortOnly && url.port)) {
+      throw new OutboundFetchError(
+        'The download address uses unsupported credentials or port.',
+      )
+    }
     const [address] = await resolvePublicHost(url)
-    const response = await requestOnce(url, address, maxBytes)
+    signal.throwIfAborted()
+    const response = await requestOnce(url, address, maxBytes, signal)
 
     if (response.status >= 300 && response.status < 400) {
       if (!response.location) {
@@ -316,6 +347,7 @@ export async function fetchPublicBytes(
     if (response.status !== 200) {
       throw new OutboundFetchError(
         `${url.host} answered ${response.status} rather than serving an image.`,
+        response.status,
       )
     }
 

@@ -62,6 +62,8 @@ import {
   type EditorState,
   type MarkdownCollection,
 } from './markdown'
+import { getMissingFeaturedImages } from './featured-image-backlog'
+import { uploadGeneratedImage } from './generated-image'
 import { decodeImageUpload, vetImageBytes } from './upload'
 import { mayPublishThrough } from './publish-guard'
 import { resolvePublishAt } from './publish-time'
@@ -2187,6 +2189,8 @@ const articleTools: McpTool[] = [
         ),
     },
   },
+  uploadGeneratedImage,
+  getMissingFeaturedImages,
   {
     description:
       'Publish an article as its newest version — the latest draft, exactly as ' +

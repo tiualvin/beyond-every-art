@@ -26,6 +26,11 @@ overrides:
   sass@1.77.4>chokidar: ^4.0.3
   '@payloadcms/plugin-cloud-storage>find-node-modules': '-'
 
+patchedDependencies:
+  '@payloadcms/plugin-mcp@3.90.2':
+    hash: eaa81dcbd11618b9de6a0fc7776aa1afe254de12d2ddf32d58cfc3a197616465
+    path: patches/@payloadcms__plugin-mcp@3.90.2.patch
+
 importers:
 
   .:
@@ -41,7 +46,7 @@ importers:
         version: 3.90.2(@types/react@19.3.0)(graphql@16.14.2)(monaco-editor@0.56.0)(next@15.5.28(@playwright/test@1.64.0)(@types/node@24.19.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.77.4))(payload@3.90.2(graphql@16.14.2)(typescript@5.9.3))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3)
       '@payloadcms/plugin-mcp':
         specifier: 3.90.2
-        version: 3.90.2(next@15.5.28(@playwright/test@1.64.0)(@types/node@24.19.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.77.4))(payload@3.90.2(graphql@16.14.2)(typescript@5.9.3))
+        version: 3.90.2(patch_hash=eaa81dcbd11618b9de6a0fc7776aa1afe254de12d2ddf32d58cfc3a197616465)(next@15.5.28(@playwright/test@1.64.0)(@types/node@24.19.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.77.4))(payload@3.90.2(graphql@16.14.2)(typescript@5.9.3))
       '@payloadcms/richtext-lexical':
         specifier: 3.90.2
         version: 3.90.2(@faceless-ui/modal@3.0.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@faceless-ui/scroll-info@2.0.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@payloadcms/next@3.90.2(@types/react@19.3.0)(graphql@16.14.2)(monaco-editor@0.56.0)(next@15.5.28(@playwright/test@1.64.0)(@types/node@24.19.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.77.4))(payload@3.90.2(graphql@16.14.2)(typescript@5.9.3))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(@types/react@19.3.0)(monaco-editor@0.56.0)(next@15.5.28(@playwright/test@1.64.0)(@types/node@24.19.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.77.4))(payload@3.90.2(graphql@16.14.2)(typescript@5.9.3))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3)(yjs@13.6.31)
@@ -5419,7 +5424,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/plugin-mcp@3.90.2(next@15.5.28(@playwright/test@1.64.0)(@types/node@24.19.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.77.4))(payload@3.90.2(graphql@16.14.2)(typescript@5.9.3))':
+  '@payloadcms/plugin-mcp@3.90.2(patch_hash=eaa81dcbd11618b9de6a0fc7776aa1afe254de12d2ddf32d58cfc3a197616465)(next@15.5.28(@playwright/test@1.64.0)(@types/node@24.19.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.77.4))(payload@3.90.2(graphql@16.14.2)(typescript@5.9.3))':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.1(zod@4.6.7)
       '@types/json-schema': 7.0.15

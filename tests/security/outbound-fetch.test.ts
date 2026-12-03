@@ -61,6 +61,7 @@ describe('isPublicAddress', () => {
   // waves loopback straight through, which is the bypass this catches.
   it.each([
     '::ffff:127.0.0.1',
+    '::ffff:7f00:1',
     '::ffff:169.254.169.254',
     '::ffff:10.0.0.1',
     '::127.0.0.1',

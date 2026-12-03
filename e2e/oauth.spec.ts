@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
-import { PUBLISH_CAPABILITY } from '../lib/oauth/capabilities'
+import { PUBLISH_CAPABILITY } from '../lib/mcp/api-keys'
 
 import { fixtures } from './fixtures'
 

@@ -161,26 +161,28 @@ all.
 
 Written for this project, because the generated ones cannot do the job:
 
-| Tool                    | Does                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `draftArticle`          | Creates a post from Markdown, always as a draft. Resolves tag and author slugs, refuses unknown ones. The `ghostID` is autofilled by the collection.                                                                                                                                                                                  |
-| `readArticleMarkdown`   | Reads a post back as Markdown, including the draft body, with each module as a marker line and its contents in `blocks`. Says so when the page renders from `legacyHTML`.                                                                                                                                                             |
-| `readLegacyHtml`        | Read-only. A migrated post's Ghost HTML exactly as stored, a page at a time — or, given text as a reader sees it, each match as the stored HTML it spans, with context, its heading and whether it is unique. Refused where the page renders from the rich-text body.                                                                 |
-| `listArticleVersions`   | Lists a post's saved versions, newest first — id, time, title, status and a 100-character snippet each, never a body.                                                                                                                                                                                                                 |
-| `readArticleVersion`    | Reads one saved version in exactly the shape `readArticleMarkdown` returns the draft. Read-only.                                                                                                                                                                                                                                      |
-| `restoreArticleVersion` | Reverts a post's body, or its whole article, to a saved version — as a draft, overwriting rather than merging. Has a dry run and an undo.                                                                                                                                                                                             |
-| `updateArticleMarkdown` | Replaces a body from Markdown, saved as a draft. Puts each marked module back as it was; reports which were kept and which removed.                                                                                                                                                                                                   |
-| `editLegacyHtml`        | Exact find-and-replace edits to a migrated post's Ghost HTML, saved as a draft, all or none. New markup is links, `em`, `strong`, `i` and `b` only; a link to this site must name a live or scheduled article. Has a dry run. See [Editing a migrated article](#editing-a-migrated-article).                                          |
-| `convertLegacyArticle`  | Converts one migrated post from its Ghost HTML into the rich-text body, so the module tools work on it. Dry run by default, with a report; saves a draft only when nothing is refused. See [Converting a migrated article](#converting-a-migrated-article).                                                                           |
-| `setKeyFactsBlock`      | Sets an article's key facts card — label and value pairs — in place, or under a named body heading. Saved as a draft; the rest of the body is untouched.                                                                                                                                                                              |
-| `setFAQBlock`           | Sets an article's FAQ — questions with Markdown answers — in place, under a named body heading, or in place of a Markdown FAQ section. Saved as a draft; the rest of the body is untouched.                                                                                                                                           |
-| `setTableBlock`         | Sets a comparison table — caption, header row, rows with inline-Markdown cells — by key, in a named section, or read from the Markdown table under a heading. Saved as a draft; the rest of the body is untouched.                                                                                                                    |
-| `uploadMedia`           | Adds an image to the Media library from base64 and returns its id, for `updatePosts` to set as a `featuredImage`.                                                                                                                                                                                                                     |
-| `uploadMediaFromUrl`    | The same, from an https address the server fetches itself. The only one of the two that works from a phone or a scheduled run.                                                                                                                                                                                                        |
-| `publishArticle`        | Publishes a post as its newest version, in place, or schedules one that is not live — `"now"` or a zoned time ahead. Never moves a live article's date, slug or canonical URL; refuses to backdate. Has a dry run. Needs an administrator's key or a connector granted publishing.                                                    |
-| `editorialStatus`       | Read-only. What is scheduled in the next days and what went live in the last, each with its address; and what is saved but not out — live or scheduled articles whose newest version is an unpublished draft, and drafts whose date has passed. The same lists as the admin dashboard.                                                |
-| `saveTranslation`       | Writes the translation of an existing article into one language (`es`, `id`, `de`), as a draft in that language only. Refuses `en`; checks afterwards that English came back unchanged. Keeps block markers — from the translation if it has the module, else copied from English to be translated. Sets per-language image alt text. |
-| `translationStatus`     | Read-only. For each article, newest first: whether each language's translation is published, scheduled, a draft or missing, its address, and whether English was republished since the translation was made.                                                                                                                          |
+| Tool                       | Does                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draftArticle`             | Creates a post from Markdown, always as a draft. Resolves tag and author slugs, refuses unknown ones. The `ghostID` is autofilled by the collection.                                                                                                                                                                                  |
+| `readArticleMarkdown`      | Reads a post back as Markdown, including the draft body, with each module as a marker line and its contents in `blocks`. Says so when the page renders from `legacyHTML`.                                                                                                                                                             |
+| `readLegacyHtml`           | Read-only. A migrated post's Ghost HTML exactly as stored, a page at a time — or, given text as a reader sees it, each match as the stored HTML it spans, with context, its heading and whether it is unique. Refused where the page renders from the rich-text body.                                                                 |
+| `listArticleVersions`      | Lists a post's saved versions, newest first — id, time, title, status and a 100-character snippet each, never a body.                                                                                                                                                                                                                 |
+| `readArticleVersion`       | Reads one saved version in exactly the shape `readArticleMarkdown` returns the draft. Read-only.                                                                                                                                                                                                                                      |
+| `restoreArticleVersion`    | Reverts a post's body, or its whole article, to a saved version — as a draft, overwriting rather than merging. Has a dry run and an undo.                                                                                                                                                                                             |
+| `updateArticleMarkdown`    | Replaces a body from Markdown, saved as a draft. Puts each marked module back as it was; reports which were kept and which removed.                                                                                                                                                                                                   |
+| `editLegacyHtml`           | Exact find-and-replace edits to a migrated post's Ghost HTML, saved as a draft, all or none. New markup is links, `em`, `strong`, `i` and `b` only; a link to this site must name a live or scheduled article. Has a dry run. See [Editing a migrated article](#editing-a-migrated-article).                                          |
+| `convertLegacyArticle`     | Converts one migrated post from its Ghost HTML into the rich-text body, so the module tools work on it. Dry run by default, with a report; saves a draft only when nothing is refused. See [Converting a migrated article](#converting-a-migrated-article).                                                                           |
+| `setKeyFactsBlock`         | Sets an article's key facts card — label and value pairs — in place, or under a named body heading. Saved as a draft; the rest of the body is untouched.                                                                                                                                                                              |
+| `setFAQBlock`              | Sets an article's FAQ — questions with Markdown answers — in place, under a named body heading, or in place of a Markdown FAQ section. Saved as a draft; the rest of the body is untouched.                                                                                                                                           |
+| `setTableBlock`            | Sets a comparison table — caption, header row, rows with inline-Markdown cells — by key, in a named section, or read from the Markdown table under a heading. Saved as a draft; the rest of the body is untouched.                                                                                                                    |
+| `uploadMedia`              | Adds an image to the Media library from base64 and returns its id, for `updatePosts` to set as a `featuredImage`.                                                                                                                                                                                                                     |
+| `uploadMediaFromUrl`       | The same, from an https address the server fetches itself. The only one of the two that works from a phone or a scheduled run.                                                                                                                                                                                                        |
+| `uploadGeneratedImage`     | Accepts a native ChatGPT file reference, creates AI-marked media, and optionally assigns it as a post's featured image.                                                                                                                                                                                                               |
+| `getMissingFeaturedImages` | Lists posts without featured images by publishing status and locale, with pagination and a backlog total.                                                                                                                                                                                                                             |
+| `publishArticle`           | Publishes a post as its newest version, in place, or schedules one that is not live — `"now"` or a zoned time ahead. Never moves a live article's date, slug or canonical URL; refuses to backdate. Has a dry run. Needs an administrator's key or a connector granted publishing.                                                    |
+| `editorialStatus`          | Read-only. What is scheduled in the next days and what went live in the last, each with its address; and what is saved but not out — live or scheduled articles whose newest version is an unpublished draft, and drafts whose date has passed. The same lists as the admin dashboard.                                                |
+| `saveTranslation`          | Writes the translation of an existing article into one language (`es`, `id`, `de`), as a draft in that language only. Refuses `en`; checks afterwards that English came back unchanged. Keeps block markers — from the translation if it has the module, else copied from English to be translated. Sets per-language image alt text. |
+| `translationStatus`        | Read-only. For each article, newest first: whether each language's translation is published, scheduled, a draft or missing, its address, and whether English was republished since the translation was made.                                                                                                                          |
 
 ### Translations
 
@@ -1407,6 +1409,88 @@ looks broken.
 
 This section previously said ChatGPT was out of reach because it required OAuth
 and none existed. Both halves of that have since stopped being true.
+
+### Native ChatGPT featured images
+
+`getMissingFeaturedImages({ status: "live", limit: 5, page: 1 })` gives the
+next five published articles missing a featured image. It returns each
+article's ID, title, slug, excerpt, effective publishing status and date,
+URL, and `hasFeaturedImage`. `totalRemaining` counts all matches for the
+selected status and locale, including the current page. The default status
+`all` lists live, then scheduled, then draft articles. Sort within a status
+with `sort: "asc"` or `"desc"` (default), and choose a `limit` from 1 to 100
+(default 20) and a one-based `page`. For `locale: "es"`, `"id"`, or `"de"`,
+the list uses that edition's text and publishing state without English
+fallback. Scheduled translations become live when both publication dates
+have arrived. Draft URLs are prospective.
+
+`uploadGeneratedImage` takes a ChatGPT-provided `file` and required descriptive
+`alt`. Provide `postId` or the article's English `slug` to assign it. Use the ID
+from a localized backlog. Other options are `filename` (derived from the
+article slug or alt text by default), `caption`, `credit` (defaults to
+“AI-generated illustration”), `assignFeaturedImage` (defaults to `true`),
+`overwrite` (defaults to `false`), and `dryRun` (defaults to `false`).
+Set `assignFeaturedImage: false` to upload media alone. A dry run checks the
+target and existing cover without downloading or writing.
+
+For example, in a ChatGPT conversation with the plugin enabled:
+
+> Find the next five published articles without featured images. Generate a
+> relevant illustration for each with ChatGPT's built-in image generator.
+> Send each image to uploadGeneratedImage using its native file reference,
+> the matching article ID, and descriptive alt text. Keep any cover already
+> assigned and confirm the media ID for each successful assignment.
+
+The tool descriptor declares `_meta["openai/fileParams"] = ["file"]`. ChatGPT
+supplies the required `file_id` and temporary HTTPS `download_url` and may
+supply `mime_type` and `file_name`. The download is limited to 8 MB and 10
+seconds across DNS, connections, and redirects. PNG, JPEG and WebP are
+validated and decoded with a 24 megapixel ceiling, then Payload generates
+its usual image sizes and stores them in the configured media backend. If
+the link expires, select the image again for a fresh native reference.
+Retries for the same editor, file ID, and article can reuse the media
+already saved. If a cover or working revision changes during assignment,
+review the article before retrying. A saved media item remains available
+for another assignment attempt.
+
+Assignment updates only the shared `featuredImage` relationship on the stored
+article and its latest version. An existing cover on either is protected
+unless `overwrite: true`. A live article can appear in the backlog if the live
+cover is missing and a pending draft already has one. Publication status, dates, bodies, metadata and
+translation content stay as saved. All editions share this cover. The media
+alt text and caption are initially saved in English. Add localized media
+text through the normal translation workflow.
+
+**Permissions and rollout**
+
+1. Apply the `add_native_image_tools` migration before replacing app containers.
+   The normal CI deployment runs migrations first. Keep `MCP_ENABLED=1` and
+   the existing API-key or OAuth settings for `/api/mcp`.
+2. Enable the two tool capabilities on the key or OAuth grant used by
+   ChatGPT. The backlog capability follows existing `posts.find` grants and
+   respects Payload post read access. The upload capability defaults off
+   for new and existing credentials and requires an editor or administrator.
+   It permits a cover-only edit to a live or scheduled article. The
+   separate “Publish to the live site” permission is for publication
+   transitions and is unnecessary for this tool.
+3. Refresh the plugin's tool list or run **Scan Tools** again, depending on
+   the ChatGPT workspace controls. Reconnect or reauthorize if the existing
+   OAuth grant lacks the tools, then refresh using that grant. Confirm both
+   tools appear before testing with a disposable article on staging. See
+   [OpenAI's custom MCP setup guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+
+**Host requirement and fallback**
+
+OpenAI documents native MCP file inputs, but its Plugins reference does not
+guarantee that a built-in image generation result is selectable as a native
+tool input in every ChatGPT host or workspace. Verify this handoff in the
+intended ChatGPT workspace. If an image is available in ChatGPT's file
+picker, select it there to authorize the transfer. If generated images are
+unavailable to the plugin, the workflow can still list the backlog. It
+cannot send those image bytes automatically in that session. Existing
+`uploadMediaFromUrl` and `uploadMedia` remain available to clients that already
+have an approved HTTPS image source or the image bytes. See the
+[OpenAI Plugins file API reference](https://developers.openai.com/plugins/reference#define-file-inputs).
 
 ## Risks and non-goals
 

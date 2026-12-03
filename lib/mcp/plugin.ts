@@ -100,7 +100,7 @@ export const mcpPluginConfig: MCPPluginConfig = {
     },
     media: {
       description:
-        'Images. Use `uploadMedia` to add one — the generated create tool ' +
+        'Images. Use `uploadGeneratedImage` for a native ChatGPT file or `uploadMedia` for base64. The generated create tool ' +
         'cannot carry a file, so a document made through it would have no ' +
         'image attached. Editing and deleting stay in the admin panel.',
       enabled: { find: true },

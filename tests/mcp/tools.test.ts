@@ -41,6 +41,8 @@ describe('mcpTools', () => {
       'setTableBlock',
       'uploadMedia',
       'uploadMediaFromUrl',
+      'uploadGeneratedImage',
+      'getMissingFeaturedImages',
       'publishArticle',
       'editorialStatus',
       'saveTranslation',
