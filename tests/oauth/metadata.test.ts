@@ -52,9 +52,10 @@ describe('authorizationServerMetadata', () => {
   const metadata = authorizationServerMetadata(ORIGIN)
 
   it('advertises the endpoints that exist', () => {
-    expect(metadata.authorization_endpoint).toBe(`${ORIGIN}/oauth/authorize`)
-    expect(metadata.token_endpoint).toBe(`${ORIGIN}/oauth/token`)
-    expect(metadata.registration_endpoint).toBe(`${ORIGIN}/oauth/register`)
+    expect(metadata.authorization_endpoint).toBe(`${ORIGIN}/oauth/authorize/`)
+    expect(metadata.token_endpoint).toBe(`${ORIGIN}/oauth/token/`)
+    expect(metadata.registration_endpoint).toBe(`${ORIGIN}/oauth/register/`)
+    expect(metadata.revocation_endpoint).toBe(`${ORIGIN}/oauth/revoke/`)
   })
 
   // Each of these absences is a decision. Advertising them would invite a

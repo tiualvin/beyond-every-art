@@ -58,10 +58,11 @@ export function protectedResourceMetadata(origin: string) {
 export function authorizationServerMetadata(origin: string) {
   return {
     issuer: origin,
-    authorization_endpoint: `${origin}/oauth/authorize`,
-    token_endpoint: `${origin}/oauth/token`,
-    registration_endpoint: `${origin}/oauth/register`,
-    revocation_endpoint: `${origin}/oauth/revoke`,
+    // Match Next.js trailingSlash so clients reach the handlers directly.
+    authorization_endpoint: `${origin}/oauth/authorize/`,
+    token_endpoint: `${origin}/oauth/token/`,
+    registration_endpoint: `${origin}/oauth/register/`,
+    revocation_endpoint: `${origin}/oauth/revoke/`,
     scopes_supported: ['mcp'],
     response_types_supported: ['code'],
     response_modes_supported: ['query'],
