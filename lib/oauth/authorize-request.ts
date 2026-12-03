@@ -33,7 +33,6 @@ export type AuthorizeRequest = {
   /** Milliseconds since epoch; the seal is refused after this. */
   expiresAt: number
   redirectUri: string
-  resource?: string
   state?: string
   /**
    * The user the consent screen was rendered for.

@@ -20,7 +20,7 @@ import {
   sealRequest,
   type AuthorizeRequest,
 } from '@/lib/oauth/authorize-request'
-import { MCP_PATH } from '@/lib/oauth/metadata'
+import { MCP_PATH, validMcpResource } from '@/lib/oauth/metadata'
 import { getPayloadClient } from '@/lib/payload'
 import {
   clientKey,
@@ -208,26 +208,13 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   // RFC 8707. A client naming a resource this server does not serve is asking
   // for a token to use somewhere else, and must not be given one.
-  const resource = params.get('resource') ?? undefined
-  if (resource) {
-    // Parsed inside the guard: `new URL` throws on anything that is not a URL,
-    // and an unhandled throw here would answer a malformed query parameter with
-    // a 500 rather than telling the client what was wrong with its request.
-    let requested: string | null = null
-    try {
-      requested = new URL(resource).href
-    } catch {
-      requested = null
-    }
-
-    if (requested !== `${origin}${MCP_PATH}`) {
-      return redirectError(
-        redirectUri,
-        'invalid_target',
-        `This server only issues tokens for ${origin}${MCP_PATH}.`,
-        state,
-      )
-    }
+  if (!validMcpResource(params, origin)) {
+    return redirectError(
+      redirectUri,
+      'invalid_target',
+      `This server only issues tokens for ${origin}${MCP_PATH}.`,
+      state,
+    )
   }
 
   // Who is approving. Payload's session cookie is set on this origin by the
@@ -248,7 +235,6 @@ export async function GET(request: Request): Promise<NextResponse> {
       codeChallenge,
       expiresAt: Date.now() + SEAL_TTL_MS,
       redirectUri,
-      resource,
       state,
       userId: user.id,
     },

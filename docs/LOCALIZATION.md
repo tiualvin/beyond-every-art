@@ -224,7 +224,9 @@ its old rule exactly.
 
 See [`MCP_SERVER.md`](MCP_SERVER.md) for the tool table. In short: the article
 tools take an optional `locale` (default `en`, behaviour unchanged without it);
-`saveTranslation` writes a translation as a draft and never touches English;
+`saveTranslation` writes the translation draft and any supplied localized image
+alt text and captions in one database transaction. It checks that English still
+matches before committing.
 `publishArticle` with a `locale` publishes or schedules only that language;
 `translationStatus` lists each article's languages; `editorialStatus` takes a
 `locale` filter.

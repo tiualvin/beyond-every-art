@@ -901,10 +901,8 @@ cover what the list above needs — `pdfinfo` for page count, sizes and
 encryption, `pdftoppm` for rendering, `pdftotext -bbox-layout` for text with
 word positions — and qpdf's JSON output gives link annotations with their
 rectangles and targets. Sharp, already a dependency, resizes to WebP. PDF.js was
-the first suggestion, but its current releases require Node 22.13 or later and
-every image here runs Node 20, which reached end of life on 30 Apr 2026; the
-Node upgrade deserves its own change rather than arriving as a side effect of
-this one. Both packages install on the Alpine base with `apk add`. If renderer
+the first suggestion when the images still used Node 20. The worker uses
+Poppler and qpdf, which install on the Alpine base with `apk add`. If renderer
 tests run against the real binaries, the CI `checks` job needs them installed
 too, or those tests silently exercise only mocks.
 

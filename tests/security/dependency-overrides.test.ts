@@ -54,6 +54,15 @@ const OVERRIDES: Record<string, { floor: string | null; reason: string }> = {
       'advisory is high and the fix is a minor release on the same line, so ' +
       'it is taken rather than argued about.',
   },
+  'body-parser': {
+    floor: '2.4.0',
+    reason:
+      'Compressed request denial of service via the MCP SDK’s Express dependency.',
+  },
+  'cross-spawn': {
+    floor: '7.1.0',
+    reason: 'Windows command injection in the MCP SDK’s process launcher.',
+  },
   dompurify: {
     floor: '3.4.13',
     reason:
@@ -75,6 +84,11 @@ const OVERRIDES: Record<string, { floor: string | null; reason: string }> = {
       'ReDoS in CORS middleware, SSR output retained across requests, and a ' +
       'language-middleware complexity attack. Reached through the MCP SDK, ' +
       'which serves /api/mcp.',
+  },
+  'happy-dom': {
+    floor: '21.0.4',
+    reason:
+      'Two high-severity advisories in the DOM implementation Lexical loads for headless conversion.',
   },
   'js-yaml': {
     floor: '4.3.2',
@@ -137,13 +151,21 @@ const OVERRIDES: Record<string, { floor: string | null; reason: string }> = {
       'braces.',
   },
   undici: {
-    floor: '7.29.1',
+    floor: '7.30.1',
     reason:
-      'Two high-severity advisories on the 7.x line: a denial of service ' +
-      'when a server answers with a WebSocket subprotocol the client never ' +
-      'requested, and a TLS certificate validation bypass where BalancedPool ' +
-      'drops connect options. Via payload, which uses undici for outbound ' +
-      'fetches.',
+      'High-severity denial of service, cache isolation, and TLS validation ' +
+      'advisories in Payload’s outbound HTTP client.',
+  },
+  ws: {
+    floor: '8.23.0',
+    reason:
+      'High-severity advisory in the WebSocket dependency used by Happy DOM.',
+  },
+  zod: {
+    floor: '4.6.6',
+    reason:
+      'Oversized collection validation can exhaust memory. Use the same ' +
+      'patched validator for the application and Payload MCP’s tool schemas.',
   },
 }
 
@@ -151,7 +173,10 @@ const root = resolve(import.meta.dirname, '../..')
 
 const packageJson = JSON.parse(
   readFileSync(resolve(root, 'package.json'), 'utf8'),
-) as { pnpm?: { overrides?: Record<string, string> } }
+) as {
+  dependencies: Record<string, string>
+  pnpm?: { overrides?: Record<string, string> }
+}
 
 const lockfile = readFileSync(resolve(root, 'pnpm-lock.yaml'), 'utf8')
 
@@ -221,7 +246,10 @@ describe('pnpm overrides', () => {
       // with `@` (a scoped package name) always, one containing `>` only
       // sometimes, and the bare `-` of a removal — so either form is accepted.
       const key = `'?${escape(name)}'?`
-      const value = `'?${escape(range)}'?`
+      const resolved = range.startsWith('$')
+        ? packageJson.dependencies[range.slice(1)]!
+        : range
+      const value = `'?${escape(resolved)}'?`
       expect(lockfile).toMatch(new RegExp(`\\n  ${key}: ${value}\\n`))
     }
   })

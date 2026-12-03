@@ -22,6 +22,17 @@ import { CODE_CHALLENGE_METHOD } from './pkce'
 /** Where the MCP endpoint lives, relative to the CMS origin. */
 export const MCP_PATH = '/api/mcp'
 
+/** Accept omitted indicators and either URL for our one MCP resource. */
+export function validMcpResource(params: URLSearchParams, origin: string) {
+  const resources = params.getAll('resource')
+  if (resources.length === 0) return true
+  const endpoint = `${origin}${MCP_PATH}`
+  return (
+    resources.length === 1 &&
+    (resources[0] === endpoint || resources[0] === `${endpoint}/`)
+  )
+}
+
 /** RFC 9728 §3: the resource metadata document, discovered from the 401. */
 export function protectedResourceMetadata(origin: string) {
   return {
@@ -77,10 +88,9 @@ export function authorizationServerMetadata(origin: string) {
  * registering.
  */
 export function wwwAuthenticate(origin: string): string {
-  return [
-    'Bearer',
+  return `Bearer ${[
     `resource_metadata="${origin}/.well-known/oauth-protected-resource${MCP_PATH}"`,
     'error="invalid_token"',
     'error_description="Authorization required to call the MCP endpoint."',
-  ].join(' ')
+  ].join(', ')}`
 }

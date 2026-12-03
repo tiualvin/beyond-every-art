@@ -1,4 +1,4 @@
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 RUN corepack enable
 # Corepack asks before downloading a package manager, and only when it is
 # attached to a terminal. That is why this never surfaced in CI or in a deploy
@@ -102,7 +102,7 @@ ENV NEXT_PUBLIC_CHECKOUT_URL_MONTHLY=$NEXT_PUBLIC_CHECKOUT_URL_MONTHLY
 ENV NEXT_PUBLIC_CHECKOUT_URL_YEARLY=$NEXT_PUBLIC_CHECKOUT_URL_YEARLY
 RUN pnpm build
 
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 ENV NODE_ENV=production
 # Docker sets HOSTNAME to the container ID by default, and Next's standalone
 # server binds to it instead of all interfaces, so loopback (used by the

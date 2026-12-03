@@ -99,6 +99,67 @@ async function callTool(
 }
 
 test.describe('MCP endpoint', () => {
+  test('saves a translation and its image alt text without changing English', async ({
+    request,
+  }) => {
+    const key = fixtures.mcp.editorKey
+    const englishSlug = fixtures.publicPost.slug
+    const english = await callToolJson(request, key, 'readArticleMarkdown', {
+      slug: englishSlug,
+    })
+    const response = await request.get(
+      `/api/posts/?where[slug][equals]=${englishSlug}&depth=0`,
+    )
+    expect(response.ok()).toBe(true)
+    const [post] = (await response.json()).docs
+    expect(post.featuredImage).toBeTruthy()
+    const alt = 'Dos pigmentos blancos bajo luz rasante'
+
+    const saved = await callToolJson(request, key, 'saveTranslation', {
+      englishSlug,
+      locale: 'es',
+      title: 'Dos pigmentos blancos',
+      markdown: 'Un borrador sobre los pigmentos.',
+      imageAlt: [{ mediaId: post.featuredImage, alt }],
+    })
+    expect(saved).toMatchObject({
+      englishUnchanged: true,
+      locale: 'es',
+      status: 'draft',
+    })
+    expect(saved).not.toHaveProperty('imagesMissingAlt')
+
+    const translation = await callToolJson(
+      request,
+      key,
+      'readArticleMarkdown',
+      {
+        id: String(post.id),
+        locale: 'es',
+      },
+    )
+    expect(translation.title).toBe('Dos pigmentos blancos')
+    expect(
+      await callToolJson(request, key, 'readArticleMarkdown', {
+        slug: englishSlug,
+      }),
+    ).toMatchObject({ ...english, status: 'draft' })
+
+    // Payload versions share draft status across locales. The public English
+    // row still serves the previously published version.
+    const live = await request.get(`/api/posts/${post.id}/?depth=0`)
+    expect(live.ok()).toBe(true)
+    expect(await live.json()).toMatchObject({
+      _status: 'published',
+      title: english.title,
+    })
+    const media = await request.get(
+      `/api/media/${post.featuredImage}/?locale=es`,
+    )
+    expect(media.ok()).toBe(true)
+    expect(await media.json()).toMatchObject({ alt })
+  })
+
   // The refusals, first. Each one runs before the MCP handler is entered, so
   // they are the paths Payload's `routeError` shapes rather than the SDK.
   test('refuses GET with 405 and says so in the body', async ({ request }) => {

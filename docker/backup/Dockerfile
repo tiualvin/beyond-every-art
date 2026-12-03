@@ -5,7 +5,7 @@
 #
 # Build context is the repository root (see docker-compose.yml) so the COPY
 # lines can reach lib/ and scripts/.
-FROM node:20-alpine
+FROM node:24-alpine
 
 RUN apk add --no-cache postgresql16-client tzdata \
   && npm install -g tsx@4.23.1 \

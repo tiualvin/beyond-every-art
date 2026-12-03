@@ -7,6 +7,7 @@ import {
   localized,
   untranslatedBlocks,
 } from '../../lib/mcp/translation-tools'
+import { mcpRequest } from '../support/mcp-request'
 
 const tool = (name: string) => {
   const found = mcpTools.find((candidate) => candidate.name === name)
@@ -98,6 +99,46 @@ describe('saveTranslation', () => {
         undefined,
       ),
     ).rejects.toThrow(/never English/)
+  })
+
+  it('rolls back the draft when its media update fails', async () => {
+    const { req, payload } = await mcpRequest({ id: 7, featuredImage: 12 })
+    const db = {
+      beginTransaction: vi.fn(async () => 'save-translation'),
+      commitTransaction: vi.fn(),
+      rollbackTransaction: vi.fn(),
+      findOne: vi.fn(async () => null),
+    }
+    Object.assign(payload, { db })
+    const mediaError = new Error('Could not save image alt text.')
+    const transactionIds: unknown[] = []
+    payload.update
+      .mockImplementationOnce(async () => {
+        transactionIds.push(req.transactionID)
+        return { id: 7 }
+      })
+      .mockImplementationOnce(async () => {
+        transactionIds.push(req.transactionID)
+        throw mediaError
+      })
+
+    await expect(
+      tool('saveTranslation').handler(
+        {
+          id: '7',
+          locale: 'es',
+          title: 'El estudio',
+          markdown: 'Un borrador.',
+          imageAlt: [{ mediaId: 12, alt: 'Pigmentos' }],
+        },
+        req,
+        undefined,
+      ),
+    ).rejects.toThrow(mediaError)
+
+    expect(transactionIds).toEqual(['save-translation', 'save-translation'])
+    expect(db.rollbackTransaction).toHaveBeenCalledWith('save-translation')
+    expect(db.commitTransaction).not.toHaveBeenCalled()
   })
 })
 

@@ -1,5 +1,6 @@
 import type { PayloadRequest } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { Posts } from '../../collections/Posts'
 import { mcpPluginConfig } from '../../lib/mcp/plugin'
@@ -133,7 +134,9 @@ describe('version history tools', () => {
     expect(description).toMatch(/images, tags/)
     expect(description).toMatch(/always a draft/)
     expect(description).toContain('dryRun')
-    expect(parameters.scope.description).toMatch(/overwritten, not merged/)
+    expect(z.globalRegistry.get(parameters.scope)?.description).toMatch(
+      /overwritten, not merged/,
+    )
   })
 
   // There is exactly one tool that writes history back, and it is the one
@@ -199,10 +202,10 @@ describe('version history tools', () => {
     const limit = tool('listArticleVersions').parameters.limit!
     const maxPerDoc = (Posts.versions as { maxPerDoc?: number }).maxPerDoc!
 
-    expect(limit.safeParse(maxPerDoc).success).toBe(true)
-    expect(limit.safeParse(maxPerDoc + 1).success).toBe(false)
-    expect(limit.safeParse(0).success).toBe(false)
-    expect(limit.safeParse(undefined).success).toBe(true)
+    expect(z.safeParse(limit, maxPerDoc).success).toBe(true)
+    expect(z.safeParse(limit, maxPerDoc + 1).success).toBe(false)
+    expect(z.safeParse(limit, 0).success).toBe(false)
+    expect(z.safeParse(limit, undefined).success).toBe(true)
   })
 
   it('lists versions through the same lookup and access as readArticleMarkdown', async () => {

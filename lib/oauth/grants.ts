@@ -1,13 +1,13 @@
 // The lifecycle of a granted authorization, from consent to revocation.
 //
-// Every function here takes a Payload client and works through the Local API
-// with `overrideAccess: true`, because these run *as* the authorization server
+// These operations use the Local API with `overrideAccess: true` and atomic
+// adapter writes because they run as the authorization server
 // rather than as a signed-in person: at the token endpoint there is no session
 // at all, only a code or a refresh token, and the whole point is to resolve one
 // into an identity. Access control still governs everything downstream — the
 // object this returns is the capability record the MCP plugin already enforces.
 
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
 
 import {
   ACCESS_TOKEN_TTL_MS,
@@ -29,7 +29,6 @@ import {
 // relationship field is involved. Reads are widened through `unknown` for the
 // same reason. Nothing here imports `payload-types`, and nothing should.
 type CreateOptions = Parameters<Payload['create']>[0]
-type UpdateOptions = Parameters<Payload['update']>[0]
 
 /** A document read back, in the only shape both compilations agree on. */
 type Doc = Record<string, unknown>
@@ -176,15 +175,25 @@ export type TokenPair = {
 async function issueTokens(
   payload: Payload,
   grantId: number | string,
+  expected: Where,
   supersedes: string | null,
   extra: Record<string, unknown> = {},
-): Promise<TokenPair> {
+): Promise<TokenPair | null> {
   const accessToken = mintAccessToken()
   const refreshToken = mintRefreshToken()
 
-  await payload.update({
+  // The PostgreSQL adapter applies the predicate in the UPDATE itself. A
+  // Local API update by ID would allow two requests to spend the same token.
+  const updated = await payload.db.updateOne({
     collection: 'oauth-grants',
-    id: grantId,
+    options: { atomic: true },
+    where: {
+      and: [
+        { id: { equals: grantId } },
+        { revoked: { equals: false } },
+        expected,
+      ],
+    },
     data: {
       accessTokenExpiresAt: iso(now() + ACCESS_TOKEN_TTL_MS),
       accessTokenHash: hashToken(accessToken, payload.secret),
@@ -192,10 +201,12 @@ async function issueTokens(
       // Deliberately not extended: `absoluteExpiresAt` is set once, at consent.
       refreshTokenExpiresAt: iso(now() + REFRESH_TOKEN_TTL_MS),
       refreshTokenHash: hashToken(refreshToken, payload.secret),
+      updatedAt: iso(now()),
       ...extra,
     },
-    overrideAccess: true,
-  } as unknown as UpdateOptions)
+  })
+
+  if (!updated) return null
 
   return {
     accessToken,
@@ -218,17 +229,18 @@ async function burnGrant(
   payload: Payload,
   grantId: number | string,
 ): Promise<void> {
-  await payload.update({
+  await payload.db.updateOne({
     collection: 'oauth-grants',
-    id: grantId,
+    options: { atomic: true },
+    where: { id: { equals: grantId }, revoked: { equals: false } },
     data: {
       accessTokenHash: null,
       previousRefreshTokenHash: null,
       refreshTokenHash: null,
       revoked: true,
+      updatedAt: iso(now()),
     },
-    overrideAccess: true,
-  } as unknown as UpdateOptions)
+  })
 }
 
 /**
@@ -261,9 +273,10 @@ export async function redeemCode(
     description: 'The authorization code is invalid, expired, or already used.',
   }
 
+  const codeHash = hashToken(input.code, payload.secret)
   const { docs } = await payload.find({
     collection: 'oauth-grants',
-    where: { codeHash: { equals: hashToken(input.code, payload.secret) } },
+    where: { codeHash: { equals: codeHash } },
     limit: 1,
     depth: 0,
     overrideAccess: true,
@@ -271,18 +284,7 @@ export async function redeemCode(
   })
 
   const grant = docs[0] as unknown as Doc | undefined
-  if (!grant) return invalid
-
-  if (grant.codeRedeemed === true || grant.revoked === true) {
-    // Replay. Burn the grant rather than merely refusing this attempt.
-    await burnGrant(payload, grant.id as number | string)
-    return invalid
-  }
-
-  const expiresAt = grant.codeExpiresAt
-  if (typeof expiresAt !== 'string' || Date.parse(expiresAt) <= now()) {
-    return invalid
-  }
+  if (!grant || grant.revoked === true) return invalid
 
   // The redirect URI is checked again here, against the one the code was issued
   // for. RFC 6749 §4.1.3: without it, a client that registered two URIs could
@@ -303,9 +305,29 @@ export async function redeemCode(
   // single-use rule degraded from "burn on reuse" to "politely decline".
   // `codeRedeemed` is what enforces single use; the hash is what lets a second
   // attempt be recognised as a replay of *this* grant.
-  return issueTokens(payload, grant.id as number | string, null, {
-    codeRedeemed: true,
-  })
+  const grantId = grant.id as number | string
+  if (grant.codeRedeemed === true) {
+    await burnGrant(payload, grantId)
+    return invalid
+  }
+
+  const expiresAt = grant.codeExpiresAt
+  if (typeof expiresAt !== 'string' || Date.parse(expiresAt) <= now()) {
+    return invalid
+  }
+
+  const pair = await issueTokens(
+    payload,
+    grantId,
+    { codeHash: { equals: codeHash }, codeRedeemed: { equals: false } },
+    null,
+    { codeRedeemed: true },
+  )
+  if (pair) return pair
+
+  // A validated code lost its claim to a concurrent redemption or revocation.
+  await burnGrant(payload, grantId)
+  return invalid
 }
 
 /**
@@ -392,7 +414,16 @@ export async function refreshGrant(
     }
   }
 
-  return issueTokens(payload, grantId, current)
+  const pair = await issueTokens(
+    payload,
+    grantId,
+    { refreshTokenHash: { equals: current } },
+    current,
+  )
+  if (pair) return pair
+
+  await burnGrant(payload, grantId)
+  return invalid
 }
 
 /**
@@ -429,10 +460,5 @@ export async function revokeByToken(
   const grant = docs[0] as unknown as Doc | undefined
   if (!grant) return
 
-  await payload.update({
-    collection: 'oauth-grants',
-    id: grant.id as number | string,
-    data: { accessTokenHash: null, refreshTokenHash: null, revoked: true },
-    overrideAccess: true,
-  } as unknown as UpdateOptions)
+  await burnGrant(payload, grant.id as number | string)
 }
