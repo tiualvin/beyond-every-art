@@ -15,13 +15,19 @@
 // - **A translation goes live only over a live English article, only in its
 //   own words**: a module still holding the English text it was copied from,
 //   or an image with no alt text in that language, refuses the publish.
-// - **Every Local API call that reads another language goes without `req`.**
-//   Payload writes a call's `locale` onto the `req` it is given, so reading
-//   English with the tool's `req` in the middle of a Spanish write would turn
-//   the rest of the write into an English one.
+// - **Reads in another language never share the tool's request object.**
+//   Payload sets the requested locale on that object. Transactional reads
+//   pass only the transaction ID in a separate request.
 
 import type { MCPPluginConfig } from '@payloadcms/plugin-mcp'
-import type { PayloadRequest, TypedUser, Where } from 'payload'
+import {
+  commitTransaction,
+  initTransaction,
+  killTransaction,
+  type PayloadRequest,
+  type TypedUser,
+  type Where,
+} from 'payload'
 import { z } from 'zod'
 
 import { isScheduled } from '../content/schedule'
@@ -362,7 +368,6 @@ async function imagesMissingAlt(
   locale: Locale,
 ): Promise<Array<number | string>> {
   if (ids.length === 0) return []
-  // Without `req`: see the header.
   const { docs } = await req.payload.find({
     collection: 'media',
     depth: 0,
@@ -371,6 +376,7 @@ async function imagesMissingAlt(
     locale,
     overrideAccess: false,
     pagination: false,
+    req: { transactionID: req.transactionID },
     select: { alt: true },
     user: req.user as TypedUser,
     where: { id: { in: ids } },
@@ -385,7 +391,7 @@ async function imagesMissingAlt(
 
 // --- Reading an article in two languages -----------------------------------
 
-/** The newest version, read in `locale`. Without `req`; see the header. */
+/** The newest version in `locale`, without changing the tool request. */
 async function newestIn(
   req: PayloadRequest,
   id: number | string,
@@ -399,6 +405,7 @@ async function newestIn(
     id,
     locale,
     overrideAccess: false,
+    req: { transactionID: req.transactionID },
     user: req.user as TypedUser,
   })) as unknown as Row
 }
@@ -516,7 +523,7 @@ export const saveTranslationTool: McpTool = {
     const locale = refuseEnglish(requested)
     const id = await articleId(req, { id: givenId, slug: englishSlug }, locale)
 
-    // Both languages' newest versions, read without `req`.
+    // Read both versions without changing the tool request's locale.
     const english = await newestIn(req, id, DEFAULT_LOCALE)
     const current = await newestIn(req, id, locale)
     const before = englishFingerprint(english)
@@ -583,98 +590,108 @@ export const saveTranslationTool: McpTool = {
     const status =
       current.translationStatus === 'published' ? 'published' : 'draft'
 
-    const saved = (await req.payload.update({
-      collection: COLLECTION,
-      data: {
-        _status: 'draft',
-        title,
-        content,
-        translationStatus: status,
-        ...(source ? { translatedFrom: source } : {}),
-        ...(slug !== undefined ? { slug } : {}),
-        ...(excerpt !== undefined ? { excerpt } : {}),
-        ...(metaTitle !== undefined ? { metaTitle } : {}),
-        ...(metaDescription !== undefined ? { metaDescription } : {}),
-      },
-      depth: 0,
-      draft: true,
-      id,
-      locale,
-      overrideAccess: false,
-      req,
-      user: req.user as TypedUser,
-    })) as unknown as Row
+    // A draft and its image metadata are one save. A failed update must
+    // roll back the entire batch, including any media already updated.
+    const ownsTransaction = await initTransaction(req)
+    if (!(await req.transactionID)) {
+      throw new Error('Could not start a transaction for the translation save.')
+    }
 
-    for (const entry of imageAlt) {
-      await req.payload.update({
-        collection: 'media',
+    try {
+      const saved = (await req.payload.update({
+        collection: COLLECTION,
         data: {
-          alt: entry.alt,
-          ...(entry.caption !== undefined ? { caption: entry.caption } : {}),
+          _status: 'draft',
+          title,
+          content,
+          translationStatus: status,
+          ...(source ? { translatedFrom: source } : {}),
+          ...(slug !== undefined ? { slug } : {}),
+          ...(excerpt !== undefined ? { excerpt } : {}),
+          ...(metaTitle !== undefined ? { metaTitle } : {}),
+          ...(metaDescription !== undefined ? { metaDescription } : {}),
         },
         depth: 0,
-        id: entry.mediaId,
+        draft: true,
+        id,
         locale,
         overrideAccess: false,
         req,
         user: req.user as TypedUser,
-      })
-    }
+      })) as unknown as Row
 
-    const after = await newestIn(req, id, DEFAULT_LOCALE)
-    const englishUnchanged = englishFingerprint(after) === before
-    if (!englishUnchanged) {
-      // Not expected to be reachable — every write above names its locale —
-      // and said loudly if it ever is.
-      throw new Error(
-        'The translation was saved, but the English draft no longer matches ' +
-          'what it was before this call. Check the article’s English version ' +
-          'with readArticleMarkdown before publishing anything.',
+      for (const entry of imageAlt) {
+        await req.payload.update({
+          collection: 'media',
+          data: {
+            alt: entry.alt,
+            ...(entry.caption !== undefined ? { caption: entry.caption } : {}),
+          },
+          depth: 0,
+          id: entry.mediaId,
+          locale,
+          overrideAccess: false,
+          req,
+          user: req.user as TypedUser,
+        })
+      }
+
+      const after = await newestIn(req, id, DEFAULT_LOCALE)
+      const englishUnchanged = englishFingerprint(after) === before
+      if (!englishUnchanged) {
+        throw new Error(
+          'The English draft changed during this call. Review its latest version before retrying the translation.',
+        )
+      }
+
+      const copied = kept.filter(({ key }) => !translatedKeys.has(key))
+      const stillEnglish = untranslatedBlocks(
+        content,
+        english.content as EditorState,
       )
-    }
+      const missingAlt = await imagesMissingAlt(req, [...shown], locale)
 
-    const copied = kept.filter(({ key }) => !translatedKeys.has(key))
-    const stillEnglish = untranslatedBlocks(
-      content,
-      english.content as EditorState,
-    )
-    const missingAlt = await imagesMissingAlt(req, [...shown], locale)
-
-    return text({
-      id,
-      locale,
-      slug: saved.slug,
-      title: saved.title,
-      status: 'draft',
-      translationStatus: status,
-      englishUnchanged,
-      translatedFrom: source,
-      preview: buildPreviewUrl({
-        collection: COLLECTION,
-        slug: saved.slug,
+      const result = text({
+        id,
         locale,
-      }),
-      blocks: { kept, copiedFromEnglish: copied },
-      ...(stillEnglish.length
-        ? {
-            untranslatedBlocks: stillEnglish,
-            untranslatedNote:
-              'These modules still hold the English text. Translate each with ' +
-              `the block tool and \`locale: "${locale}"\` (same key) before ` +
-              'publishing; publishArticle refuses while any is still English.',
-          }
-        : {}),
-      ...(missingAlt.length
-        ? {
-            imagesMissingAlt: missingAlt,
-            imagesNote:
-              `These images have no alt text in ${locale}. Pass it in \`imageAlt\` ` +
-              'on another saveTranslation call; publishArticle refuses until ' +
-              'every image in the article has it.',
-          }
-        : {}),
-      ...(await translationReaders(req, id, locale)),
-    })
+        slug: saved.slug,
+        title: saved.title,
+        status: 'draft',
+        translationStatus: status,
+        englishUnchanged,
+        translatedFrom: source,
+        preview: buildPreviewUrl({
+          collection: COLLECTION,
+          slug: saved.slug,
+          locale,
+        }),
+        blocks: { kept, copiedFromEnglish: copied },
+        ...(stillEnglish.length
+          ? {
+              untranslatedBlocks: stillEnglish,
+              untranslatedNote:
+                'These modules still hold the English text. Translate each with ' +
+                `the block tool and \`locale: "${locale}"\` (same key) before ` +
+                'publishing; publishArticle refuses while any is still English.',
+            }
+          : {}),
+        ...(missingAlt.length
+          ? {
+              imagesMissingAlt: missingAlt,
+              imagesNote:
+                `These images have no alt text in ${locale}. Pass it in \`imageAlt\` ` +
+                'on another saveTranslation call; publishArticle refuses until ' +
+                'every image in the article has it.',
+            }
+          : {}),
+        ...(await translationReaders(req, id, locale)),
+      })
+      if (ownsTransaction) await commitTransaction(req)
+      return result
+    } catch (error) {
+      if (ownsTransaction) await killTransaction(req)
+      throw error
+    }
   },
   name: 'saveTranslation',
   parameters: {
