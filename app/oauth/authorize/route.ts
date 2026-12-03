@@ -1,3 +1,4 @@
+import { mcpTools } from '../../../lib/mcp/tools'
 import { NextResponse } from 'next/server'
 
 import {
@@ -241,14 +242,15 @@ export async function GET(request: Request): Promise<NextResponse> {
     payload.secret,
   )
 
-  // Ticked by default: the drafting set. Everything an agent needs to write and
-  // revise an article, and nothing else — `delete` is not offered by the plugin
-  // at all, and publishing is refused for OAuth grants regardless.
+  // Start with the configured collection actions and tools that default on.
+  // The consent form handles publishing separately.
   const defaults = new Set<string>([
     ...collectionCapabilities().flatMap((row) =>
       row.operations.map((operation) => `${row.group}.${operation}`),
     ),
-    ...toolCapabilities().map((name) => `tool.${name}`),
+    ...mcpTools
+      .filter((tool) => tool.defaultEnabled !== false)
+      .map((tool) => `tool.${tool.name}`),
   ])
 
   return html(

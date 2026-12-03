@@ -212,9 +212,38 @@ test.describe('MCP endpoint', () => {
     request,
   }) => {
     const message = await rpc(request, fixtures.mcp.editorKey, 'tools/list')
-    const tools = (
-      (message.result as { tools?: Array<{ name: string }> })?.tools ?? []
-    ).map((tool) => tool.name)
+    const descriptors =
+      (
+        message.result as {
+          tools?: Array<Record<string, unknown> & { name: string }>
+        }
+      )?.tools ?? []
+    const tools = descriptors.map((tool) => tool.name)
+
+    expect(
+      descriptors.find((tool) => tool.name === 'uploadGeneratedImage'),
+    ).toMatchObject({
+      _meta: { 'openai/fileParams': ['file'] },
+      inputSchema: {
+        required: expect.arrayContaining(['file', 'alt']),
+        properties: {
+          file: {
+            required: ['download_url', 'file_id'],
+            properties: {
+              download_url: { type: 'string' },
+              file_id: { type: 'string' },
+              mime_type: { type: 'string' },
+              file_name: { type: 'string' },
+            },
+          },
+        },
+      },
+    })
+    expect(
+      descriptors.find((tool) => tool.name === 'getMissingFeaturedImages'),
+    ).toMatchObject({
+      annotations: { readOnlyHint: true },
+    })
 
     expect(tools).toEqual(
       expect.arrayContaining([
@@ -263,7 +292,7 @@ test.describe('MCP endpoint', () => {
   // A custom tool is offered by its checkbox on the key, and an unticked one
   // is not merely refused: it is absent from the list, so a client cannot
   // select it at all.
-  test('offers the legacy HTML tools only to a key that has them', async ({
+  test('offers opt-in tools only to a key that has them', async ({
     request,
   }) => {
     const list = async (key: string) =>
@@ -280,11 +309,13 @@ test.describe('MCP endpoint', () => {
     expect(limited).not.toContain('readLegacyHtml')
     expect(limited).not.toContain('editLegacyHtml')
     expect(limited).not.toContain('convertLegacyArticle')
+    expect(limited).not.toContain('uploadGeneratedImage')
 
     for (const name of [
       'readLegacyHtml',
       'editLegacyHtml',
       'convertLegacyArticle',
+      'uploadGeneratedImage',
     ]) {
       const refused = await callTool(request, fixtures.mcp.limitedKey, name, {
         slug: fixtures.duplicateTitlePost.slug,

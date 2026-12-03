@@ -1,0 +1,52 @@
+--- a/dist/mcp/getMcpHandler.js
++++ b/dist/mcp/getMcpHandler.js
+@@ -121,6 +121,8 @@
+                 const camelCasedToolName = toCamelCase(tool.name);
+                 const isToolEnabled = mcpAccessSettings['payload-mcp-tool']?.[camelCasedToolName] ?? false;
+                 registerTool(isToolEnabled, tool.name, ()=>server.registerTool(tool.name, {
++                        _meta: tool._meta,
++                        annotations: tool.annotations,
+                         description: tool.description,
+                         inputSchema: tool.parameters
+                     }, payloadToolHandler(tool.handler)), payload, useVerboseLogs);
+--- a/dist/types.d.ts
++++ b/dist/types.d.ts
+@@ -1,6 +1,7 @@
+ import type { CollectionConfig, CollectionSlug, GlobalSlug, PayloadRequest, TypedUser } from 'payload';
+ import type { z } from 'zod';
+ import { type ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
++import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
+ export type MCPPluginConfig = {
+     /**
+      * Set the collections that should be available as resources via MCP.
+@@ -230,6 +231,9 @@
+          * Add custom MCP Tools.
+          */
+         tools?: {
++            _meta?: Record<string, unknown>;
++            annotations?: ToolAnnotations;
++            defaultEnabled?: boolean;
+             /**
+              * Set the description of the tool. This is used by MCP clients to determine when to use the tool.
+              */
+--- a/dist/collections/createApiKeysCollection.js
++++ b/dist/collections/createApiKeysCollection.js
+@@ -9,7 +9,7 @@
+             admin: {
+                 description: tool.description
+             },
+-            defaultValue: true,
++            defaultValue: tool.defaultEnabled ?? true,
+             label: camelCasedName
+         };
+     });
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -20,6 +20,7 @@
+         // Extract custom tools for the global config
+         const customTools = pluginOptions.mcp?.tools?.map((tool)=>({
+                 name: tool.name,
++                defaultEnabled: tool.defaultEnabled,
+                 description: tool.description
+             })) || [];
+         // User Collection

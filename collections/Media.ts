@@ -157,6 +157,14 @@ export const Media: CollectionConfig = {
           'answerable — filter on this to find them.',
       },
     },
+    {
+      // Keyed hash of the native file identity and upload target. A retry can
+      // reuse the media without storing the file ID or its signed URL.
+      name: 'generatedUploadKey',
+      type: 'text',
+      unique: true,
+      admin: { hidden: true, readOnly: true },
+    },
     ghostUrlField({ unique: true }),
     migrationStatusField(['pending', 'migrated', 'failed']),
     {

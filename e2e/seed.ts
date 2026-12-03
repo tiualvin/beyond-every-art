@@ -274,6 +274,8 @@ async function upsertKeyedUser(
       setTableBlock: true,
       uploadMedia: true,
       uploadMediaFromUrl: true,
+      uploadGeneratedImage: true,
+      getMissingFeaturedImages: true,
       publishArticle: true,
       editorialStatus: true,
       ...tools,
@@ -385,6 +387,7 @@ async function seed(): Promise<void> {
       editLegacyHtml: false,
       readLegacyHtml: false,
       convertLegacyArticle: false,
+      uploadGeneratedImage: false,
     },
   })
 
