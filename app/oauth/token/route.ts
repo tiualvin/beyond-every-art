@@ -6,6 +6,7 @@ import {
   oauthEnabled,
 } from '@/lib/oauth/config'
 import { redeemCode, refreshGrant } from '@/lib/oauth/grants'
+import { MCP_PATH, validMcpResource } from '@/lib/oauth/metadata'
 import { verifyPkce } from '@/lib/oauth/pkce'
 import { getPayloadClient } from '@/lib/payload'
 import {
@@ -49,7 +50,8 @@ const fail = (error: string, description: string, status = 400) =>
   )
 
 export async function POST(request: Request): Promise<NextResponse> {
-  if (!oauthEnabled() || !issuerOrigin()) {
+  const origin = issuerOrigin()
+  if (!oauthEnabled() || !origin) {
     return NextResponse.json({ message: 'Not found' }, { status: 404 })
   }
 
@@ -90,6 +92,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
   } catch {
     return fail('invalid_request', 'The request body could not be parsed.')
+  }
+
+  if (!validMcpResource(form, origin)) {
+    return fail(
+      'invalid_target',
+      `This server only issues tokens for ${origin}${MCP_PATH}.`,
+    )
   }
 
   const payload = await getPayloadClient()

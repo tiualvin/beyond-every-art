@@ -173,6 +173,9 @@ Each of these is a decision rather than a default, and the tests under
 
 - **PKCE S256 is mandatory** and `plain` is not implemented. A client that could
   negotiate `plain` could negotiate away the protection entirely.
+- **Tokens are scoped to this CMS's MCP endpoint.** Authorization, code exchange,
+  and refresh validate any `resource` indicator against that endpoint. Clients
+  may use either trailing-slash form or omit the indicator for this single-resource server.
 - **Public clients only.** No client secret is issued, because a client running
   in somebody else's cloud cannot keep one — the metadata says
   `token_endpoint_auth_method: none` so nobody tries.
@@ -210,6 +213,9 @@ Each of these is a decision rather than a default, and the tests under
   code hash is deliberately kept after redemption rather than nulled; nulling it
   looked tidy and quietly disabled this, because the replayed code then matched
   no row.
+- **Redemption and rotation are atomic.** PostgreSQL updates the grant only if
+  the expected code or refresh token is still current and the grant is active.
+  A concurrent replay revokes the grant under the same policy as a later replay.
 - **A grant has an absolute lifetime of ninety days**, set at consent and never
   extended by a refresh. Rotation alone gives a stolen chain an indefinite life,
   since every refresh pushes the expiry out again. The cost is real and stated

@@ -136,6 +136,7 @@ async function exchange(
   request: APIRequestContext,
   code: string,
   verifier: string,
+  resource?: string,
 ) {
   const response = await request.post('/oauth/token/', {
     form: {
@@ -143,6 +144,7 @@ async function exchange(
       code_verifier: verifier,
       grant_type: 'authorization_code',
       redirect_uri: REDIRECT_URI,
+      ...(resource === undefined ? {} : { resource }),
     },
   })
   return { body: await response.json(), status: response.status() }
@@ -317,7 +319,16 @@ test.describe('OAuth authorization server', () => {
     const { challenge, verifier } = pkce()
 
     const code = await authorize(request, clientId, challenge, token)
-    const { body, status } = await exchange(request, code, verifier)
+    const rejected = await exchange(request, code, verifier, `${ISSUER}/other`)
+    expect(rejected.status).toBe(400)
+    expect(rejected.body.error).toBe('invalid_target')
+
+    const { body, status } = await exchange(
+      request,
+      code,
+      verifier,
+      `${ISSUER}/api/mcp/`,
+    )
 
     expect(status).toBe(200)
     expect(body.token_type).toBe('Bearer')
@@ -423,8 +434,22 @@ test.describe('OAuth authorization server', () => {
     const code = await authorize(request, clientId, challenge, token)
     const first = (await exchange(request, code, verifier)).body
 
+    const wrongResource = await request.post('/oauth/token/', {
+      form: {
+        grant_type: 'refresh_token',
+        refresh_token: first.refresh_token,
+        resource: `${ISSUER}/other`,
+      },
+    })
+    expect(wrongResource.status()).toBe(400)
+    expect((await wrongResource.json()).error).toBe('invalid_target')
+
     const refreshed = await request.post('/oauth/token/', {
-      form: { grant_type: 'refresh_token', refresh_token: first.refresh_token },
+      form: {
+        grant_type: 'refresh_token',
+        refresh_token: first.refresh_token,
+        resource: `${ISSUER}/api/mcp`,
+      },
     })
     expect(refreshed.status()).toBe(200)
     const second = await refreshed.json()
@@ -466,16 +491,18 @@ test.describe('OAuth authorization server', () => {
     expect((await afterRefresh.json()).error).toBe('invalid_grant')
   })
 
-  test('a redeemed authorization code cannot be redeemed twice', async () => {
+  test('concurrent exchanges issue at most one token pair and revoke the grant', async () => {
     const request = session
     const clientId = await registerClient(request)
     const { challenge, verifier } = pkce()
     const code = await authorize(request, clientId, challenge, token)
 
-    const first = await exchange(request, code, verifier)
+    const responses = await Promise.all([
+      exchange(request, code, verifier),
+      exchange(request, code, verifier),
+    ])
+    const [first, replay] = responses.sort((a, b) => a.status - b.status)
     expect(first.status).toBe(200)
-
-    const replay = await exchange(request, code, verifier)
     expect(replay.status).toBe(400)
     expect(replay.body.error).toBe('invalid_grant')
 

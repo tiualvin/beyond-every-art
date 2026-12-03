@@ -3,10 +3,38 @@ import { describe, expect, it } from 'vitest'
 import {
   authorizationServerMetadata,
   protectedResourceMetadata,
+  validMcpResource,
   wwwAuthenticate,
 } from '../../lib/oauth/metadata'
 
 const ORIGIN = 'https://cms.beyondeveryart.com'
+
+describe('MCP resource indicators', () => {
+  it('accepts the declared resource, its trailing-slash alias, and omission', () => {
+    expect(validMcpResource(new URLSearchParams(), ORIGIN)).toBe(true)
+    for (const path of ['/api/mcp', '/api/mcp/']) {
+      const params = new URLSearchParams({ resource: `${ORIGIN}${path}` })
+      expect(validMcpResource(params, ORIGIN)).toBe(true)
+    }
+  })
+
+  it('rejects empty or repeated indicators and requests for another resource', () => {
+    for (const resource of [
+      '',
+      '/api/mcp',
+      `${ORIGIN}/other`,
+      `${ORIGIN}/api/mcp#fragment`,
+    ]) {
+      expect(validMcpResource(new URLSearchParams({ resource }), ORIGIN)).toBe(
+        false,
+      )
+    }
+    const repeated = new URLSearchParams()
+    repeated.append('resource', `${ORIGIN}/api/mcp`)
+    repeated.append('resource', `${ORIGIN}/api/mcp`)
+    expect(validMcpResource(repeated, ORIGIN)).toBe(false)
+  })
+})
 
 describe('protectedResourceMetadata', () => {
   it('names the MCP endpoint as the resource', () => {
@@ -66,5 +94,8 @@ describe('wwwAuthenticate', () => {
 
   it('is a Bearer challenge', () => {
     expect(wwwAuthenticate(ORIGIN).startsWith('Bearer ')).toBe(true)
+    expect(wwwAuthenticate(ORIGIN)).toContain(
+      '", error="invalid_token", error_description=',
+    )
   })
 })
