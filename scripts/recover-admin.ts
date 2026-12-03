@@ -1,7 +1,13 @@
 import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
-import type { Config, Payload, PayloadRequest, SanitizedConfig } from 'payload'
+import type {
+  AuthOperationsFromCollectionSlug,
+  Config,
+  Payload,
+  PayloadRequest,
+  SanitizedConfig,
+} from 'payload'
 
 class RecoveryError extends Error {}
 
@@ -135,7 +141,9 @@ export async function recoverAdmin(
     })
     const unlocked = await payload.unlock({
       collection: 'users',
-      data: { email },
+      // Payload's generated unlock type requires a password, but the
+      // Local API reads only the login identifier.
+      data: { email } as AuthOperationsFromCollectionSlug<'users'>['unlock'],
       overrideAccess: true,
       req,
     })
