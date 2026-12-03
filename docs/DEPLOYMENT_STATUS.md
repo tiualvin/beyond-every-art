@@ -234,11 +234,11 @@ from outside. The adapter is built once at module load, so the values must be
 present when the container starts, not merely written to `.env` afterwards.
 
 **Resolved by decision on 18 Sep: no transactional provider, for now.** The
-cost is that an administrator who forgets their password needs SSH to get back
-in — `docker compose run --rm migrate pnpm bootstrap:admin` sets one from
-environment variables — and that is acceptable while the administrators are
-the people with SSH. The cutover runbook's "verify a password-reset email"
-line is struck for the same reason.
+cost is that an administrator who forgets their password needs SSH to
+[recover their account](EMAIL.md#recover-an-existing-administrator-over-ssh).
+That is acceptable while the administrators are the people with SSH. The
+cutover runbook's "verify a password-reset email" line is struck for the same
+reason.
 
 [`EMAIL.md`](EMAIL.md) is now the source of truth for this, including what
 makes the decision expire: the account model's emailed sign-in link is the
