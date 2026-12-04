@@ -74,6 +74,18 @@ type Fill = 'pending' | 'filled' | 'unfilled'
 /** How long to wait for a tag that may never answer, after asking it to fill. */
 const SETTLE_MS = 3000
 
+/** AdSense can leave a hidden iframe in an explicitly unfilled unit. */
+function hasVisibleFrame(unit: HTMLModElement): boolean {
+  return [...unit.querySelectorAll('iframe')].some((frame) => {
+    const { width, height } = frame.getBoundingClientRect()
+    return (
+      width > 0 &&
+      height > 0 &&
+      getComputedStyle(frame).visibility === 'visible'
+    )
+  })
+}
+
 export function AdUnit({
   placement,
   client,
@@ -173,6 +185,9 @@ export function AdUnit({
   useEffect(() => {
     const unit = ref.current
     if (!unit || !requested) return
+    const inlineSlot =
+      SLOT_SIZES[placement].kind === 'fluid' ? unit.parentElement : null
+    let timedOut = false
 
     const settle = (next: Exclude<Fill, 'pending'>) => {
       setFill(next)
@@ -186,8 +201,20 @@ export function AdUnit({
     // afterwards — at which point the fallback is sitting over a real ad,
     // which is both a wasted impression and something an ad network would
     // rightly object to. So Google's word always wins, whenever it arrives.
+    const updateHouse = (status: string | null) => {
+      if (!inlineSlot) return
+      const empty =
+        status === 'unfilled'
+          ? !hasVisibleFrame(unit)
+          : !status && timedOut && !unit.querySelector('iframe')
+      // Write to our wrapper in the observer, before the browser paints a
+      // newly inserted ad frame. React's fill state still drives reporting.
+      inlineSlot.toggleAttribute('data-inline-house', empty)
+    }
+
     const read = () => {
       const status = unit.getAttribute('data-ad-status')
+      updateHouse(status)
       if (status === 'filled' || status === 'unfilled') {
         settle(status)
         return true
@@ -195,13 +222,30 @@ export function AdUnit({
       return false
     }
 
-    const observer = new MutationObserver(() => {
+    const resize =
+      inlineSlot && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() =>
+            updateHouse(unit.getAttribute('data-ad-status')),
+          )
+        : null
+    const watchFrames = () => {
+      if (!resize) return
+      resize.disconnect()
+      for (const frame of unit.querySelectorAll('iframe')) resize.observe(frame)
+    }
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => record.type === 'childList')) watchFrames()
       read()
     })
     observer.observe(unit, {
       attributes: true,
-      attributeFilter: ['data-ad-status'],
+      attributeFilter: inlineSlot
+        ? ['data-ad-status', 'style', 'class', 'hidden']
+        : ['data-ad-status'],
+      childList: Boolean(inlineSlot),
+      subtree: Boolean(inlineSlot),
     })
+    watchFrames()
     // An `<ins>` claimed on an earlier mount may have answered already, and
     // the observer only hears changes.
     read()
@@ -210,12 +254,15 @@ export function AdUnit({
     // saying so; no iframe means no ad is coming — a blocked loader, most
     // often, which is the commonest reason of all for an empty slot.
     const timer = window.setTimeout(() => {
+      timedOut = true
       if (read()) return
       settle(unit.querySelector('iframe') ? 'filled' : 'unfilled')
     }, SETTLE_MS)
     return () => {
       observer.disconnect()
+      resize?.disconnect()
       window.clearTimeout(timer)
+      inlineSlot?.removeAttribute('data-inline-house')
     }
   }, [placement, requested])
 

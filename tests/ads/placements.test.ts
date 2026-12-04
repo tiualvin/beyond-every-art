@@ -125,7 +125,7 @@ describe('an unfilled slot', () => {
   // every article a blocker or an unsold impression touches, and nothing about
   // it looks wrong at the call site.
   it('gives every in-body box something to hold', () => {
-    expect(body).toContain('<InlinePromo post={promo} />')
+    expect(body).toContain('<InlinePromo post={promo} locale={locale}')
     expect(body).not.toMatch(/<AdUnit[^>]*\/>/)
   })
 
@@ -145,7 +145,7 @@ describe('an unfilled slot', () => {
   // it were: it is passed as children, which `AdUnit` renders beside the
   // `<ins>` and reveals only once Google has declined the slot.
   it('keeps the house content out of the unit', () => {
-    expect(body).toMatch(/<AdUnit[^>]*>\s*\{promo && <InlinePromo/)
+    expect(body).toMatch(/<AdUnit[^>]*>\s*<InlinePromo/)
   })
 })
 

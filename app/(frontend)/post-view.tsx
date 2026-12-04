@@ -21,6 +21,7 @@ import {
   type PostDetail,
 } from '@/lib/content/queries'
 import { RELATED_QUERY_LIMIT, splitRelated } from '@/lib/content/related'
+import { hasRelatedTopic } from '@/lib/content/related-rank'
 import { hreflangFor, ordered, type Alternates } from '@/lib/i18n/alternates'
 import { DEFAULT_LOCALE, localeConfig, type Locale } from '@/lib/i18n/locales'
 import { collectBodyImages } from '@/lib/seo/body-images'
@@ -138,7 +139,19 @@ export async function PostView({
         )
       : getRelatedPosts(post.slug, post.tagIds, RELATED_QUERY_LIMIT, locale),
   ])
-  const { readNext, inline: inlinePromos } = splitRelated(related)
+  const { readNext, inline } = splitRelated(related)
+  const subject = {
+    slug: post.slug,
+    title: post.title,
+    tags: post.tags.map((tag) => tag.slug),
+  }
+  const inlinePromos = inline.filter((candidate) =>
+    hasRelatedTopic(subject, {
+      slug: candidate.slug,
+      title: candidate.title,
+      tags: candidate.tags.map((tag) => tag.slug),
+    }),
+  )
   // The end-of-article unit's publisher. Same answer the body and rail take,
   // from the same predicate, so a restricted teaser carries none of the three.
   const adClient = adClientFor({ restricted: post.restricted })
