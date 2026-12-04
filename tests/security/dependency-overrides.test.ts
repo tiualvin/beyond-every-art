@@ -64,10 +64,10 @@ const OVERRIDES: Record<string, { floor: string | null; reason: string }> = {
     reason: 'Windows command injection in the MCP SDK’s process launcher.',
   },
   dompurify: {
-    floor: '3.4.13',
+    floor: '3.5.0',
     reason:
-      'ALLOWED_ATTR pollution and a detached-subtree escape, via ' +
-      '@payloadcms/next. Sanitiser bugs reach the admin panel.',
+      'Includes the SAFE_FOR_TEMPLATES fix (GHSA-hrxw-jjj6-2g2j). ' +
+      'Payload’s admin reaches DOMPurify through Monaco.',
   },
   'fast-uri': {
     floor: '3.1.6',
