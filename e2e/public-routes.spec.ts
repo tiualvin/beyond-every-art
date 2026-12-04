@@ -19,6 +19,36 @@ test.describe('representative public journeys', () => {
     ).toHaveAttribute('href', '/journal/')
   })
 
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 360, height: 640 },
+  ]) {
+    test(`the newest story is discoverable at ${viewport.width}×${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      await page.goto('/')
+      await page.evaluate(() => document.fonts.ready)
+
+      const latest = page.getByRole('region', { name: 'Latest', exact: true })
+      // Other specs publish their own articles in parallel. Use the lead
+      // chosen by the CMS on this request.
+      const lead = latest.getByRole('link').filter({
+        has: page.getByRole('heading', { level: 2 }),
+      })
+      await expect(lead).toHaveAttribute('href', /^\/[^/]+\/$/)
+      await expect(lead.getByRole('heading', { level: 2 })).toBeInViewport({
+        ratio: 1,
+      })
+
+      const horizontalOverflow = await page.evaluate(() => {
+        const { clientWidth, scrollWidth } = document.documentElement
+        return scrollWidth - clientWidth
+      })
+      expect(horizontalOverflow).toBe(0)
+    })
+  }
+
   test('journal and article preserve the public reading path', async ({
     page,
   }) => {

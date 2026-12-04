@@ -1029,157 +1029,135 @@ img {
 
 /* --- Cover -------------------------------------------------------------- */
 
-/* A slow oxblood wash. Every tone comes from the burgundy family, so the field
-   moves tonally rather than through colour — that is what keeps it reading as
-   pigment in motion rather than as an animated gradient. */
 .cover {
   position: relative;
-  min-height: min(46rem, 82vh);
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  overflow: hidden;
+  display: grid;
+  align-items: center;
+  min-height: clamp(27rem, 61svh, 36rem);
   isolation: isolate;
-  /* Painted before the canvas has a first frame, so there is no flash. */
-  background: #26080f;
+  background: #101517;
   color: var(--color-on-dark);
 }
 
-.cover__wash {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-}
-
-.cover__wash canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Deepens the column the type sits in, so the headline always has the darkest
-   part of the field behind it wherever a bloom drifts. */
+.cover__art,
 .cover__scrim {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+}
+
+.cover__art {
+  z-index: -2;
+}
+
+.cover__art img {
+  object-fit: cover;
+  object-position: center 38%;
+}
+
+/* Hold the left side dark as the wide photograph crops. */
+.cover__scrim {
   z-index: -1;
-  background:
-    linear-gradient(
-      to right,
-      rgba(23, 5, 10, 0.82) 0%,
-      rgba(23, 5, 10, 0.55) 34%,
-      rgba(23, 5, 10, 0.12) 62%,
-      transparent 85%
-    ),
-    linear-gradient(
-      to bottom,
-      rgba(23, 5, 10, 0.45) 0%,
-      transparent 26%,
-      transparent 68%,
-      rgba(23, 5, 10, 0.55) 100%
-    );
+  background: linear-gradient(
+    to right,
+    rgb(0 0 0 / 72%) 0%,
+    rgb(0 0 0 / 60%) 53%,
+    rgb(0 0 0 / 8%) 84%
+  );
 }
 
 .cover__inner {
-  position: relative;
-  z-index: 2;
-  padding-top: clamp(5rem, 14vh, 9rem);
-  padding-bottom: clamp(3rem, 8vh, 5.5rem);
-}
-
-/* On a phone the cover is nearly a full screen, and bottom-aligned type leaves
-   a large dead field above it. Centring puts the headline where the eye lands
-   and balances the wash around it. */
-@media (max-width: 40rem) {
-  .cover {
-    justify-content: center;
-  }
-
-  .cover__inner {
-    padding-top: clamp(2rem, 7vh, 3.5rem);
-    padding-bottom: clamp(2rem, 7vh, 3.5rem);
-  }
+  padding-block: 2.5rem;
 }
 
 .cover__text {
-  max-width: 46rem;
-}
-
-.cover__kicker {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  margin: 0 0 1.4rem;
-  font-size: 0.7rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  font-weight: 600;
-  color: var(--color-on-dark);
-}
-
-.cover__swatch {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--color-on-dark);
+  max-width: 38rem;
+  text-align: left;
 }
 
 .cover__title {
-  font-size: clamp(2.6rem, 8vw, 6.5rem);
-  letter-spacing: -0.035em;
-  line-height: 0.94;
-  margin: 0 0 1.5rem;
-  max-width: 15ch;
-  color: var(--color-on-dark);
-  text-shadow: 0 1px 24px rgba(23, 5, 10, 0.45);
+  max-width: 16ch;
+  margin: 0 0 1rem;
+  color: inherit;
+  font-size: clamp(2.4rem, 5.6vw, 5.25rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
 }
 
 .cover__standfirst {
-  font-size: clamp(1rem, 1.5vw, 1.2rem);
-  line-height: 1.55;
-  color: color-mix(in srgb, var(--color-on-dark) 84%, transparent);
   max-width: 42ch;
-  margin: 0 0 1.9rem;
+  margin: 0 0 1.25rem;
+  font-size: clamp(1rem, 1.5vw, 1.2rem);
+  line-height: 1.5;
 }
 
-.cover__actions {
-  display: flex;
-  flex-wrap: wrap;
+.cover__link {
+  display: inline-flex;
+  min-height: 2.75rem;
   align-items: center;
-  gap: 0.9rem 1.6rem;
-  margin: 0;
+  gap: 0.55rem;
+  padding: 0.55rem 1rem;
+  border-radius: 0.2rem;
+  font-size: 0.95rem;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-.cover__secondary {
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--color-on-dark) 88%, transparent);
-  border-bottom: 1px solid
-    color-mix(in srgb, var(--color-on-dark) 35%, transparent);
-  padding-bottom: 0.15rem;
+.cover__link:hover {
+  background: var(--color-paper);
+  color: var(--color-burgundy-deep);
+  text-decoration: underline;
 }
 
-.cover__secondary:hover {
-  color: var(--color-on-dark);
-  border-bottom-color: var(--color-on-dark);
-  text-decoration: none;
+.cover__link:focus-visible {
+  outline: 2px solid var(--color-on-dark);
+  outline-offset: 4px;
+}
+
+@media (min-width: 56rem) {
+  .cover__title {
+    text-wrap: balance;
+  }
+}
+
+@media (max-width: 40rem) {
+  .cover {
+    /* Leave room for the newest headline on short phones. Content can still
+       grow beyond this minimum at narrow widths or with larger text. */
+    min-height: min(33rem, 62svh);
+  }
+
+  .cover__art img {
+    object-position: center top;
+  }
+
+  .cover__scrim {
+    background: linear-gradient(
+      to bottom,
+      rgb(0 0 0 / 5%),
+      rgb(0 0 0 / 62%) 25%,
+      rgb(0 0 0 / 62%) 83%,
+      rgb(0 0 0 / 32%)
+    );
+  }
+
+  .cover__inner {
+    padding-block: 1.75rem;
+  }
+
+  .cover__title {
+    max-width: none;
+    font-size: clamp(2rem, 10vw, 2.65rem);
+  }
 }
 
 /* --- The opening ------------------------------------------------------- */
 
-/* The cover carries the publication rather than a story, so the newest work
-   needs its own entry point before the curated sections begin. This replaces a
-   single row that did that job in about 5rem of height, directly under a wash
-   nearly a screen tall.
-
-   Two columns that end level: the lead is sized by its plate and its headline,
-   and the runner count is chosen so the second column lands within a few
-   pixels of it. That is what makes the module read as one rectangle rather
-   than as a lead with an afterthought beside it — see `Opening`. */
+/* The newest work opens with its headline at every width. On wide screens
+   the runners keep their own column alongside the lead. */
 .opening-band {
-  background: var(--color-surface);
+  background: var(--color-paper);
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -1204,6 +1182,7 @@ img {
   position: relative;
   display: block;
   aspect-ratio: 16 / 9;
+  margin-top: 1.2rem;
   overflow: hidden;
   border-radius: var(--radius);
   /* `background-color`, not the shorthand: the shorthand resets
@@ -1212,7 +1191,7 @@ img {
 }
 
 .opening__eyebrow {
-  margin: 1.1rem 0 0;
+  margin: 0;
 }
 
 .opening__title {
@@ -1328,6 +1307,12 @@ img {
   .opening__runners {
     border-left: 0;
     padding-left: 0;
+  }
+}
+
+@media (max-width: 40rem) {
+  .opening {
+    padding-top: 1.5rem;
   }
 }
 
@@ -2009,7 +1994,7 @@ img {
 
 @media (max-width: 51rem) {
   .home-signup__inner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
   }
 }

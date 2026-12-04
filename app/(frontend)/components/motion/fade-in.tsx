@@ -5,9 +5,8 @@ import type { CSSProperties } from 'react'
  * paints.
  *
  * **CSS, not framer-motion, and that is the reason this file exists.** It
- * wraps the hero of nearly every page — the post's title, standfirst, byline
- * and featured image, the homepage cover — which is to say the Largest
- * Contentful Paint element on every template. The framer-motion version
+ * wraps elements that can be the Largest Contentful Paint, including the
+ * post's title and featured image. The framer-motion version
  * server-rendered `opacity: 0` inline and only revealed the content once React
  * had hydrated and the library had run, so the page's most important pixels
  * waited on the JavaScript bundle. Measured against the live site on a
