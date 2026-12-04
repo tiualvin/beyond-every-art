@@ -1486,9 +1486,9 @@ async function readTagsWithCounts(): Promise<TopicCard[]> {
       select: { name: true, slug: true },
     })
 
-    const subjects = tags.docs.filter(
-      (tag) => tag.slug && tag.name && isSubjectTag(tag.slug),
-    )
+    const subjects = (
+      tags.docs as Array<TagRef & { id: string | number }>
+    ).filter((tag) => tag.slug && tag.name && isSubjectTag(tag.slug))
     if (subjects.length === 0) return []
 
     // The homepage waits for this read. Fetch only tag relations in one pass
@@ -1504,10 +1504,12 @@ async function readTagsWithCounts(): Promise<TopicCard[]> {
         and: [{ tags: { in: subjects.map(({ id }) => id) } }, live()],
       },
     })
-    const counts = new Map<number, number>()
-    for (const post of posts.docs) {
+    const counts = new Map<string, number>()
+    for (const post of posts.docs as Array<{
+      tags?: Array<string | number | { id: string | number }> | null
+    }>) {
       const tagIds = new Set(
-        post.tags?.map((tag) => (typeof tag === 'number' ? tag : tag.id)),
+        post.tags?.map((tag) => String(typeof tag === 'object' ? tag.id : tag)),
       )
       for (const id of tagIds) counts.set(id, (counts.get(id) ?? 0) + 1)
     }
@@ -1516,7 +1518,7 @@ async function readTagsWithCounts(): Promise<TopicCard[]> {
       .map(({ id, name, slug }) => ({
         name,
         slug,
-        postCount: counts.get(id) ?? 0,
+        postCount: counts.get(String(id)) ?? 0,
       }))
       .filter((t) => t.postCount > 0)
       .sort((a, b) => b.postCount - a.postCount)

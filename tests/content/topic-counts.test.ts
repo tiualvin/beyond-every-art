@@ -38,8 +38,8 @@ it('counts subject tags once per live post with a single projected post read', a
     })
     .mockResolvedValueOnce({
       docs: [
-        { id: 1, tags: [10, 20, 20, 30, 40, 60, 999] },
-        { id: 2, tags: [20, 40] },
+        { id: 1, tags: [10, 20, '20', 30, 40, 60, 999] },
+        { id: 2, tags: [{ id: 20 }, 40] },
         { id: 3, tags: null },
       ],
     })
