@@ -278,6 +278,7 @@ async function upsertKeyedUser(
       getMissingFeaturedImages: true,
       publishArticle: true,
       editorialStatus: true,
+      localeWorkQueue: true,
       ...tools,
     },
   }
@@ -388,6 +389,7 @@ async function seed(): Promise<void> {
       readLegacyHtml: false,
       convertLegacyArticle: false,
       uploadGeneratedImage: false,
+      localeWorkQueue: false,
     },
   })
 

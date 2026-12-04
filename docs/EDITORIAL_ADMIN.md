@@ -73,9 +73,8 @@ search result above it. **Migration holds the read-only import fields.**
 
 ## The custom components
 
-Five, all under `components/admin/`. Each is small, and each exists because a
-fact the database already held was not reachable without knowing which filter to
-build by hand.
+These components under `components/admin/` surface facts that would otherwise
+require a manual filter or comparison.
 
 | Component            | Where                    | What it answers                           |
 | -------------------- | ------------------------ | ----------------------------------------- |
@@ -84,6 +83,8 @@ build by hand.
 | `SearchPreview`      | Search & sharing tab     | What this looks like in a search result   |
 | `MediaUsage`         | Media edit view          | What breaks if this image goes            |
 | `ProcessingStatus`   | Publication sidebar      | Where this issue's PDF processing stands  |
+| `TranslationPanel`   | Post sidebar             | Where the selected translation stands     |
+| `LocaleWorkQueue`    | Admin navigation         | What needs review across editions         |
 
 `ProcessingStatus` only reports. Processing runs from a command on the server
 (`scripts/process-publication.ts`), never from the edit view, which autosaves
@@ -129,6 +130,19 @@ each as a row, linked to a list of exactly those posts, and the
 `editorialStatus` MCP tool returns the same lists from the same function, so a
 phone and the admin cannot disagree.
 
+## Locale Work Queue
+
+Open **Locale Work Queue** in the admin navigation to review an article's
+editions. Filter by locale, live status, or review reason. An article link
+opens the corresponding locale in the Posts editor. The queue reads the same
+data as the [`localeWorkQueue` MCP tool](MCP_SERVER.md#locale-work-queue).
+
+The live status and newer-draft flag are independent. A published edition can
+have pending edits while readers continue to see its live version. The
+translation comparison uses retained published English snapshots. Shared cover
+assignments appear once per article in the results, and cover alt text is
+checked in each existing edition's own locale.
+
 ## The import map
 
 `payload generate:importmap` writes `importMap.js`. This project tracks
@@ -162,7 +176,7 @@ theme regardless of specificity — that is how a light palette once turned the
 dark admin beige — and `tests/design/admin-theme.test.ts` fails if one comes
 back.
 
-It is deliberately shallow: it styles this project's five components. It reaches into no vendor internals, because a
+It is deliberately shallow: it styles this project's components. It reaches into no vendor internals, because a
 selector aimed at Payload's markup is a thing that breaks on an upgrade for no
 reader-visible gain. The palette tokens are copied from `app/globals.css` rather
 than imported — that file is the public site's stylesheet and pulling it in here

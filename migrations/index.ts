@@ -31,6 +31,7 @@ import * as migration_20261117_122510_add_localization from './20261117_122510_a
 import * as migration_20261117_131427_add_translation_tool_capabilities from './20261117_131427_add_translation_tool_capabilities';
 import * as migration_20261117_131831_add_drafted_at from './20261117_131831_add_drafted_at';
 import * as migration_20261203_131631_add_native_image_tools from './20261203_131631_add_native_image_tools';
+import * as migration_20261204_144348_add_locale_work_queue_capability from './20261204_144348_add_locale_work_queue_capability';
 
 export const migrations = [
   {
@@ -196,6 +197,11 @@ export const migrations = [
   {
     up: migration_20261203_131631_add_native_image_tools.up,
     down: migration_20261203_131631_add_native_image_tools.down,
-    name: '20261203_131631_add_native_image_tools'
+    name: '20261203_131631_add_native_image_tools',
+  },
+  {
+    up: migration_20261204_144348_add_locale_work_queue_capability.up,
+    down: migration_20261204_144348_add_locale_work_queue_capability.down,
+    name: '20261204_144348_add_locale_work_queue_capability'
   },
 ];
