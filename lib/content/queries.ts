@@ -1486,28 +1486,38 @@ async function readTagsWithCounts(): Promise<TopicCard[]> {
       select: { name: true, slug: true },
     })
 
-    const results: TopicCard[] = []
-    for (const tag of tags.docs as Array<{
-      id?: string | number
-      name?: string
-      slug?: string
-    }>) {
-      if (!tag.slug || !tag.name || !isSubjectTag(tag.slug)) continue
-      const count = await payload.count({
-        collection: 'posts',
-        overrideAccess: true,
-        where: {
-          and: [{ tags: { in: [tag.id] } }, live()],
-        },
-      })
-      results.push({
-        name: tag.name,
-        slug: tag.slug,
-        postCount: count.totalDocs,
-      })
+    const subjects = tags.docs.filter(
+      (tag) => tag.slug && tag.name && isSubjectTag(tag.slug),
+    )
+    if (subjects.length === 0) return []
+
+    // The homepage waits for this read. Fetch only tag relations in one pass
+    // so a cold cache does not have to count the archive once per subject.
+    const posts = await payload.find({
+      collection: 'posts',
+      overrideAccess: true,
+      depth: 0,
+      pagination: false,
+      limit: 0,
+      select: { tags: true },
+      where: {
+        and: [{ tags: { in: subjects.map(({ id }) => id) } }, live()],
+      },
+    })
+    const counts = new Map<number, number>()
+    for (const post of posts.docs) {
+      const tagIds = new Set(
+        post.tags?.map((tag) => (typeof tag === 'number' ? tag : tag.id)),
+      )
+      for (const id of tagIds) counts.set(id, (counts.get(id) ?? 0) + 1)
     }
 
-    return results
+    return subjects
+      .map(({ id, name, slug }) => ({
+        name,
+        slug,
+        postCount: counts.get(id) ?? 0,
+      }))
       .filter((t) => t.postCount > 0)
       .sort((a, b) => b.postCount - a.postCount)
   } catch {

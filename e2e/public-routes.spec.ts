@@ -2,7 +2,69 @@ import { expect, test } from '@playwright/test'
 
 import { fixtures } from './fixtures'
 
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 360, height: 640 },
+]) {
+  test.describe(`homepage cover at ${viewport.width}×${viewport.height}`, () => {
+    test.use({
+      viewport,
+      screen: viewport,
+      deviceScaleFactor: 2,
+      isMobile: true,
+      hasTouch: true,
+      javaScriptEnabled: false,
+    })
+
+    test('loads one mobile AVIF and navigates to the journal without JavaScript', async ({
+      page,
+    }) => {
+      const coverRequests: string[] = []
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname.includes('/ultramarine-')) {
+          coverRequests.push(request.url())
+        }
+      })
+
+      await page.goto('/')
+      const selected = await page
+        .locator('.cover__art img')
+        .evaluate(async (image: HTMLImageElement) => {
+          await image.decode()
+          return image.currentSrc
+        })
+      expect(new URL(selected).pathname).toMatch(
+        /\/ultramarine-800(?:\.[^/.]+)?\.avif$/,
+      )
+      expect(coverRequests).toEqual([selected])
+      await page.getByRole('link', { name: 'Read the journal' }).click()
+      await expect(page).toHaveURL(/\/journal\/$/)
+    })
+  })
+}
+
 test.describe('representative public journeys', () => {
+  test('just above the mobile crop breakpoint only the wide WebP loads', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 641, height: 844 })
+    const coverRequests: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.includes('/ultramarine-')) {
+        coverRequests.push(request.url())
+      }
+    })
+    await page.goto('/')
+    const selected = await page
+      .locator('.cover__art img')
+      .evaluate((image: HTMLImageElement) => image.currentSrc)
+
+    expect(new URL(selected).pathname).toMatch(
+      /\/ultramarine-(?:1080|1536)(?:\.[^/.]+)?\.webp$/,
+    )
+    expect(coverRequests).toEqual([selected])
+  })
+
   test('homepage leads into the seeded journal', async ({ page }) => {
     await page.goto('/')
 
