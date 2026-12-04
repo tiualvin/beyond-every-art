@@ -10,12 +10,8 @@ import { postPath } from '@/lib/seo/site'
 /**
  * The newest work, composed.
  *
- * It replaces a band that held one article in a single row. That row sat
- * directly under a cover nearly a screen tall, which is the most valuable place
- * on the site and the least room anything there has ever been given — and it
- * was built out of the same parts as the six rows below it, so the page went
- * from a full-bleed wash to seven variations on one grammar with no contrast
- * anywhere in between.
+ * The lead's title precedes its plate so the story is discoverable on short
+ * screens, including when the plate is a placeholder.
  *
  * A lead with five runners beside it is the other half of a magazine's opening
  * spread: one piece at the size of a decision, the rest at the size of a
@@ -79,26 +75,25 @@ function LeadArticle({ post }: { post: PostCard }) {
 
   return (
     <Link href={postPath(post.slug)} className="opening__lead">
+      <p className="eyebrow opening__eyebrow">{eyebrow}</p>
+      <h2 className="opening__title">{post.title}</h2>
       {post.image ? (
         <span className="opening__plate">
           <Image
-            // The original rather than the 768px card: this plate is around
-            // 42rem wide on a desktop, which is past what `thumbnailSrc` is
+            // The original rather than the 768px card: this plate is up to
+            // 39.6rem wide, which at 2x is past what `thumbnailSrc` is
             // sized for, and handing the optimiser the card would cap it there.
             src={post.image.url}
             alt=""
             fill
-            sizes="(max-width: 56rem) 100vw, 42rem"
+            sizes="(max-width: 56rem) calc(100vw - 3rem), (max-width: 72rem) calc(60vw - 3.6rem), 39.6rem"
             style={{ objectFit: 'cover' }}
-            priority
           />
         </span>
       ) : (
         <span className="opening__plate plate-wash" />
       )}
 
-      <p className="eyebrow opening__eyebrow">{eyebrow}</p>
-      <h2 className="opening__title">{post.title}</h2>
       {post.excerpt && <p className="opening__standfirst">{post.excerpt}</p>}
       <p className="opening__meta">
         {[byline, meta(post)].filter(Boolean).join(' · ')}

@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 
 import { adClientFor } from '@/lib/ads/eligibility'
@@ -24,22 +25,27 @@ import {
   getSiteUrl,
   HOME_TOPICS_ID,
   JOURNAL_PATH,
-  NEWSLETTER_PATH,
   postPath,
   SEARCH_PATH,
 } from '@/lib/seo/site'
 
 import { AdUnit } from './components/ad-unit'
-import { CoverField } from './components/cover-field'
+import coverMobileAvif from './_assets/ultramarine-480.avif'
+import coverMobileLargeAvif from './_assets/ultramarine-800.avif'
+import coverMobile from './_assets/ultramarine-480.webp'
+import coverMobileLarge from './_assets/ultramarine-800.webp'
+import coverWide from './_assets/ultramarine-1080.webp'
+import coverWideLarge from './_assets/ultramarine-1536.webp'
 import { HomepageNewsletter } from './components/homepage-newsletter'
 import { HouseBand } from './components/house-band'
 import { Opening } from './components/opening'
 import { Pairing } from './components/pairing'
 import { EntryRow } from './components/entry-row'
 import { TopicSwatches } from './components/topic-swatches'
-import { FadeIn } from './components/motion/fade-in'
 import { Reveal } from './components/motion/reveal'
 import { StaggerChildren, StaggerItem } from './components/motion/stagger'
+
+const MOBILE_COVER_MEDIA = '(max-width: 40rem)'
 
 // Rendered per request so canonical URLs, feeds and JSON-LD come from the
 // running container's environment rather than the build's; the database reads
@@ -71,9 +77,8 @@ export default async function HomePage() {
   })
 
   // Ghost served a WebSite node here and this page served none, which the
-  // 18 Sep crawl comparison caught. The description is the standfirst rather
-  // than `metaDescription`: schema.org asks what the site is, which is the
-  // editorial answer, not the search snippet.
+  // 18 Sep crawl comparison caught. Schema.org uses the editorial site
+  // description from Settings.
   const jsonLd = serializeJsonLd(
     buildWebSiteJsonLd({
       siteName: settings.title,
@@ -109,34 +114,49 @@ export default async function HomePage() {
       />
       {/* ── Cover ── */}
       <section className="cover">
-        <CoverField />
+        {/* The two crops keep the paint in frame. The candidates are already
+            encoded and fingerprinted, so this request skips the optimizer. */}
+        <picture className="cover__art">
+          <source
+            media={MOBILE_COVER_MEDIA}
+            type="image/avif"
+            srcSet={`${coverMobileAvif.src} ${coverMobileAvif.width}w, ${coverMobileLargeAvif.src} ${coverMobileLargeAvif.width}w`}
+            sizes="100vw"
+          />
+          <source
+            media={MOBILE_COVER_MEDIA}
+            srcSet={`${coverMobile.src} ${coverMobile.width}w, ${coverMobileLarge.src} ${coverMobileLarge.width}w`}
+            sizes="100vw"
+          />
+          <source
+            srcSet={`${coverWide.src} ${coverWide.width}w, ${coverWideLarge.src} ${coverWideLarge.width}w`}
+            sizes="100vw"
+          />
+          <Image
+            src={coverWideLarge}
+            alt=""
+            fill
+            unoptimized
+            loading="eager"
+            fetchPriority="high"
+          />
+        </picture>
         <div className="cover__scrim" aria-hidden="true" />
         <div className="container cover__inner">
           <div className="cover__text">
-            <FadeIn delay={0}>
-              <p className="cover__kicker">
-                <span className="cover__swatch" />
-                An independent journal
-              </p>
-            </FadeIn>
-            <FadeIn delay={0.08}>
-              <h1 className="cover__title">
-                What paintings are actually made of
-              </h1>
-            </FadeIn>
-            <FadeIn delay={0.16}>
-              <p className="cover__standfirst">{settings.description}</p>
-            </FadeIn>
-            <FadeIn delay={0.24}>
-              <p className="cover__actions">
-                <Link href={JOURNAL_PATH} className="button button--on-dark">
-                  Read the journal
-                </Link>
-                <Link href={NEWSLETTER_PATH} className="cover__secondary">
-                  Get the newsletter <span aria-hidden="true">&rarr;</span>
-                </Link>
-              </p>
-            </FadeIn>
+            <h1 className="cover__title">
+              What paintings are actually made of
+            </h1>
+            <p className="cover__standfirst">
+              An independent journal about art, colour, and the science of
+              artists&rsquo; materials.
+            </p>
+            <Link
+              href={JOURNAL_PATH}
+              className="button button--on-dark cover__link"
+            >
+              Read the journal <span aria-hidden="true">&rarr;</span>
+            </Link>
           </div>
         </div>
       </section>

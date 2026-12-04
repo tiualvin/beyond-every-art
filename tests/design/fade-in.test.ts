@@ -1,7 +1,7 @@
 // The hero's entrance must not wait for JavaScript.
 //
-// `FadeIn` wraps the title, standfirst, byline and featured image of a post and
-// the homepage cover — the Largest Contentful Paint element on every template.
+// `FadeIn` wraps the post title, standfirst, byline and featured image, including
+// elements that can become the Largest Contentful Paint.
 // It used to be a framer-motion component, which server-rendered those at
 // `opacity: 0` and revealed them on hydration: measured on a throttled phone
 // against the live site, LCP was 4.0–4.7s with that gate and 1.1–1.5s without
