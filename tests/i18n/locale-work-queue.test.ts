@@ -7,8 +7,8 @@ import { readLocaleWorkQueue } from '../../lib/i18n/locale-work-queue'
 const initial = '2026-11-01T00:00:00.000Z'
 const edit = '2026-11-02T00:00:00.000Z'
 const now = new Date('2026-11-03T00:00:00.000Z')
-const editor = { id: 1, role: 'editor' } as TypedUser
-const author = { id: 2, role: 'author' } as TypedUser
+const editor = { id: 1, role: 'editor', collection: 'users' } as TypedUser
+const author = { id: 2, role: 'author', collection: 'users' } as TypedUser
 
 function article(id = 1) {
   return {
