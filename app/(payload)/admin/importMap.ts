@@ -28,6 +28,8 @@ import { PublishReadiness as PublishReadiness_c2eff868e042eeca54e4c4d0f269a6b7 }
 import { TranslationPanel as TranslationPanel_b02c841d2c5fadeae679e981bfa1bfc4 } from '../../../components/admin/TranslationPanel'
 import { ProcessingStatus as ProcessingStatus_0cc68a550a523591a535a62f86baac88 } from '../../../components/admin/ProcessingStatus'
 import { EditorialDashboard as EditorialDashboard_7159b68b12eabee670cd54ce9954b477 } from '../../../components/admin/EditorialDashboard'
+import { LocaleWorkQueueNav as LocaleWorkQueueNav_eb48d6b73b7f91b4ffe4bc3b65fc76ed } from '../../../components/admin/LocaleWorkQueue'
+import { LocaleWorkQueue as LocaleWorkQueue_eb48d6b73b7f91b4ffe4bc3b65fc76ed } from '../../../components/admin/LocaleWorkQueue'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 
@@ -93,6 +95,10 @@ export const importMap = {
     ProcessingStatus_0cc68a550a523591a535a62f86baac88,
   '/components/admin/EditorialDashboard#EditorialDashboard':
     EditorialDashboard_7159b68b12eabee670cd54ce9954b477,
+  '/components/admin/LocaleWorkQueue#LocaleWorkQueueNav':
+    LocaleWorkQueueNav_eb48d6b73b7f91b4ffe4bc3b65fc76ed,
+  '/components/admin/LocaleWorkQueue#LocaleWorkQueue':
+    LocaleWorkQueue_eb48d6b73b7f91b4ffe4bc3b65fc76ed,
   '@payloadcms/next/rsc#CollectionCards':
     CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   '@payloadcms/storage-s3/client#S3ClientUploadHandler':

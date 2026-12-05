@@ -47,6 +47,7 @@ describe('mcpTools', () => {
       'editorialStatus',
       'saveTranslation',
       'translationStatus',
+      'localeWorkQueue',
     ])
   })
 

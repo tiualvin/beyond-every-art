@@ -75,6 +75,15 @@ export default buildConfig({
       beforeDashboard: [
         '/components/admin/EditorialDashboard#EditorialDashboard',
       ],
+      beforeNavLinks: ['/components/admin/LocaleWorkQueue#LocaleWorkQueueNav'],
+      views: {
+        localeWorkQueue: {
+          Component: '/components/admin/LocaleWorkQueue#LocaleWorkQueue',
+          exact: true,
+          meta: { title: 'Locale Work Queue' },
+          path: '/locale-work-queue',
+        },
+      },
     },
     // Live Preview renders the real frontend in an iframe beside the editor.
     // Breakpoints match the widths the visual direction and the Playwright
