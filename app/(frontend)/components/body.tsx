@@ -5,6 +5,7 @@ import type { Placement } from '@/lib/ads/placements'
 import type { ArticleBody as ArticleBodyValue } from '@/lib/content/body'
 import { createAnchorAllocator, keptAnchors } from '@/lib/content/headings'
 import type { PostCard } from '@/lib/content/queries'
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales'
 
 import { AdUnit } from './ad-unit'
 import { InlinePromo } from './inline-promo'
@@ -27,10 +28,9 @@ import { buildConverters } from './blocks/registry'
  * **Each slot carries a piece to show when no ad is served.** They arrive as
  * data and are turned into elements here, on the server, because `AdUnit` is
  * the only thing that can know whether an ad came and has no business knowing
- * what goes there if it did not — the same division `ArticleRail` makes for the
- * rail's box. One piece per slot, in order, and a slot past the end of the list
- * gets none: `AdUnit` leaves a childless slot alone entirely, so a short list
- * costs nothing rather than repeating itself. `docs/ADVERTISING.md` §8.
+ * what goes there if it did not. Related pieces appear once each, in order.
+ * Slots beyond that list link to the edition's archive or offer the newsletter
+ * in preview. `docs/ADVERTISING.md` §8.
  *
  * The two branches need different shapes and it is worth knowing why, because
  * the HTML one looks like the odd one out and is not arbitrary:
@@ -55,10 +55,10 @@ export function ArticleBody({
   emptyMessage,
   adClient = null,
   inlinePromos = [],
-  locale,
+  locale = DEFAULT_LOCALE,
 }: {
   /** The page's language, for the words modules supply themselves. */
-  locale?: string
+  locale?: Locale
   body: ArticleBodyValue
   className?: string
   preview?: boolean
@@ -89,6 +89,8 @@ export function ArticleBody({
                 client={adClient!}
                 position={index - 1}
                 promo={inlinePromos[index - 1]}
+                locale={locale}
+                preview={preview}
               />
             )}
             <div
@@ -122,6 +124,8 @@ export function ArticleBody({
               client={adClient!}
               position={index - 1}
               promo={inlinePromos[index - 1]}
+              locale={locale}
+              preview={preview}
             />
           )}
           <RichText
@@ -153,23 +157,25 @@ function inlinePlacement(position: number): Placement {
 /**
  * One in-article unit, and the piece it shows when no ad is served.
  *
- * Both body branches render this, so what a slot holds is decided once. The
- * promo is optional and deliberately so: `AdUnit` only watches a slot it was
- * given children for, so a slot with nothing to show stays exactly the box it
- * was before any of this existed rather than becoming an emptier one.
+ * Both body branches render the same fallback, even after the supply of
+ * related stories runs out.
  */
 function InlineSlot({
   client,
   position,
   promo,
+  locale,
+  preview,
 }: {
   client: string
   position: number
   promo?: PostCard
+  locale: Locale
+  preview: boolean
 }) {
   return (
     <AdUnit placement={inlinePlacement(position)} client={client}>
-      {promo && <InlinePromo post={promo} />}
+      <InlinePromo post={promo} locale={locale} preview={preview} />
     </AdUnit>
   )
 }

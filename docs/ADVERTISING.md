@@ -642,8 +642,11 @@ Three things about it are load-bearing:
   seconds of silence, because a blocked loader never sets `data-ad-status` at
   all and that is the commonest reason of all for an empty box. The guess is
   not latched: a tag that was merely slow can still answer, and the fallback
-  gets out of the way when it does. A promo sitting over a served ad is a
-  wasted impression and a policy problem.
+  gets out of the way when it does. In the article body, a visible ad iframe
+  also takes precedence while AdSense is still settling. AdSense's
+  `unfill-optimized` state can hold Google's own recommendations, so it keeps
+  control of that space. The house band can still appear for an explicit
+  `unfilled` status with a hidden or zero-size iframe.
 
 The general point, for the three units still to come: a placement is not
 finished when the unit renders. Decide what the space says when the network
@@ -672,9 +675,11 @@ pool was the same tags newest first, so on most pages the boxes advertised the
 week's newest posts. It is ranked by relevance now —
 [`../lib/content/related-rank.ts`](../lib/content/related-rank.ts) — and
 `pnpm audit:related` reports what the boxes and "Read next" link to across the
-site. A slot past the end of the list is given nothing and renders
-exactly the box it rendered before; that needs an archive of fewer than ten
-published pieces to happen at all.
+site. The slot takes stories that share a subject tag or a title or slug term
+with the article. When those run out, the band links to the Journal in English
+or the current edition's homepage in a translation. A draft preview can
+precede a public edition, so it uses the existing newsletter control when
+there is no related story.
 
 **It does not collapse, and the fluid format is not the reason to.** This is
 the one placement where collapsing is arguable: the box is in flow, nothing
@@ -687,6 +692,18 @@ never, the second time certainly under a reader. Holding the height is what
 makes the non-latching guess safe to make. The first unit also lands at 400
 words, about a screen and a half, so it is plausibly in view when the guess
 fires.
+
+The outer inline slot reserves the full 280px creative floor and the
+advertising label's height, even if the provider collapses its own element.
+House content uses the same box and the label gives up visibility while the
+house band is shown. A taller fluid creative may still grow the slot.
+
+The browser fixture is opt-in. Run `E2E_INLINE_ADS=1 pnpm seed:e2e` against
+a disposable database, then run `E2E_INLINE_ADS=1 pnpm test:e2e inline-ads`
+with `PLAYWRIGHT_BASE_URL` pointing to the ad-enabled test server on
+`127.0.0.1`. The server needs a non-loopback fixture site URL and a dummy
+publisher ID to render test ad markup. Playwright blocks every external
+request and simulates AdSense states on the article routes.
 
 **It is a band, not a card.** The box sits in the reading column next to the
 insertable modules an author can place — callout, bookmark, signup — and every

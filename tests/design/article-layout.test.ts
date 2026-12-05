@@ -519,7 +519,8 @@ describe('the ad box when nothing is served', () => {
       'utf8',
     )
     expect(unit).toContain('MutationObserver')
-    expect(unit).toContain("attributeFilter: ['data-ad-status']")
+    expect(unit).toMatch(/attributeFilter:[\s\S]*?\['data-ad-status'/)
+    expect(unit).toContain('childList: Boolean(inlineSlot)')
     // No latch: nothing may stop the observer from reporting a later fill.
     expect(unit).not.toMatch(/settled\s*=\s*true/)
   })

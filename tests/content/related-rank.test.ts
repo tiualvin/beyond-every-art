@@ -13,6 +13,7 @@ import {
 } from '../../lib/content/related-audit'
 import {
   foldWord,
+  hasRelatedTopic,
   pairSeed,
   rankRelated,
   RELATED_WEIGHTS,
@@ -146,6 +147,48 @@ describe('words a title is matched on', () => {
     const terms = termsOf('holbein-1533', 'The 2 Skulls of 1533')
     expect(terms.has('1533')).toBe(true)
     expect(terms.has('2')).toBe(false)
+  })
+})
+
+describe('hasRelatedTopic', () => {
+  it('matches a meaningful title word against a slug without a shared tag', () => {
+    expect(
+      hasRelatedTopic(
+        { slug: 'capas-al-agua', title: 'Pigmentos en acuarela', tags: [] },
+        { slug: 'acuarela-transparente', title: 'Papel y trama', tags: [] },
+      ),
+    ).toBe(true)
+  })
+
+  it('matches a shared subject tag without shared terms', () => {
+    expect(
+      hasRelatedTopic(
+        { slug: 'bronze-patina', tags: ['materials-science'] },
+        { slug: 'violet-pigment', tags: ['materials-science'] },
+      ),
+    ).toBe(true)
+  })
+
+  it('rejects a shared workflow tag and ordinary headline words', () => {
+    expect(
+      hasRelatedTopic(
+        { slug: 'why-bronze', title: 'Why Bronze', tags: [' Featured '] },
+        { slug: 'why-violet', title: 'Why Violet', tags: [' Featured '] },
+      ),
+    ).toBe(false)
+  })
+
+  it('rejects a fresh candidate whose only ranking signal is a tiebreak', () => {
+    const subject = { slug: 'bronze-patina', tags: [] }
+    const candidate = post(
+      'violet-pigment',
+      'Violet Pigment',
+      [],
+      NOW.toISOString(),
+    )
+
+    expect(scoreRelated(subject, [candidate], NOW)[0].score).toBeGreaterThan(0)
+    expect(hasRelatedTopic(subject, candidate)).toBe(false)
   })
 })
 

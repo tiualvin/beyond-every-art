@@ -24,6 +24,11 @@ export const fixtures = {
     slug: 'e2e-duplicate-title-heading',
     title: 'E2E Duplicate Title Heading',
   },
+  inlineAds: {
+    rich: { slug: 'lacquer-oxidation', title: 'Lacquer Oxidation' },
+    legacy: { slug: 'e2e-legacy-ad-article', title: 'E2E Legacy Ad Article' },
+    spanish: { slug: 'e2e-articulo-con-anuncios', title: 'Artículo de prueba' },
+  },
   // Seeded published by `pnpm seed:dev`; the roadmap page reads from it.
   publishedApp: { slug: 'dapple', title: 'Dapple' },
   // An unpublished app must stay invisible to the page, the route, and the

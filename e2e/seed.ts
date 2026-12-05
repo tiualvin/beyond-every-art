@@ -2,6 +2,7 @@ import config from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 
 import { live } from '../lib/content/schedule'
+import { markdownToLexical } from '../lib/mcp/markdown'
 
 import { fixtures } from './fixtures'
 
@@ -139,7 +140,7 @@ async function upsertPost(
   payload: Payload,
   slug: string,
   data: Record<string, unknown>,
-): Promise<void> {
+) {
   const existing = await payload.find({
     collection: 'posts',
     where: { slug: { equals: slug } },
@@ -150,20 +151,89 @@ async function upsertPost(
   })
 
   if (existing.docs[0]) {
-    await payload.update({
+    return payload.update({
       collection: 'posts',
       id: existing.docs[0].id,
       data,
       overrideAccess: true,
     } as unknown as UpdateOptions)
-    return
   }
 
-  await payload.create({
+  return payload.create({
     collection: 'posts',
     data,
     overrideAccess: true,
   } as unknown as CreateOptions)
+}
+
+async function seedInlineAdArticles(payload: Payload): Promise<void> {
+  const sentence = 'Pigments look different in a thin layer of dried paint. '
+  const paragraphs = Array.from({ length: 12 }, (_, index) =>
+    `Body paragraph ${index + 1}. ${sentence.repeat(12)}`.trim(),
+  )
+  const legacyHTML = paragraphs
+    .map((paragraph) => `<p>${paragraph}</p>`)
+    .join('')
+  const published = {
+    visibility: 'public',
+    publishedAt: '2021-02-01T09:00:00.000Z',
+    _status: 'published',
+  } as const
+
+  const subject = { name: 'Lacquer fixture', slug: 'e2e-lacquer-fixture' }
+  const existing = await payload.find({
+    collection: 'tags',
+    where: { slug: { equals: subject.slug } },
+    limit: 1,
+    overrideAccess: true,
+  })
+  const tag =
+    existing.docs[0] ??
+    (await payload.create({
+      collection: 'tags',
+      data: subject,
+      overrideAccess: true,
+    }))
+
+  // Three recommendations end the article, the fourth fills the first slot,
+  // and the second slot falls back to the Journal.
+  for (let index = 1; index <= 4; index++) {
+    const slug = `e2e-glazing-note-${index}`
+    await upsertPost(payload, slug, {
+      ...published,
+      slug,
+      title: `Glazing fixture note ${index}`,
+      tags: [tag.id],
+      legacyHTML:
+        '<p>A synthetic companion for the inline advertising tests.</p>',
+    })
+  }
+
+  const rich = fixtures.inlineAds.rich
+  await upsertPost(payload, rich.slug, {
+    ...published,
+    ...rich,
+    tags: [tag.id],
+    content: markdownToLexical(payload, 'posts', paragraphs.join('\n\n')),
+  })
+
+  const legacy = fixtures.inlineAds.legacy
+  const english = await upsertPost(payload, legacy.slug, {
+    ...published,
+    ...legacy,
+    legacyHTML,
+  })
+  await payload.update({
+    collection: 'posts',
+    id: english.id,
+    locale: 'es',
+    overrideAccess: true,
+    data: {
+      ...fixtures.inlineAds.spanish,
+      legacyHTML,
+      translationStatus: 'published',
+    },
+  })
 }
 
 async function upsertRedirect(payload: Payload): Promise<void> {
@@ -360,6 +430,8 @@ async function seed(): Promise<void> {
     _status: 'published',
     ghostID: 'e2e-duplicate-title-post',
   })
+
+  if (process.env.E2E_INLINE_ADS === '1') await seedInlineAdArticles(payload)
 
   await upsertDraftApp(payload)
   await upsertPublishedPublication(payload)
