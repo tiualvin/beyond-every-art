@@ -5,11 +5,14 @@
 #
 # Build context is the repository root (see docker-compose.yml) so the COPY
 # lines can reach lib/ and scripts/.
-FROM node:24-alpine
+# Keep PostgreSQL 16 client tools available without tracking Alpine major/minor changes.
+FROM node:24-alpine3.24
 
 RUN apk add --no-cache postgresql16-client tzdata \
   && npm install -g tsx@4.23.1 \
-  && npm cache clean --force
+  && npm cache clean --force \
+  && pg_dump --version \
+  && pg_restore --version
 
 WORKDIR /app
 

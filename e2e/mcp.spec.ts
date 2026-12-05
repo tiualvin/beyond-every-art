@@ -244,6 +244,11 @@ test.describe('MCP endpoint', () => {
     ).toMatchObject({
       annotations: { readOnlyHint: true },
     })
+    expect(
+      descriptors.find((tool) => tool.name === 'localeWorkQueue'),
+    ).toMatchObject({
+      annotations: { readOnlyHint: true },
+    })
 
     expect(tools).toEqual(
       expect.arrayContaining([
@@ -310,18 +315,53 @@ test.describe('MCP endpoint', () => {
     expect(limited).not.toContain('editLegacyHtml')
     expect(limited).not.toContain('convertLegacyArticle')
     expect(limited).not.toContain('uploadGeneratedImage')
+    expect(limited).not.toContain('localeWorkQueue')
 
     for (const name of [
       'readLegacyHtml',
       'editLegacyHtml',
       'convertLegacyArticle',
       'uploadGeneratedImage',
+      'localeWorkQueue',
     ]) {
       const refused = await callTool(request, fixtures.mcp.limitedKey, name, {
         slug: fixtures.duplicateTitlePost.slug,
       })
       expect(refused).toContain(`Tool ${name} not found`)
     }
+  })
+
+  test('filters locale work by the key user’s post access', async ({
+    request,
+  }) => {
+    const args = { locale: 'en', status: 'draft', limit: 100 }
+    const editor = await callToolJson(
+      request,
+      fixtures.mcp.editorKey,
+      'localeWorkQueue',
+      args,
+    )
+    expect(editor).toMatchObject({
+      rows: expect.arrayContaining([
+        expect.objectContaining({
+          title: fixtures.draftPost.title,
+          locale: 'en',
+          status: 'draft',
+        }),
+      ]),
+      page: 1,
+      limit: 100,
+    })
+
+    const author = await callToolJson(
+      request,
+      fixtures.mcp.authorKey,
+      'localeWorkQueue',
+      args,
+    )
+    expect(author.rows).not.toContainEqual(
+      expect.objectContaining({ title: fixtures.draftPost.title }),
+    )
   })
 
   // The one place an edit meets Payload's real save — field access, the
