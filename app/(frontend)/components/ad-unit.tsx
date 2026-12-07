@@ -66,7 +66,8 @@ declare global {
  * Google sets `data-ad-status` on the `<ins>`, which settles it when the tag
  * ran. When a blocker stopped the loader the attribute never arrives at all,
  * and that is the single most common reason a slot is blank — so a timeout
- * settles it the other way, and the absence of an `<iframe>` is what it reads.
+ * inspects the iframe. Inline slots look for a visible creative because
+ * the provider can insert a hidden or zero-size frame before it fills.
  */
 /** What the slot turned out to hold, once anything is known about it. */
 type Fill = 'pending' | 'filled' | 'unfilled'
@@ -74,9 +75,10 @@ type Fill = 'pending' | 'filled' | 'unfilled'
 /** How long to wait for a tag that may never answer, after asking it to fill. */
 const SETTLE_MS = 3000
 
-/** AdSense can leave a hidden iframe in an explicitly unfilled unit. */
+/** An iframe with no visible viewport is still a placeholder. */
 function hasVisibleFrame(unit: HTMLModElement): boolean {
   return [...unit.querySelectorAll('iframe')].some((frame) => {
+    if (frame.clientWidth === 0 || frame.clientHeight === 0) return false
     const { width, height } = frame.getBoundingClientRect()
     return (
       width > 0 &&
@@ -204,9 +206,8 @@ export function AdUnit({
     const updateHouse = (status: string | null) => {
       if (!inlineSlot) return
       const empty =
-        status === 'unfilled'
-          ? !hasVisibleFrame(unit)
-          : !status && timedOut && !unit.querySelector('iframe')
+        (status === 'unfilled' || (!status && timedOut)) &&
+        !hasVisibleFrame(unit)
       // Write to our wrapper in the observer, before the browser paints a
       // newly inserted ad frame. React's fill state still drives reporting.
       inlineSlot.toggleAttribute('data-inline-house', empty)
@@ -250,13 +251,17 @@ export function AdUnit({
     // the observer only hears changes.
     read()
 
-    // Nothing from Google by now. An `<iframe>` means it rendered without
-    // saying so; no iframe means no ad is coming — a blocked loader, most
-    // often, which is the commonest reason of all for an empty slot.
+    // If an inline slot still has no status, settle using the same visibility
+    // check as the house band. Keep the existing inference for other slots
+    // and for provider-owned states such as unfill-optimized.
     const timer = window.setTimeout(() => {
       timedOut = true
       if (read()) return
-      settle(unit.querySelector('iframe') ? 'filled' : 'unfilled')
+      const hasCreative =
+        inlineSlot && !unit.getAttribute('data-ad-status')
+          ? hasVisibleFrame(unit)
+          : Boolean(unit.querySelector('iframe'))
+      settle(hasCreative ? 'filled' : 'unfilled')
     }, SETTLE_MS)
     return () => {
       observer.disconnect()

@@ -53,17 +53,33 @@ async function layout(slot: Locator) {
 async function providerUpdate(
   slot: Locator,
   state: 'filled' | 'unfilled' | null,
+  height = 250,
 ) {
-  await slot.locator('ins').evaluate((unit, next) => {
-    const frame = document.createElement('iframe')
-    frame.title = 'Simulated advertisement'
-    frame.srcdoc = '<p>Test advertisement</p>'
-    frame.style.cssText = 'display:block;width:100%;height:250px;border:0'
-    unit.replaceChildren(frame)
-    unit.style.display = next === 'unfilled' ? 'none' : 'block'
-    if (next) unit.setAttribute('data-ad-status', next)
-  }, state)
+  await slot.locator('ins').evaluate(
+    (unit, { state, height }) => {
+      const frame = document.createElement('iframe')
+      frame.title = 'Simulated advertisement'
+      frame.srcdoc = '<p>Test advertisement</p>'
+      frame.style.cssText =
+        height === 0
+          ? 'display:block;width:0;height:0;border:2px solid transparent;box-sizing:content-box'
+          : `display:block;width:100%;height:${height}px;border:0`
+      unit.replaceChildren(frame)
+      unit.style.display = state === 'unfilled' ? 'none' : 'block'
+      if (state) unit.setAttribute('data-ad-status', state)
+    },
+    { state, height },
+  )
   if (state) await expect(slot).toHaveAttribute('data-fill', state)
+}
+
+async function expectBorderOnlyFrame(frame: Locator) {
+  expect(
+    await frame.evaluate((element) => {
+      const { width, height } = element.getBoundingClientRect()
+      return [element.clientWidth, element.clientHeight, width, height]
+    }),
+  ).toEqual([0, 0, 4, 4])
 }
 
 test('a rich text slot on mobile shows its fallback and yields to a late ad', async ({
@@ -157,21 +173,63 @@ test('a localized slot with no related articles settles when the loader is block
   await openSlot(page, `/es/${slug}/`, title)
   const slots = page.locator('[data-placement^="article-inline-"]')
   await expect(slots).toHaveCount(2)
-  const initial = await Promise.all((await slots.all()).map(layout))
+  const reservations = await slots.all()
+  const initial = await Promise.all(reservations.map(layout))
+  const first = slots.first()
+  const second = slots.nth(1)
 
-  for (const slot of await slots.all()) {
+  // A zero-height iframe already present at the deadline is still unfilled.
+  await expect(second).toHaveAttribute('data-fill', 'pending')
+  await providerUpdate(second, null, 0)
+  await expectBorderOnlyFrame(second.getByTitle('Simulated advertisement'))
+
+  for (const slot of reservations) {
     await expect(slot).toHaveAttribute('data-fill', 'unfilled')
     await expect(slot.locator('ins')).not.toHaveAttribute('data-ad-status')
     const fallback = slot.locator('.ad-slot__fallback')
     await expect(fallback.getByRole('link')).toBeVisible()
     await expect(fallback.getByRole('link')).toHaveAttribute('href', '/es/')
     await expect(fallback).toContainText('Más de la revista')
+    await expect(slot.getByText('Advertisement', { exact: true })).toBeHidden()
   }
-  expect(await Promise.all((await slots.all()).map(layout))).toEqual(initial)
+  expect(await Promise.all(reservations.map(layout))).toEqual(initial)
 
-  const first = slots.first()
-  await providerUpdate(first, null)
-  await expect(first.getByTitle('Simulated advertisement')).toBeVisible()
+  // A frame inserted after the deadline must also leave the house content up
+  // until it acquires visible dimensions, even if AdSense sends no status.
+  await providerUpdate(first, null, 0)
+  const firstFrame = first.getByTitle('Simulated advertisement')
+  await expectBorderOnlyFrame(firstFrame)
+  await expect(first.locator('.ad-slot__fallback')).toBeVisible()
+  await expect(first.getByText('Advertisement', { exact: true })).toBeHidden()
+  await expect(first.locator('ins')).not.toHaveAttribute('data-ad-status')
+  expect(await Promise.all(reservations.map(layout))).toEqual(initial)
+
+  await firstFrame.evaluate((frame) => {
+    frame.style.width = '100%'
+    frame.style.height = '250px'
+  })
+  expect(await firstFrame.evaluate((frame) => frame.clientHeight)).toBe(250)
   await expect(first.locator('.ad-slot__fallback')).toBeHidden()
-  expect(await Promise.all((await slots.all()).map(layout))).toEqual(initial)
+
+  // Resize the second frame through its wrapper so nothing inside the ins
+  // changes. The resize observer must detect the new visible area.
+  await page.addStyleTag({
+    content:
+      '[data-fixture-ad-expanded] iframe { width: 100% !important; height: 250px !important }',
+  })
+  await second.evaluate((slot) => {
+    slot.setAttribute('data-fixture-ad-expanded', '')
+  })
+  expect(
+    await second
+      .getByTitle('Simulated advertisement')
+      .evaluate((frame) => frame.clientHeight),
+  ).toBe(250)
+  await expect(second.locator('.ad-slot__fallback')).toBeHidden()
+
+  for (const slot of reservations) {
+    await expect(slot.getByText('Advertisement', { exact: true })).toBeVisible()
+    await expect(slot.locator('ins')).not.toHaveAttribute('data-ad-status')
+  }
+  expect(await Promise.all(reservations.map(layout))).toEqual(initial)
 })
