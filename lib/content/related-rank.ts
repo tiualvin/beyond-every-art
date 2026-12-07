@@ -213,6 +213,20 @@ function subjectTagSet(tags: string[]): Set<string> {
   return new Set(tags.filter((tag) => tag && isSubjectTag(tag)))
 }
 
+/** Whether a recommendation shares a topic signal, apart from recency and variety. */
+export function hasRelatedTopic(
+  subject: RelatedSubject,
+  candidate: RelatedSubject,
+): boolean {
+  const tags = subjectTagSet(subject.tags)
+  if (candidate.tags.some((tag) => tags.has(tag))) return true
+
+  const terms = termsOf(subject.slug, subject.title)
+  return [...termsOf(candidate.slug, candidate.title)].some((term) =>
+    terms.has(term),
+  )
+}
+
 /**
  * How rare each key is among `sets`, as a weight: rarer is heavier.
  *

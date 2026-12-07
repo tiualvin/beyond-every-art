@@ -3909,7 +3909,8 @@ ol.feature-list__items .feature-list__title::before {
    site that trade is accepted, and it is accepted because the alternative is
    a fixed unit that earns less. docs/ADVERTISING.md §8 records it. */
 .ad-slot[data-placement^='article-inline'] {
-  min-height: 280px;
+  /* Keep the creative floor and the cap if the provider hides the ins. */
+  min-height: calc(280px + 0.58rem + 0.4rem);
   margin: 2.5rem 0;
   /* The same rhythm a `.module` gets, because that is what this is from the
      reader's point of view: something that is not the article, in the middle
@@ -4057,6 +4058,7 @@ ol.feature-list__items .feature-list__title::before {
    Absolutely positioned over the unit instead, the box is the same height in
    both states, so nothing moves whether an ad arrives or not. There is nothing
    underneath to obscure: an unfilled `<ins>` renders nothing at all. */
+.ad-slot[data-inline-house] .ad-slot__fallback,
 .ad-slot[data-fill='unfilled'] .ad-slot__fallback {
   display: flex;
   position: absolute;
@@ -4074,7 +4076,29 @@ ol.feature-list__items .feature-list__title::before {
    that says it is an advertisement is the honest minimum, and the alternative
    is an unlabelled blank. `AdUnit` observes every slot for coverage now, so
    `data-fill` can be `unfilled` on one with no children. */
+.ad-slot[data-inline-house][data-has-fallback='true'] .ad-slot__label,
 .ad-slot[data-fill='unfilled'][data-has-fallback='true'] .ad-slot__label {
+  visibility: hidden;
+}
+
+/* Inline presentation follows the live provider DOM. Coverage can already
+   have settled while a late iframe or an AdSense optimization is arriving. */
+.ad-slot[data-placement^='article-inline']:not([data-inline-house])
+  .ad-slot__fallback {
+  display: none;
+}
+
+.ad-slot[data-placement^='article-inline']:not([data-inline-house])
+  .ad-slot__label {
+  visibility: visible;
+}
+
+.ad-slot[data-placement^='article-inline']
+  > .adsbygoogle:is(
+    [data-ad-status='filled'],
+    [data-ad-status='unfill-optimized']
+  )
+  + .ad-slot__fallback {
   visibility: hidden;
 }
 

@@ -3,8 +3,10 @@ import Link from 'next/link'
 import type { PostCard } from '@/lib/content/queries'
 import { visibilityLabel } from '@/lib/membership'
 import { dictionaryFor } from '@/lib/i18n/dictionaries'
-import { DEFAULT_LOCALE } from '@/lib/i18n/locales'
-import { localePostPath } from '@/lib/seo/site'
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales'
+import { JOURNAL_PATH, localeHomePath, localePostPath } from '@/lib/seo/site'
+
+import { SubscribeLink } from './subscribe-link'
 
 /**
  * What an in-body ad slot holds when no ad is served.
@@ -18,7 +20,9 @@ import { localePostPath } from '@/lib/seo/site'
  * would be worse than six empty boxes. The supply is the tail of the pool
  * `lib/content/related.ts` divides — "Read next" takes the head — so each slot
  * down the article carries a different piece and none of them is the one the
- * reader will meet again at the end.
+ * reader will meet again at the end. If those stories run out, the band links
+ * to the current edition. A preview can precede its edition's public archive,
+ * so it can offer the existing newsletter control instead.
  *
  * **A band, not a card, and that is the whole of the visual argument.** Every
  * insertable module an author can drop in this column is a bordered or filled
@@ -43,37 +47,57 @@ import { localePostPath } from '@/lib/seo/site'
  * of the accessibility tree with it, so a screen reader is not offered six
  * links to pieces nobody can see.
  */
-export function InlinePromo({ post }: { post: PostCard }) {
+export function InlinePromo({
+  post,
+  locale,
+  preview,
+}: {
+  post?: PostCard
+  locale: Locale
+  preview: boolean
+}) {
   // Subject, gate, length — one line, joined the way the rail joins its own.
   // The tag goes here rather than above the headline as a second eyebrow: two
   // lines of uppercase micro-type stacked in a 280px box is the box spending
   // its height on labels. The membership word is the part that earns its place
   // rather than decorating, because it tells a reader the piece is gated before
   // they spend a tap on it.
-  const t = dictionaryFor(post.locale)
-  const meta = [
-    post.tags[0]?.name,
-    visibilityLabel(post.visibility, post.locale),
-    post.readingTime ? t.common.minutes(post.readingTime) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const t = dictionaryFor(locale)
+  const meta = post
+    ? [
+        post.tags[0]?.name,
+        visibilityLabel(post.visibility, locale),
+        post.readingTime ? t.common.minutes(post.readingTime) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : null
+  const hub = locale === DEFAULT_LOCALE ? JOURNAL_PATH : localeHomePath(locale)
 
   return (
     <div className="inline-promo">
       {/* Not "Read next", which closes the article, and not the rail's "Worth
           reading", which a desktop reader has in view on the same screen. */}
       <p className="eyebrow inline-promo__label">{t.promos.alsoFrom}</p>
-      <Link
-        href={localePostPath(post.slug, post.locale ?? DEFAULT_LOCALE)}
-        className="inline-promo__item"
-      >
-        <span className="inline-promo__title">{post.title}</span>
-        {post.excerpt && (
-          <span className="inline-promo__excerpt">{post.excerpt}</span>
-        )}
-        {meta && <span className="inline-promo__meta">{meta}</span>}
-      </Link>
+      {!post && preview ? (
+        <SubscribeLink className="inline-promo__item">
+          <span className="inline-promo__title">{t.rail.join}</span>
+          <span className="inline-promo__excerpt">{t.rail.copy}</span>
+        </SubscribeLink>
+      ) : (
+        <Link
+          href={post ? localePostPath(post.slug, locale) : hub}
+          className="inline-promo__item"
+        >
+          <span className="inline-promo__title">
+            {post?.title ?? t.promos.moreFromJournal}
+          </span>
+          {post?.excerpt && (
+            <span className="inline-promo__excerpt">{post.excerpt}</span>
+          )}
+          {meta && <span className="inline-promo__meta">{meta}</span>}
+        </Link>
+      )}
     </div>
   )
 }
