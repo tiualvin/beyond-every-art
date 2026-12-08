@@ -55,6 +55,7 @@ export function ArticleBody({
   emptyMessage,
   adClient = null,
   inlinePromos = [],
+  earlierFirstInline = false,
   locale = DEFAULT_LOCALE,
 }: {
   /** The page's language, for the words modules supply themselves. */
@@ -72,6 +73,7 @@ export function ArticleBody({
    * number of slots is an ordinary state on a thin archive, not an error.
    */
   inlinePromos?: PostCard[]
+  earlierFirstInline?: boolean
 }) {
   if (body.kind === 'empty') {
     return emptyMessage ? <p className="muted">{emptyMessage}</p> : null
@@ -105,7 +107,9 @@ export function ArticleBody({
     )
   }
 
-  const parts = adClient ? splitLexicalForAds(body.content) : [body.content]
+  const parts = adClient
+    ? splitLexicalForAds(body.content, earlierFirstInline)
+    : [body.content]
   // One allocator across every part, so ids stay unique over the whole body
   // and agree with the contents list — see `buildConverters`. Seeded with the
   // anchors headings keep, so nothing derived from text can take one.

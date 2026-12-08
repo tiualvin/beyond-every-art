@@ -62,6 +62,7 @@ export function Article({
   newsletterImage = null,
   railFallback = null,
   inlinePromos = [],
+  earlierFirstInline = false,
   preview = false,
   alternates = null,
 }: {
@@ -79,6 +80,7 @@ export function Article({
    * and leaves nothing for an editor to keep up to date on every article.
    */
   inlinePromos?: PostCard[]
+  earlierFirstInline?: boolean
   preview?: boolean
   /**
    * The languages this article is published in, for the switcher at the top
@@ -181,6 +183,7 @@ export function Article({
               preview={preview}
               adClient={adClient}
               inlinePromos={inlinePromos}
+              earlierFirstInline={earlierFirstInline}
               locale={locale}
               emptyMessage={post.restricted ? undefined : t.article.emptyBody}
             />

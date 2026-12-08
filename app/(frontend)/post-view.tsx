@@ -11,9 +11,12 @@
 // language extras appear only where there is a second language to point at.
 
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import Link from 'next/link'
+import { userAgent } from 'next/server'
 
 import { adClientFor } from '@/lib/ads/eligibility'
+import { isEarlierInlineGuide } from '@/lib/ads/mobile-inline-pilot'
 import { shareImageSrc } from '@/lib/content/media'
 import {
   getRelatedPosts,
@@ -155,6 +158,14 @@ export async function PostView({
   // The end-of-article unit's publisher. Same answer the body and rail take,
   // from the same predicate, so a restricted teaser carries none of the three.
   const adClient = adClientFor({ restricted: post.restricted })
+  // Article routes already render per request. Select before emitting the
+  // body so the same single ad element survives hydration and phone rotation.
+  const earlierFirstInline =
+    adClient !== null &&
+    !draft &&
+    post.body.kind === 'lexical' &&
+    isEarlierInlineGuide(locale, post.slug) &&
+    userAgent({ headers: await headers() }).device.type === 'mobile'
   const siteUrl = getSiteUrl()
   const url = postCanonical(post, siteUrl)
   // Only a page in two or more languages says which one it is in: an English
@@ -212,6 +223,7 @@ export async function PostView({
         newsletterImage={settings.newsletterImage}
         railFallback={settings.railFallback}
         inlinePromos={inlinePromos}
+        earlierFirstInline={earlierFirstInline}
         preview={draft}
         alternates={alternates}
       />
