@@ -15,6 +15,8 @@
 
 import type { BodyNode, BodyRoot } from '@/lib/content/body'
 
+import { LIFE_SIZE_COMPARISON_ID } from './mobile-inline-pilot'
+
 /** Words of body before the first unit. About a screen and a half. */
 export const INLINE_FIRST_WORDS = 400
 
@@ -317,6 +319,34 @@ function nodeKind(node: BodyNode): InlineBlockKind {
   return 'text'
 }
 
+/** End of the life-size guide's first answer, before the comparison section. */
+function earlierAnswerBreak(nodes: BodyNode[]): number | null {
+  const sections = nodes.flatMap((node, index) =>
+    node.type === 'heading' && node.tag === 'h2' ? [index] : [],
+  )
+  const [answer, comparison, following] = sections
+  if (
+    answer === undefined ||
+    comparison === undefined ||
+    comparison <= answer + 1
+  ) {
+    return null
+  }
+
+  const last = nodes[comparison - 1]
+  if (last.type !== 'paragraph' || nodeWords(last) === 0) return null
+
+  const hasComparison = nodes
+    .slice(comparison + 1, following)
+    .some(
+      (node) =>
+        node.type === 'block' &&
+        node.fields?.blockType === 'comparisonTable' &&
+        node.fields.id === LIFE_SIZE_COMPARISON_ID,
+    )
+  return hasComparison ? comparison - 1 : null
+}
+
 /**
  * A rich-text body split into the parts an ad goes between.
  *
@@ -324,12 +354,22 @@ function nodeKind(node: BodyNode): InlineBlockKind {
  * to `RichText` unchanged — the root's own properties are carried across, since
  * a converter may read them.
  */
-export function splitLexicalForAds(body: BodyRoot): BodyRoot[] {
+export function splitLexicalForAds(
+  body: BodyRoot,
+  earlierFirst = false,
+): BodyRoot[] {
   const nodes = body.root.children ?? []
   const breaks = planInlineBreaks(
     nodes.map((node) => ({ words: nodeWords(node), kind: nodeKind(node) })),
   )
   if (breaks.length === 0) return [body]
+
+  if (earlierFirst) {
+    const candidate = earlierAnswerBreak(nodes)
+    // Start with the control plan so every later cut keeps its original
+    // word-count baseline and slot ID.
+    if (candidate !== null && candidate < breaks[0]) breaks[0] = candidate
+  }
 
   const parts: BodyRoot[] = []
   let from = 0

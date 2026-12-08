@@ -590,6 +590,47 @@ coverage work split them, because a repeated unit code fills every `<ins>` but
 reports all of them as one row, and that row could not say whether position
 four ever fills.
 
+### First inline slot on phones in the life-size sculpture guide
+
+The English, Spanish and German editions of the life-size sculpture guide
+are the scope of this pilot. On a phone-class user agent, the article renders
+its existing first unit after the opening answer and before the second
+section. The planner checks that this section contains the guide's existing
+comparison table and that the break follows a complete paragraph before the
+control position. A missing cue, an article without a first unit, a migrated
+HTML body, or a draft preview keeps its original plan. The first cut is the
+only cut that can move.
+
+The article routes already render per request. The server uses Next's device
+classification to render a single first unit at its final position. The page
+keeps that position when the viewport changes. This uses the request header
+without creating a device record or a session assignment. The pilot adds no
+experimental arm to analytics. Roll back with a revert of the pilot commit
+and the normal review and deploy process.
+
+Compare matched before and after windows for the three guide URLs and mobile
+traffic, keeping desktop and the remaining articles as reference series. The
+first-slot viewability goal is 70% from the 42.6% baseline, with 80% as a
+stretch. Track viewable first-slot impressions per 1,000 eligible mobile
+article views, mobile page RPM, provider coverage, and the available
+reading-depth, mobile LCP and CLS measures. Use the ad provider's viewable
+impressions and matched requests for those calculations. The current
+coverage event can infer a fill at timeout and cannot confirm what the
+provider served.
+
+Report eligible article views, fill and viewability sample sizes with the
+rates. If reporting cannot join the guide URLs, mobile traffic and unit
+position, describe the available aggregate without attributing it to the
+pilot. A before/after comparison can expose regressions and suggest a
+direction. It cannot isolate the placement from changes in demand, consent,
+seasonality or the traffic mix. Seeded browser checks measure geometry and
+request behavior with simulated ads.
+
+For the browser checks, seed a disposable database with `pnpm seed:dev`
+and `E2E_INLINE_ADS=1 E2E_EARLIER_MOBILE_INLINE=1 pnpm seed:e2e`.
+Point `PLAYWRIGHT_BASE_URL` at the ad-enabled loopback fixture described
+below and run `E2E_EARLIER_MOBILE_INLINE=1 pnpm test:e2e earlier-mobile-inline`.
+
 ### Rules that go with it
 
 **Two units can share a screen, and only two.** The sticky rail unit is in view

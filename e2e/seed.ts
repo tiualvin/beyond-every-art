@@ -236,6 +236,107 @@ async function seedInlineAdArticles(payload: Payload): Promise<void> {
   })
 }
 
+async function seedEarlierMobileInlineGuide(payload: Payload): Promise<void> {
+  const slug = 'what-is-a-life-size-sculpture'
+  const ghostID = 'e2e-earlier-mobile-inline-guide'
+  const existing = await payload.find({
+    collection: 'posts',
+    where: { slug: { equals: slug } },
+    locale: 'en',
+    draft: true,
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  if (existing.docs[0] && existing.docs[0].ghostID !== ghostID) {
+    throw new Error('The pilot slug already belongs to a non-fixture article')
+  }
+
+  const words = (count: number) => ' material'.repeat(count)
+  const content = markdownToLexical(
+    payload,
+    'posts',
+    [
+      `Fixture opening context.${words(60)}`,
+      '## Fixture first answer',
+      `Fixture explains the scale.${words(150)}`,
+      `Fixture completes the first answer.${words(85)}`,
+      '## Fixture scale comparison',
+      `Fixture introduces the table.${words(35)}`,
+      `Fixture ends the desktop opening.${words(85)}`,
+      ...Array.from(
+        { length: 10 },
+        (_, index) => `Fixture continuation ${index + 1}.${words(205)}`,
+      ),
+      '## Fixture closing section',
+      'Fixture closing paragraph.',
+    ].join('\n\n'),
+  )
+  content.root.children.splice(6, 0, {
+    type: 'block',
+    version: 2,
+    format: '',
+    fields: {
+      id: '3b0ecaccbbd122b9fb3d4420',
+      blockType: 'comparisonTable',
+      caption: 'Fixture comparison of sculpture scales',
+      columns: [{ label: 'Proportion' }],
+      rows: [{ label: 'Life size', cells: [{ value: 'One to one' }] }],
+    },
+  })
+
+  const media = await payload.find({ collection: 'media', limit: 1, depth: 0 })
+  const featuredImage = media.docs[0]?.id
+  if (!featuredImage)
+    throw new Error('Seed image required for the pilot fixture')
+
+  const published = {
+    _status: 'published',
+    publishedAt: '2021-02-01T09:00:00.000Z',
+  } as const
+  const guide = await upsertPost(payload, slug, {
+    ...published,
+    slug,
+    ghostID,
+    title: 'Life-size sculpture dimensions',
+    visibility: 'public',
+    featuredImage,
+    content,
+  })
+  const translations = [
+    {
+      locale: 'es',
+      slug: 'que-es-una-escultura-a-tamano-natural-tamano-natural-heroico-y-colosal-explicados',
+      title: 'Escultura a tamaño natural de prueba',
+    },
+    {
+      locale: 'de',
+      slug: 'was-ist-eine-lebensgrosse-skulptur-lebensgross-vs-heroisch-vs-kolossal-erklaert',
+      title: 'Lebensgroße Skulptur zum Testen',
+    },
+  ] as const
+  for (const { locale, slug, title } of translations) {
+    await payload.update({
+      collection: 'posts',
+      id: guide.id,
+      locale,
+      overrideAccess: true,
+      data: { slug, title, content, translationStatus: 'published' },
+    })
+  }
+
+  for (const visibility of ['members', 'paid'] as const) {
+    const restrictedSlug = `e2e-long-${visibility}-ad-control`
+    await upsertPost(payload, restrictedSlug, {
+      ...published,
+      slug: restrictedSlug,
+      title: `Long ${visibility} article fixture`,
+      visibility,
+      content,
+    })
+  }
+}
+
 async function upsertRedirect(payload: Payload): Promise<void> {
   const { source, destination } = fixtures.redirect
   const existing = await payload.find({
@@ -432,6 +533,9 @@ async function seed(): Promise<void> {
   })
 
   if (process.env.E2E_INLINE_ADS === '1') await seedInlineAdArticles(payload)
+  if (process.env.E2E_EARLIER_MOBILE_INLINE === '1') {
+    await seedEarlierMobileInlineGuide(payload)
+  }
 
   await upsertDraftApp(payload)
   await upsertPublishedPublication(payload)

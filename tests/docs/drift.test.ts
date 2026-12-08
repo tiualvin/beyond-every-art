@@ -241,6 +241,8 @@ describe('environment variables', () => {
   /** Set by the platform, the CI runner, or the deploy, never by `.env`. */
   const EXTERNAL = new Set([
     'CI',
+    // Opts into the disposable first-inline placement fixtures.
+    'E2E_EARLIER_MOBILE_INLINE',
     // Opts into the isolated, ad-enabled Playwright fixture only.
     'E2E_INLINE_ADS',
     'GITHUB_ENV',

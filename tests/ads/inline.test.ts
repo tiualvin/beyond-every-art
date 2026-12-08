@@ -1,5 +1,8 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
+import { ArticleBody } from '@/app/(frontend)/components/body'
 import {
   countWords,
   INLINE_FIRST_WORDS,
@@ -7,9 +10,15 @@ import {
   INLINE_MAX,
   planInlineBreaks,
   splitHtmlForAds,
+  splitLexicalForAds,
   topLevelBlocks,
   type InlineBlock,
 } from '@/lib/ads/inline'
+import {
+  isEarlierInlineGuide,
+  LIFE_SIZE_COMPARISON_ID,
+} from '@/lib/ads/mobile-inline-pilot'
+import type { BodyNode, BodyRoot } from '@/lib/content/body'
 
 /** `n` text blocks of `words` each. */
 const text = (n: number, words: number): InlineBlock[] =>
@@ -188,6 +197,160 @@ describe('splitHtmlForAds', () => {
     for (const chunk of splitHtmlForAds(body)) {
       expect(chunk.startsWith('<p>')).toBe(true)
       expect(chunk.endsWith('</p>')).toBe(true)
+    }
+  })
+})
+
+describe('the earlier first slot pilot', () => {
+  const paragraph = (words: number): BodyNode => ({
+    type: 'paragraph',
+    children: [{ type: 'text', text: 'word '.repeat(words) }],
+  })
+  const heading = (title: string): BodyNode => ({
+    type: 'heading',
+    tag: 'h2',
+    children: [{ type: 'text', text: title }],
+  })
+  const intro = paragraph(100)
+  const answerHeading = heading('The short answer')
+  const firstAnswer = paragraph(80)
+  const lastAnswer = paragraph(60)
+  const compareHeading = heading('Compare the sizes')
+  const comparison: BodyNode = {
+    type: 'block',
+    fields: { blockType: 'comparisonTable', id: LIFE_SIZE_COMPARISON_ID },
+  }
+  const comparisonCopy = paragraph(100)
+  const finalSection = [
+    heading('Further examples'),
+    ...Array.from({ length: 47 }, () => paragraph(100)),
+  ]
+  const nodes = [
+    intro,
+    answerHeading,
+    firstAnswer,
+    lastAnswer,
+    compareHeading,
+    comparison,
+    comparisonCopy,
+    ...finalSection,
+  ]
+  const body = (children = nodes): BodyRoot => ({
+    root: { type: 'root', direction: 'ltr', children },
+  })
+
+  it('moves only the first cut to the complete answer before the comparison', () => {
+    const original = body()
+    const control = splitLexicalForAds(original)
+    const pilot = splitLexicalForAds(original, true)
+    const rejoined = pilot.flatMap((part) => part.root.children ?? [])
+
+    expect(control).toHaveLength(INLINE_MAX + 1)
+    expect(control[0].root.children).toEqual(nodes.slice(0, 9))
+    expect(pilot).toHaveLength(control.length)
+    expect(pilot[0].root.children).toEqual(nodes.slice(0, 4))
+    expect(pilot[1].root.children?.[0]).toBe(compareHeading)
+    expect(pilot.slice(2)).toEqual(control.slice(2))
+    expect(rejoined).toHaveLength(nodes.length)
+    nodes.forEach((node, index) => expect(rejoined[index]).toBe(node))
+    expect(pilot.every((part) => part.root.direction === 'ltr')).toBe(true)
+  })
+
+  it('does not create a slot in a body too short for the control plan', () => {
+    const original = body(nodes.slice(0, 7))
+    expect(splitLexicalForAds(original, true)).toEqual([original])
+  })
+
+  it.each([
+    [
+      'a comparison with a different id',
+      nodes.map((node) =>
+        node === comparison
+          ? { ...node, fields: { ...node.fields, id: 'another-comparison' } }
+          : node,
+      ),
+    ],
+    [
+      'a comparison in a later section',
+      [
+        intro,
+        answerHeading,
+        firstAnswer,
+        lastAnswer,
+        compareHeading,
+        comparisonCopy,
+        heading('A different section'),
+        comparison,
+        ...finalSection,
+      ],
+    ],
+    [
+      'an empty paragraph at the end of the answer',
+      nodes.map((node) => (node === lastAnswer ? paragraph(0) : node)),
+    ],
+  ])('retains the control cuts for %s', (_scenario, children) => {
+    const original = body(children)
+    const control = splitLexicalForAds(original)
+
+    expect(control.length).toBeGreaterThan(1)
+    expect(splitLexicalForAds(original, true)).toEqual(control)
+  })
+
+  it('retains the first control cut if the answer ends after it', () => {
+    const longAnswer = paragraph(INLINE_FIRST_WORDS)
+    const original = body(
+      nodes.map((node) => (node === firstAnswer ? longAnswer : node)),
+    )
+    const control = splitLexicalForAds(original)
+
+    expect(control[0].root.children?.at(-1)).toBe(longAnswer)
+    expect(splitLexicalForAds(original, true)).toEqual(control)
+  })
+
+  it('renders migrated HTML identically even when given the pilot flag', () => {
+    const html = [
+      '<h2>The short answer</h2>',
+      `<p>${'answer '.repeat(140)}</p>`,
+      '<h2>Compare the sizes</h2>',
+      `<table id="${LIFE_SIZE_COMPARISON_ID}"><tbody><tr><td>Life size</td></tr></tbody></table>`,
+      `<p>${'explanation '.repeat(400)}</p>`,
+      '<p>Further examples.</p>',
+    ].join('')
+    const props = {
+      body: { kind: 'html' as const, html },
+      adClient: 'ca-pub-1234567890123456',
+    }
+    const control = renderToStaticMarkup(createElement(ArticleBody, props))
+    const pilot = renderToStaticMarkup(
+      createElement(ArticleBody, { ...props, earlierFirstInline: true }),
+    )
+
+    expect(control).toContain('data-placement="article-inline-1"')
+    expect(pilot).toBe(control)
+  })
+})
+
+describe('isEarlierInlineGuide', () => {
+  const guides = [
+    ['en', 'what-is-a-life-size-sculpture'],
+    [
+      'es',
+      'que-es-una-escultura-a-tamano-natural-tamano-natural-heroico-y-colosal-explicados',
+    ],
+    [
+      'de',
+      'was-ist-eine-lebensgrosse-skulptur-lebensgross-vs-heroisch-vs-kolossal-erklaert',
+    ],
+  ] as const
+
+  it.each(guides)('accepts only the chosen %s guide', (locale, slug) => {
+    expect(isEarlierInlineGuide(locale, slug)).toBe(true)
+    expect(isEarlierInlineGuide(locale, `${slug}-extra`)).toBe(false)
+    expect(isEarlierInlineGuide('id', slug)).toBe(false)
+    for (const [otherLocale, otherSlug] of guides) {
+      if (otherLocale !== locale) {
+        expect(isEarlierInlineGuide(locale, otherSlug)).toBe(false)
+      }
     }
   })
 })
