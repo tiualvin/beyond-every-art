@@ -17,7 +17,7 @@ import { fixtures } from './fixtures'
 // No spec in this suite creates a translation, so the assertions hold for the
 // whole run. A test that adds one must clean it up or move these elsewhere.
 
-const PREFIXES = ['es', 'id', 'de'] as const
+const PREFIXES = ['es', 'id', 'de', 'fr'] as const
 
 for (const locale of PREFIXES) {
   test(`every /${locale}/ URL is a real 404 while ${locale} has nothing live`, async ({
@@ -77,6 +77,6 @@ test('an untranslated English page names no other language', async ({
   }
 
   const sitemap = await (await request.get('/sitemap.xml')).text()
-  expect(sitemap).not.toMatch(/<loc>[^<]*\/(es|id|de)\//)
+  expect(sitemap).not.toMatch(/<loc>[^<]*\/(es|id|de|fr)\//)
   expect(sitemap).not.toContain('xhtml:link')
 })

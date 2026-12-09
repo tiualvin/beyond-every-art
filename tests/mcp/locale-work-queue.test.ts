@@ -25,7 +25,7 @@ beforeEach(() => {
 describe('localeWorkQueue MCP tool', () => {
   it('returns the shared queue with the caller and filters intact', async () => {
     const args = {
-      locale: 'es',
+      locale: 'fr',
       status: 'published',
       reason: 'english-content-changed',
       page: 2,
@@ -68,7 +68,7 @@ describe('localeWorkQueue MCP tool', () => {
   })
 
   it.each([
-    { locale: 'fr' },
+    { locale: 'fr-FR' },
     { status: 'unknown' },
     { reason: 'typo' },
     { page: 0 },

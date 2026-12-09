@@ -77,7 +77,7 @@ describe('locale on the article tools', () => {
     expect(req.locale).toBe('es')
     expect(handler).toHaveBeenCalledWith({ id: '7' }, req, undefined)
     await expect(
-      wrapped.handler({ id: '7', locale: 'fr' }, {} as never, undefined),
+      wrapped.handler({ id: '7', locale: 'fr-FR' }, {} as never, undefined),
     ).rejects.toThrow(/Unknown locale/)
   })
 })

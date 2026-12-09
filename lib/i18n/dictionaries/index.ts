@@ -8,9 +8,10 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from '../locales'
 import { de } from './de'
 import { en, type Dictionary } from './en'
 import { es } from './es'
+import { fr } from './fr'
 import { id } from './id'
 
-const DICTIONARIES: Record<Locale, Dictionary> = { en, es, id, de }
+const DICTIONARIES: Record<Locale, Dictionary> = { en, es, id, de, fr }
 
 export type { Dictionary }
 

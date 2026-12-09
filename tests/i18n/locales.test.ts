@@ -25,7 +25,7 @@ import {
 describe('locale registry', () => {
   it('launches with English plus es, id and de, language codes only', () => {
     expect(DEFAULT_LOCALE).toBe('en')
-    expect(LOCALE_CODES).toEqual(['en', 'es', 'id', 'de'])
+    expect(LOCALE_CODES).toEqual(['en', 'es', 'id', 'de', 'fr'])
     for (const code of LOCALE_CODES) expect(code).toMatch(/^[a-z]{2}$/)
   })
 
@@ -49,7 +49,7 @@ describe('locale registry', () => {
     expect(localeOfPath('/es/')).toBe('es')
     expect(localeOfPath('/es/foo/')).toBe('es')
     expect(localeOfPath('/es-foo/')).toBe('en')
-    expect(localeOfPath('/fr/foo/')).toBe('en')
+    expect(localeOfPath('/fr/foo/')).toBe('fr')
     expect(localeOfPath('/')).toBe('en')
   })
 })
