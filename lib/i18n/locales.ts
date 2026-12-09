@@ -52,6 +52,13 @@ export const LOCALES = [
       Ü: 'Ue',
     },
   },
+  {
+    code: 'fr',
+    label: 'Français',
+    ogLocale: 'fr_FR',
+    dateLocale: 'fr-FR',
+    transliterate: { œ: 'oe', Œ: 'Oe', æ: 'ae', Æ: 'Ae' },
+  },
 ] as const satisfies readonly LocaleConfig[]
 
 export type Locale = (typeof LOCALES)[number]['code']
