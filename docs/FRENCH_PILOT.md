@@ -15,17 +15,17 @@ Pourquoi une figure presque humaine peut-elle nous mettre plus mal à l’aise q
 
 ### Que signifie « grandeur nature » ?
 
-Une sculpture grandeur nature reprend les dimensions de son modèle, à l’échelle 1:1. C’est le sens que donne à ce terme l’_Art & Architecture Thesaurus_ du Getty. Aux États-Unis, la taille médiane d’une femme adulte debout est d’environ 1,63 m, celle d’un homme d’environ 1,75 m. Mais une statue d’enfant grandeur nature a la taille de cet enfant. Au-delà des dimensions du modèle, on parle d’une figure « plus grande que nature ». Dans son dictionnaire des termes et techniques artistiques, Ralph Mayer situe l’échelle « héroïque » entre la grandeur nature et le colossal.
+Une sculpture grandeur nature reprend les dimensions de son modèle, à l’échelle 1:1. C’est le sens que donne à ce terme l’_Art & Architecture Thesaurus_ du Getty. Une figure adulte debout peut mesurer autour de 1,6 à 1,8 m ; pour le portrait d’un enfant, la référence est la taille de cet enfant. Au-delà des dimensions du modèle, on parle d’une figure « plus grande que nature ». Dans son dictionnaire des termes et techniques artistiques, Ralph Mayer situe l’échelle « héroïque » entre la grandeur nature et le colossal.
 
-Plus que le sommet du crâne, c’est la hauteur des yeux qui détermine notre rencontre avec une statue. Chez un adulte debout, les yeux se trouvent à environ 11 cm sous le sommet du crâne, soit à quelque 1,52 m et 1,64 m du sol dans les deux exemples précédents. Posée à même le sol, la figure semble partager la pièce avec nous. Hissez-la sur un socle : ses proportions sont identiques, mais elle nous regarde de haut et prend des allures de monument. À hauteur de regard, nous pouvons comparer chaque détail à notre propre corps.
+Au sol, une figure debout peut croiser notre regard comme le ferait une personne qui partage la pièce. Si on la hisse sur un socle, ses yeux se trouvent plus haut et nous levons la tête pour les chercher. La hauteur de présentation change notre rapport à la figure ; le corps sculpté garde exactement les mêmes dimensions.
 
 ### Grandeur nature, héroïque ou colossale ?
 
-Ces termes expriment un rapport au modèle. Leurs limites varient selon les usages. Les hauteurs du tableau sont des repères pour une figure adulte debout.
+Ces termes expriment un rapport au modèle. Leurs limites varient selon les usages. Les hauteurs de la troisième colonne donnent un ordre de grandeur pour un adulte debout. Pour une figure assise ou montée sur un piédestal, il faut aussi préciser la posture et ce que comprend la mesure.
 
 <!-- block:comparisonTable:3b0ecaccbbd122b9fb3d4420 -->
 
-Le _David_ en bronze de Donatello et celui en marbre de Michel-Ange représentent le même personnage. Le second mesure plus de trois fois la hauteur du premier. L’un a la présence d’un garçon dans une pièce, l’autre celle d’un emblème de la cité. Sur la plage de Crosby, les figures d’Antony Gormley sont grandeur nature au sens le plus strict : elles ont été moulées sur le corps de l’artiste.
+Le _David_ en bronze de Donatello et celui en marbre de Michel-Ange représentent le même personnage. Le bronze mesure environ 1,58 m ; le marbre atteint 5,17 m avec sa base sculptée. L’un a la présence d’un garçon dans une pièce, l’autre celle d’un emblème de la cité. Sur la plage de Crosby, les figures d’Antony Gormley sont grandeur nature au sens le plus strict : elles ont été moulées sur le corps de l’artiste.
 
 ### L’hypothèse de la vallée de l’étrange
 
@@ -33,7 +33,7 @@ En 1970, le roboticien japonais Masahiro Mori esquisse une courbe. À mesure qu�
 
 ### Ce que montrent les œuvres
 
-Les figures de cire jouent de cette ambiguïté depuis deux siècles. Madame Tussaud, qui avait appris son métier en réalisant des masques mortuaires pendant la Révolution française, présente sa première exposition à Londres en 1802. Dans les années 1970, le sculpteur américain Duane Hanson moule des clients de magasins, des touristes ou des agents de sécurité. Il habille ses figures en résine et fibre de verre de vrais vêtements et les installe dans les salles, à l’échelle exacte de leurs modèles. Des visiteurs les prennent pour d’autres visiteurs avant de reculer en découvrant leur méprise.
+Les figures de cire jouent de cette ambiguïté depuis deux siècles. Marie Tussaud modelait déjà des portraits en cire avant la Révolution française. En 1802, elle part en tournée dans les îles Britanniques avec son exposition. Dans les années 1970, le sculpteur américain Duane Hanson moule des clients de magasins, des touristes ou des agents de sécurité. Il habille ses figures en résine et fibre de verre de vrais vêtements et les installe dans les salles, à l’échelle exacte de leurs modèles. Des visiteurs les prennent pour d’autres visiteurs avant de reculer en découvrant leur méprise.
 
 Avec _Another Place_ (1997), Antony Gormley choisit une autre voie. Depuis 2005, ses cent figures en fonte moulées sur son propre corps se dressent sur la plage de Crosby. Dans cette [sculpture en plein air](https://www.beyondeveryart.com/what-is-an-outdoor-sculpture/), la fonte, assez résistante pour affronter la marée, reste immédiatement reconnaissable. Les silhouettes forment une foule de témoins sans chercher à simuler la peau.
 
@@ -55,22 +55,24 @@ Les sculpteurs savent assez précisément comment susciter ou éviter ce malaise
 
 **Tableau comparatif** — Les échelles de la sculpture figurative, avec le rapport au modèle et un exemple pour chacune.
 
-| Terme                  | Rapport au modèle                                                            | Adulte debout, à titre indicatif | Exemple                                                                                                                                |
-| ---------------------- | ---------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Statuette ou miniature | Moins de la moitié                                                           | Moins de 0,9 m environ           | Les lares romains, petits bronzes placés dans les sanctuaires domestiques.                                                             |
-| Plus petit que nature  | De la moitié à un peu moins de 1:1                                           | De 0,9 à 1,6 m                   | La _Petite Danseuse de quatorze ans_ de Degas (1881), 0,98 m, soit environ deux tiers de la grandeur nature.                           |
-| Grandeur nature        | 1:1                                                                          | De 1,6 à 1,8 m                   | Le _David_ en bronze de Donatello (vers les années 1440), 1,58 m ; les figures d’_Another Place_ (1997), moulées sur Gormley lui-même. |
-| Héroïque               | Plus grand que nature, généralement entre 1,25 et 2 fois la taille du modèle | De 2 à 3,5 m                     | Le _Penseur_ de Rodin, dans sa version agrandie de 1904, mesure environ 1,8 m en position assise.                                      |
-| Colossal               | Au moins deux fois la taille du modèle                                       | À partir de 3,5 m environ        | Le _David_ de Michel-Ange (1504), 5,17 m ; la statue assise du Lincoln Memorial (1920), 5,8 m.                                         |
-| Monumental             | Dépend de la fonction et du site                                             | Toutes hauteurs                  | La statue de la Liberté (1886) mesure 46 m jusqu’à la torche.                                                                          |
+| Terme                  | Rapport au modèle                                                                       | Adulte debout, à titre indicatif | Exemple                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Statuette ou miniature | Moins de la moitié                                                                      | Moins de 0,9 m environ           | Les lares romains, petits bronzes placés dans les sanctuaires domestiques.                                                                                        |
+| Plus petit que nature  | Entre la moitié de la taille du modèle et la grandeur nature, à titre indicatif         | Environ 0,9 à 1,6 m              | Degas expose la cire de la _Petite Danseuse de quatorze ans_ en 1881. Le bronze posthume du musée d’Orsay, fondu entre 1921 et 1931, mesure 98 cm sans son socle. |
+| Grandeur nature        | 1:1                                                                                     | De 1,6 à 1,8 m                   | Le _David_ en bronze de Donatello (vers les années 1440), 1,58 m ; les figures d’_Another Place_ (1997), moulées sur Gormley lui-même.                            |
+| Héroïque               | Au-delà de la grandeur nature, souvent à partir d’environ 1,25 fois la taille du modèle | Environ 2 à 3,5 m                | Dans la version agrandie du _Penseur_ de Rodin, la figure assise atteint environ 1,8 m.                                                                           |
+| Colossal               | De l’ordre du double de la taille du modèle ou davantage                                | À partir de 3,5 m environ        | Le _David_ de Michel-Ange (1504) atteint 5,17 m avec sa base sculptée. La figure assise du Lincoln Memorial mesure environ 5,8 m, hors piédestal.                 |
+| Monumental             | Dépend de la fonction et du site                                                        | Toutes hauteurs                  | La statue de la Liberté (1886) mesure environ 46 m de sa base à la pointe de la torche, hors piédestal.                                                           |
 
 **Questions fréquentes**
 
 1. **Qu’est-ce qu’une sculpture grandeur nature ?** Elle a les dimensions de son modèle. Pour une figure adulte debout, cela représente souvent 1,6 à 1,8 m. Pour un enfant, un chien ou un cheval, la référence est la taille de cet enfant ou de cet animal. C’est aussi la définition du Getty.
-2. **Combien mesure une statue grandeur nature d’une personne ?** Autant que la personne représentée. Les repères américains de 1,63 m pour une femme adulte et 1,75 m pour un homme adulte sont indicatifs. Pour _Another Place_, Antony Gormley a pris son propre corps comme modèle.
+2. **Combien mesure une statue grandeur nature d’une personne ?** Autant que la personne représentée. Le socle sur lequel on l’installe ajoute de la hauteur à l’ensemble ; il ne change pas l’échelle du corps. Pour _Another Place_, Antony Gormley a pris son propre corps comme modèle.
 3. **Quelle différence avec l’échelle héroïque ?** Une figure héroïque mesure souvent entre 1,25 et 2 fois la taille de son modèle. De la Renaissance au début du XXᵉ siècle, cette échelle était courante pour les portraits dans l’espace public : vue de la rue, une statue grandeur nature perchée sur un socle paraît petite.
-4. **À partir de quand parle-t-on de sculpture colossale ?** Le repère usuel est le double de la taille du modèle. Le _David_ de Michel-Ange, haut de 5,17 m, fait environ trois fois la taille du jeune homme représenté. Si la figure assise du Lincoln Memorial se levait, elle mesurerait quelque 8,5 m.
+4. **À partir de quand parle-t-on de sculpture colossale ?** Le repère usuel est le double de la taille du modèle. Le _David_ de Michel-Ange atteint 5,17 m avec sa base sculptée. Si la figure assise du Lincoln Memorial se levait, elle mesurerait quelque 8,5 m.
 5. **Pourquoi certaines sculptures grandeur nature nous troublent-elles ?** Nous les comparons spontanément à notre propre corps. Un regard fixe, une peau presque crédible ou une immobilité inattendue peuvent susciter l’impression que Mori a appelée « vallée de l’étrange » en 1970. Un sculpteur peut atténuer cette impression en stylisant la figure ou l’accentuer, comme Hanson.
+
+**Sources de vérification (rédaction)** — [Chronologie de Madame Tussauds](https://www.madametussauds.com/london/information/our-history/), [notice du musée d’Orsay sur le bronze de Degas](https://www.musee-orsay.fr/fr/oeuvres/petite-danseuse-de-quatorze-ans-961), [dimensions du David à la Galleria dell’Accademia](https://www.galleriaaccademiafirenze.it/en/artworks/david-michelangelo/) et [dimensions de la figure de Lincoln](https://www.nps.gov/linc/learn/historyculture/statue.htm).
 
 ## Proposed ten-article pilot
 
