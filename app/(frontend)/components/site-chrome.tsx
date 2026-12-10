@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom'
 import { useActionState, useEffect, useRef, useState } from 'react'
 
 import { subscribeFromModal } from '@/app/(frontend)/newsletter/actions'
+import { NewsletterHandoff } from '@/app/(frontend)/components/newsletter-handoff'
 import type { NavLink } from '@/lib/content/queries'
 import {
   type BillingPeriod,
@@ -506,7 +507,7 @@ function SubscribeModal({
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
             </button>
-            <SubscribeBody onClose={onClose} t={t.subscribe} />
+            <SubscribeBody t={t.subscribe} />
           </motion.div>
         </motion.div>
       )}
@@ -514,32 +515,16 @@ function SubscribeModal({
   )
 }
 
-function SubscribeBody({
-  onClose,
-  t,
-}: {
-  onClose: () => void
-  t: Dictionary['subscribe']
-}) {
-  const [status, formAction, pending] = useActionState(subscribeFromModal, null)
+function SubscribeBody({ t }: { t: Dictionary['subscribe'] }) {
+  const [result, formAction, pending] = useActionState(subscribeFromModal, null)
   const [plan, setPlan] = useState<'free' | 'paid'>('free')
   const [period, setPeriod] = useState<BillingPeriod>('monthly')
 
-  if (status === 'success') {
+  if (result?.status === 'continue') {
     return (
       <div className="modal__body modal__done">
-        <h2 id="subscribe-title">{t.onTheList}</h2>
-        <p>{t.onTheListBody}</p>
-        {/* "Done", not "Close": the dismiss ✕ above is already called Close,
-            and two controls with one name is a genuine ambiguity, not just a
-            test inconvenience. */}
-        <button
-          type="button"
-          className="button button--primary"
-          onClick={onClose}
-        >
-          {t.done}
-        </button>
+        <h2 id="subscribe-title">{t.handoffTitle}</h2>
+        <NewsletterHandoff url={result.url} copy={t} />
       </div>
     )
   }
@@ -640,11 +625,20 @@ function SubscribeBody({
             aria-label={t.emailAddress}
             autoComplete="email"
           />
-          {status === 'invalid' && (
-            <p className="modal__error">{t.invalidEmail}</p>
+          {result?.status === 'invalid' && (
+            <p className="modal__error" role="status">
+              {t.invalidEmail}
+            </p>
           )}
-          {status === 'error' && (
-            <p className="modal__error">{t.serverError}</p>
+          {result?.status === 'error' && (
+            <p className="modal__error" role="status">
+              {t.serverError}
+            </p>
+          )}
+          {result?.status === 'unavailable' && (
+            <p className="modal__error" role="status">
+              {t.unavailable}
+            </p>
           )}
           <button
             className="button button--primary"

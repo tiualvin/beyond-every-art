@@ -73,6 +73,7 @@ import { UnknownNode } from './unknown'
  */
 type BlockContext = {
   preview: boolean
+  locale?: string
   allocate: AnchorAllocator
   /**
    * The words a module uses when its own field is empty — "Frequently asked
@@ -99,7 +100,9 @@ const renderers: BlockRenderers = {
     <Accordion data={fields as AccordionData} preview={preview} />
   ),
   [PULL_QUOTE_BLOCK]: (fields) => <PullQuote data={fields as PullQuoteData} />,
-  [SIGNUP_BLOCK]: (fields) => <Signup data={fields as SignupData} />,
+  [SIGNUP_BLOCK]: (fields, { locale }) => (
+    <Signup data={fields as SignupData} locale={locale} />
+  ),
   [CALLOUT_BLOCK]: (fields) => <Callout data={fields as CalloutData} />,
   [BUTTON_BLOCK]: (fields) => <ActionButton data={fields as ButtonData} />,
   [GALLERY_BLOCK]: (fields) => <Gallery data={fields as GalleryData} />,
@@ -266,7 +269,7 @@ export function buildConverters(
   }: {
     defaultConverters: JSXConverters
   }): JSXConverters => {
-    const context: BlockContext = { preview, allocate, t }
+    const context: BlockContext = { preview, allocate, locale, t }
 
     return {
       ...defaultConverters,

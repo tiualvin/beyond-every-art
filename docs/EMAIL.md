@@ -25,10 +25,78 @@ deliverability, and a sending reputation someone else maintains — and the
 account and DNS already exist, which Listmonk would have meant standing up and
 operating.
 
-Nothing is built against it yet. `newsletter-signups` records rows and sends
-nothing; the Ghost member list lives in `members` as a preservation copy. The
-first integration will need a decision about which system owns subscription
-state, and this document should carry the answer when it is made.
+### Newsletter signup
+
+**Klaviyo owns email consent, list membership and suppressions.** Payload
+records where a reader started the signup. Its admin-only `newsletter-signups`
+collection keeps one normalized address and the original source, including the
+campaign slug for an active article campaign. Count confirmed subscribers in
+Klaviyo. A Payload row can belong to someone who stopped at the first step,
+never confirmed, or later unsubscribed.
+
+After a valid site submission, the reader can follow **Continue to Klaviyo**,
+enter the same address on the list's hosted subscribe page, then confirm via
+email. The link carries no address or campaign data. The site receives no
+callback for a hosted submission, email delivery, confirmation or unsubscribe.
+The welcome flow can stay in draft throughout. [How double opt-in works](https://help.klaviyo.com/hc/en-us/articles/115005251108)
+
+This uses a reader-initiated form because Klaviyo's Bulk Subscribe Profiles API
+removes unsubscribe, spam-report and manual suppressions. Its historical import
+option also bypasses double opt-in. A double-opt-in subscribe page requires a
+previously unsubscribed reader to confirm again. Saved Payload rows and Ghost
+members are never queued, imported or replayed. [Bulk Subscribe Profiles](https://developers.klaviyo.com/en/reference/bulk_subscribe_profiles) · [Unsubscribes and resubscribes](https://help.klaviyo.com/hc/en-us/articles/115005078267)
+
+### Configure the hosted page
+
+1. Open **Audience → Lists & segments → Beyond Every Art Site Master List**.
+   In **Settings → Consent**, verify that **Opt-in process** is **Double opt-in**.
+   The list (`YkdPSk`) had double opt-in enabled and **1 | Welcome 2025** was
+   in draft at the 10 Dec 2026 read-only check. The application cannot inspect
+   this setting. [List opt-in settings](https://help.klaviyo.com/hc/en-us/articles/115005251108)
+2. On that list, open **Sign-up forms → Subscribe page**. Choose **Copy
+   Subscribe Page URL** for default consent pages, or **⋯ → Copy URL** for a
+   customized page. Use the published email signup page for this list. [Find the list's subscribe page URL](https://help.klaviyo.com/hc/en-us/articles/115005251988)
+3. Set `KLAVIYO_SUBSCRIBE_PAGE_URL` in the app's runtime environment (the
+   deployment's untracked `.env` under Compose) to that exact public HTTPS
+   URL. The supported host is `manage.kmail-lists.com`, with path
+   `/subscriptions/subscribe` (optional trailing slash) and only the six-character
+   alphanumeric public identifiers `a` (account) and `g` (list). The validator
+   requires `g=YkdPSk` so a link for another list cannot enable the handoff.
+   It requires no API key or form embed. If the copied
+   URL has a different format, leave the setting empty until it is reviewed.
+
+### Failure and retry
+
+If the site cannot validate the address, admit the request under its rate
+limit, or verify the local save, it offers no handoff. If the hosted URL is
+missing or invalid after a save, the reader sees that signup is unavailable.
+After configuration is fixed, submitting again offers the link using the same
+row and preserves the first source. An existing row gets the same response as
+a new one.
+
+If Klaviyo's page fails to load, the reader can reopen the link. Opening it
+only loads a form. If the reader already submitted the hosted form and the
+outcome is unclear, check the mailbox for the confirmation first. The site
+has no provider receipt and never resends a request on refresh or retry.
+
+### Owner check after rollout
+
+This live check is pending. Use one owner-controlled mailbox that has never
+joined the list, and keep the welcome flow in draft.
+
+1. Submit the address through a site signup form. Verify the original source
+   and a single row in Payload.
+2. Follow **Continue to Klaviyo** and submit the same address on the hosted
+   page. Wait for the opt-in email. Before clicking its confirmation link,
+   verify the address is still absent from the Site Master List.
+3. Confirm from that mailbox. In Klaviyo verify **both** membership in the
+   Beyond Every Art Site Master List and subscribed email marketing consent
+   on the profile. [Double opt-in and list membership](https://help.klaviyo.com/hc/en-us/articles/115005251108)
+4. In Klaviyo copy the **Global unsubscribe page** link from **Settings →
+   Other → Consent pages**. Open it as the reader, submit the same address,
+   and verify the profile's email marketing status becomes **Unsubscribed**.
+   Repeat only the site step and verify the original row and unsubscribe
+   status persist. This check needs no campaign send. [Global unsubscribe page](https://help.klaviyo.com/hc/en-us/articles/115005078267)
 
 ## Transactional: nothing, deliberately
 

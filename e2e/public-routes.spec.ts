@@ -203,21 +203,4 @@ test.describe('representative public journeys', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/${fixtures.publicPost.slug}/?$`))
   })
-
-  test('newsletter accepts an idempotent synthetic signup', async ({
-    page,
-  }) => {
-    await page.goto('/newsletter/')
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Stay in the loop' }),
-    ).toBeVisible()
-
-    await page
-      .getByRole('textbox', { name: 'Email address' })
-      .fill('playwright-smoke@example.test')
-    await page.getByRole('button', { name: 'Subscribe' }).click()
-
-    await expect(page).toHaveURL(/\/newsletter\/?\?status=success$/)
-    await expect(page.getByRole('status')).toContainText("You're subscribed")
-  })
 })
