@@ -53,9 +53,11 @@ members are never queued, imported or replayed. [Bulk Subscribe Profiles](https:
    The list (`YkdPSk`) had double opt-in enabled and **1 | Welcome 2025** was
    in draft at the 10 Dec 2026 read-only check. The application cannot inspect
    this setting. [List opt-in settings](https://help.klaviyo.com/hc/en-us/articles/115005251108)
-2. On that list, open **Sign-up forms → Subscribe page**. Choose **Copy
-   Subscribe Page URL** for default consent pages, or **⋯ → Copy URL** for a
-   customized page. Use the published email signup page for this list. [Find the list's subscribe page URL](https://help.klaviyo.com/hc/en-us/articles/115005251988)
+2. On that list, open **Sign-up forms** and find **Subscribe page**. Choose
+   **Copy Subscribe Page URL** if the list uses the default pages. If there is
+   a **Hosted page** row, choose **⋯ → Copy URL**. For a **Subscribe page** row
+   without that label, open the row and choose **Copy URL** in the editor
+   sidebar. [Find the list's subscribe link](https://help.klaviyo.com/hc/en-us/articles/115005078547)
 3. Set `KLAVIYO_SUBSCRIBE_PAGE_URL` in the app's runtime environment (the
    deployment's untracked `.env` under Compose) to that exact public HTTPS
    URL. The supported host is `manage.kmail-lists.com`, with path
