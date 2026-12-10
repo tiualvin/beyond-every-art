@@ -532,6 +532,31 @@ async function seed(): Promise<void> {
     ghostID: 'e2e-duplicate-title-post',
   })
 
+  const newsletterContent = markdownToLexical(
+    payload,
+    'posts',
+    'A synthetic article with an inline newsletter signup.',
+  )
+  newsletterContent.root.children.push({
+    type: 'block',
+    version: 2,
+    format: '',
+    fields: {
+      blockType: 'signup',
+      id: '65f0c0ffee0000000000bead',
+      heading: 'Studio dispatches',
+      submitLabel: 'Subscribe',
+    },
+  })
+  await upsertPost(payload, fixtures.newsletter.articleSlug, {
+    title: 'E2E Newsletter Article',
+    slug: fixtures.newsletter.articleSlug,
+    content: newsletterContent,
+    visibility: 'public',
+    publishedAt: '2020-10-01T09:00:00.000Z',
+    _status: 'published',
+  })
+
   if (process.env.E2E_INLINE_ADS === '1') await seedInlineAdArticles(payload)
   if (process.env.E2E_EARLIER_MOBILE_INLINE === '1') {
     await seedEarlierMobileInlineGuide(payload)

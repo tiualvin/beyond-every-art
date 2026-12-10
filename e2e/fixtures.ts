@@ -24,6 +24,11 @@ export const fixtures = {
     slug: 'e2e-duplicate-title-heading',
     title: 'E2E Duplicate Title Heading',
   },
+  newsletter: {
+    articleSlug: 'e2e-newsletter-article',
+    subscribePage:
+      'https://manage.kmail-lists.com/subscriptions/subscribe?a=TEST01&g=YkdPSk',
+  },
   inlineAds: {
     rich: { slug: 'lacquer-oxidation', title: 'Lacquer Oxidation' },
     legacy: { slug: 'e2e-legacy-ad-article', title: 'E2E Legacy Ad Article' },

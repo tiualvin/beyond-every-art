@@ -2611,14 +2611,19 @@ img {
   color: var(--color-burgundy);
 }
 
-.signup--done {
+.signup--handoff {
   border-top-color: var(--color-line);
 }
 
-.signup__done-text {
-  margin: 0;
+.signup--handoff p {
+  margin: 0 0 1rem;
   font-family: var(--font-serif);
   font-size: 1.2rem;
+}
+
+.signup--handoff .button--primary {
+  color: var(--color-on-dark);
+  text-decoration: none;
 }
 
 /* --- Callout ------------------------------------------------------------- */
