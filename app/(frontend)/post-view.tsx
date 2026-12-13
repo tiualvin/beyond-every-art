@@ -11,12 +11,16 @@
 // language extras appear only where there is a second language to point at.
 
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import Link from 'next/link'
 import { userAgent } from 'next/server'
 
 import { adClientFor } from '@/lib/ads/eligibility'
+import { ARM_COOKIE, articlePlan, configuredTest } from '@/lib/ads/inline-test'
 import { isEarlierInlineGuide } from '@/lib/ads/mobile-inline-pilot'
+import { bodyDestinations } from '@/lib/content/body-destinations'
+import { articlePicks, cardPath, distinctCards } from '@/lib/content/promos'
+import { dictionaryFor } from '@/lib/i18n/dictionaries'
 import { shareImageSrc } from '@/lib/content/media'
 import {
   getRelatedPosts,
@@ -35,10 +39,12 @@ import {
   absoluteUrl,
   getSiteUrl,
   localeAuthorPath,
+  localeTagPath,
   localePostPath,
 } from '@/lib/seo/site'
 
 import { AdUnit } from './components/ad-unit'
+import { ArticleTracking } from './components/article-tracking'
 import { Article } from './components/article'
 import { HouseBand } from './components/house-band'
 import { ReadNext } from './components/read-next'
@@ -128,7 +134,7 @@ export async function PostView({
   draft: boolean
 }) {
   const locale = post.locale ?? DEFAULT_LOCALE
-  const [settings, related] = await Promise.all([
+  const [settings, candidates] = await Promise.all([
     locale === DEFAULT_LOCALE ? getSiteSettings() : getSiteSettings(locale),
     // Nine: three for "Read next" and up to six for the house boxes in the
     // in-body ad slots. One query for both, divided below, so the two surfaces
@@ -142,6 +148,13 @@ export async function PostView({
         )
       : getRelatedPosts(post.slug, post.tagIds, RELATED_QUERY_LIMIT, locale),
   ])
+  const siteUrl = getSiteUrl()
+  const excluded = bodyDestinations(
+    post.body,
+    siteUrl,
+    localePostPath(post.slug, locale),
+  )
+  const related = distinctCards(candidates, excluded)
   const { readNext, inline } = splitRelated(related)
   const subject = {
     slug: post.slug,
@@ -155,6 +168,21 @@ export async function PostView({
       tags: candidate.tags.map((tag) => tag.slug),
     }),
   )
+  for (const card of [...readNext, ...inlinePromos])
+    excluded.add(cardPath(card))
+  const primary = post.tags[0]
+  const sharedTopic =
+    primary &&
+    readNext.every((card) => card.tags.some((tag) => tag.slug === primary.slug))
+  const picks = articlePicks(
+    settings.railFallback,
+    excluded,
+    locale,
+    dictionaryFor(locale).common.journal,
+    primary
+      ? { name: primary.name, href: localeTagPath(primary.slug, locale) }
+      : undefined,
+  )
   // The end-of-article unit's publisher. Same answer the body and rail take,
   // from the same predicate, so a restricted teaser carries none of the three.
   const adClient = adClientFor({ restricted: post.restricted })
@@ -166,7 +194,15 @@ export async function PostView({
     post.body.kind === 'lexical' &&
     isEarlierInlineGuide(locale, post.slug) &&
     userAgent({ headers: await headers() }).device.type === 'mobile'
-  const siteUrl = getSiteUrl()
+  const test =
+    adClient && !draft && !isEarlierInlineGuide(locale, post.slug)
+      ? configuredTest(process.env.BEA_INLINE_TEST)
+      : undefined
+  const assignment = test ? (await cookies()).get(ARM_COOKIE)?.value : undefined
+  const experiment =
+    !draft && !post.restricted && post.body.kind !== 'empty'
+      ? articlePlan(post.body, locale, post.slug, test, assignment)
+      : null
   const url = postCanonical(post, siteUrl)
   // Only a page in two or more languages says which one it is in: an English
   // article with no translation keeps the structured data it always had.
@@ -218,34 +254,47 @@ export async function PostView({
         <BlockJsonLd key={index} node={node} />
       ))}
       {showBanner && <DraftBanner />}
-      <Article
-        post={post}
-        newsletterImage={settings.newsletterImage}
-        railFallback={settings.railFallback}
-        inlinePromos={inlinePromos}
-        earlierFirstInline={earlierFirstInline}
-        preview={draft}
-      />
-      {/* `article-end`: below the author card the article renders, above
+      <ArticleTracking
+        key={localePostPath(post.slug, locale)}
+        metrics={
+          experiment
+            ? {
+                ...experiment.metrics,
+                inline_count: adClient ? experiment.metrics.inline_count : 0,
+              }
+            : null
+        }
+      >
+        <Article
+          post={post}
+          newsletterImage={settings.newsletterImage}
+          railFallback={picks.rail}
+          inlinePromos={inlinePromos}
+          earlierFirstInline={earlierFirstInline}
+          inlinePlan={experiment?.plan}
+          preview={draft}
+        />
+        {/* `article-end`: below the author card the article renders, above
           "Read next". The block and the container are the same width the
           billboard is sized against — docs/ADVERTISING.md §8. */}
-      {adClient && (
-        <div className="container">
-          <AdUnit placement="article-end" client={adClient}>
-            {settings.railFallback ? (
-              <HouseBand
-                fallback={settings.railFallback}
-                {...(locale === DEFAULT_LOCALE ? {} : { locale })}
-              />
-            ) : undefined}
-          </AdUnit>
-        </div>
-      )}
-      <ReadNext
-        posts={readNext}
-        topic={post.tags[0]?.name}
-        {...(locale === DEFAULT_LOCALE ? {} : { locale })}
-      />
+        {adClient && (
+          <div className="container">
+            <AdUnit placement="article-end" client={adClient}>
+              {picks.end ? (
+                <HouseBand
+                  fallback={picks.end}
+                  {...(locale === DEFAULT_LOCALE ? {} : { locale })}
+                />
+              ) : undefined}
+            </AdUnit>
+          </div>
+        )}
+        <ReadNext
+          posts={readNext}
+          topic={sharedTopic ? primary.name : undefined}
+          {...(locale === DEFAULT_LOCALE ? {} : { locale })}
+        />
+      </ArticleTracking>
     </>
   )
 }

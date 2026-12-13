@@ -62,7 +62,11 @@ export function ReadNext({
                       src={thumbnailSrc(post.image)}
                       alt=""
                       fill
-                      sizes={PLATE_SIZES}
+                      sizes={
+                        post === posts[0]
+                          ? '(max-width: 64rem) 100vw, 30rem'
+                          : PLATE_SIZES
+                      }
                       style={{ objectFit: 'cover' }}
                     />
                   )}

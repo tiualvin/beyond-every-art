@@ -136,9 +136,9 @@ describe('an unfilled slot', () => {
   it('gives every billboard something to hold', () => {
     // In the article template, with the page's language spread in for a
     // translation (nothing for English).
-    expect(slugPage).toMatch(/<HouseBand\s+fallback=\{settings\.railFallback\}/)
-    expect(homePage).toContain('<HouseBand fallback={settings.railFallback} />')
-    expect(archiveGroups).toContain('<HouseBand fallback={fallback} />')
+    expect(slugPage).toMatch(/<HouseBand\s+fallback=\{picks\.end\}/)
+    expect(homePage).toContain('<HouseBand fallback={homePick} />')
+    expect(archiveGroups).toContain('<HouseBand fallback={pick} />')
   })
 
   // House content is not the ad and is never handed to the network as though
@@ -220,7 +220,7 @@ describe('ad coverage instrumentation', () => {
   // a slot with nothing to show is the one most worth counting, and it used to
   // skip every measurement.
   it('observes every slot, fallback or not, and reports once', () => {
-    expect(unit).toMatch(/reportAdSlot\(placement, next\)/)
+    expect(unit).toMatch(/reportAdSlot\(placement, next, \{/)
     expect(unit).toMatch(/reported\.current/)
     expect(unit).not.toMatch(/if \(!unit \|\| !children\) return/)
   })
@@ -232,7 +232,9 @@ describe('ad coverage instrumentation', () => {
   // full `SETTLE_MS`, rather than whatever the idle callback left of it.
   it('settles and reports only once the slot has been asked for', () => {
     expect(unit).toMatch(/if \(!unit \|\| !requested\) return/)
-    expect(unit).toMatch(/\}, \[placement, requested\]\)/)
+    expect(unit).toMatch(
+      /\}, \[placement, requested, metrics, inlinePosition\]\)/,
+    )
     const push = unit.indexOf('.push({})')
     expect(push).toBeGreaterThan(-1)
     expect(unit.indexOf('setRequested(true)', push)).toBeGreaterThan(push)

@@ -960,3 +960,28 @@ None of which wastes a design pass on the banner, because the banner was never
 the expensive part. What placement, density, reserved slot heights, and the
 behaviour on refusal look like is ours whatever renders the box — and per §8
 that is the half that decides both revenue and Core Web Vitals.
+
+## Optional article experiments
+
+The production default remains 400 words to the first eligible cut, then
+800 from each actual cut, up to six. The life-size sculpture pilot is separate.
+Keep `BEA_INLINE_TEST` empty to preserve that layout. Select just one of the
+following with the [consented assignment and reporting setup](ANALYTICS.md#article-experiments).
+
+| Test       | Treatment                                                                                             | Unchanged                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `short`    | Suppress in-body units below 600 words                                                                | End unit and desktop rail                    |
+| `sections` | At 600+ words wait for a nonempty paragraph followed by a top-level H2 and leave 150 words at the end | Minimum 400 then 800 words, six-unit ceiling |
+| `cap`      | Stop after four units                                                                                 | Position and ID of every retained unit       |
+
+Both HTML and Lexical use the same placement counter. It counts body text
+that the splitter can see, so the reading-time estimate including modules
+can differ. A section test page without a safe break has no inline units.
+The ad component never moves an existing unit or requests a replacement.
+
+Recommendations are independent of the test. Exclude the current article and
+body links before dividing the ranked pool, then exclude those stories from
+editor picks. Reserve the first remaining pick for the end on all screens.
+In a listing, spend a pick once, skipping stories already on the page, then
+offer other topics or list navigation. Keep every paid placement and its
+reserved space. A deliberately disabled editor fallback stays disabled.

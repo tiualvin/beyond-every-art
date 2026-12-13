@@ -19,6 +19,7 @@
 // signal — which placement fills better, and in which country — not an
 // absolute fill rate.
 
+import type { ArticleMetrics } from '@/lib/ads/inline-test'
 import type { AnalyticsTag } from './tag'
 
 /** What a slot turned out to hold, once anything is known about it. */
@@ -74,12 +75,33 @@ export function sendAdSlot(
   target: TagTarget,
   placement: string,
   fill: AdSlotFill,
+  details: SlotDetails = {},
 ): void {
-  const params = adSlotParams(placement, fill)
+  sendEvent(target, AD_SLOT_EVENT, {
+    ...adSlotParams(placement, fill),
+    ...details,
+  })
+}
 
+export type SlotDetails = Partial<ArticleMetrics> & {
+  inline_position?: number
+  fill_source?: 'provider' | 'timeout'
+}
+
+export type ArticleEvent =
+  | 'article_exposure'
+  | 'article_complete'
+  | 'article_next_click'
+  | 'ad_slot_visible'
+
+export function sendEvent(
+  target: TagTarget,
+  name: ArticleEvent | typeof AD_SLOT_EVENT,
+  params: Record<string, string | number>,
+) {
   if (target.tag === ('gtm' satisfies AnalyticsTag['kind'])) {
     if (Array.isArray(target.dataLayer)) {
-      target.dataLayer.push({ event: AD_SLOT_EVENT, ...params })
+      target.dataLayer.push({ event: name, ...params })
     }
     return
   }
@@ -88,17 +110,28 @@ export function sendAdSlot(
     target.tag === ('ga4' satisfies AnalyticsTag['kind']) &&
     typeof target.gtag === 'function'
   ) {
-    target.gtag('event', AD_SLOT_EVENT, params)
+    target.gtag('event', name, params)
   }
 }
 
-/** `sendAdSlot` against the live page, or a no-op on the server. */
-export function reportAdSlot(placement: string, fill: AdSlotFill): void {
-  if (typeof window === 'undefined') return
+function pageTarget(): TagTarget {
+  if (typeof window === 'undefined') return {}
   const { gtag, dataLayer } = window as Window & Omit<TagTarget, 'tag'>
-  sendAdSlot(
-    { tag: document.documentElement.dataset.analyticsTag, gtag, dataLayer },
-    placement,
-    fill,
-  )
+  return { tag: document.documentElement.dataset.analyticsTag, gtag, dataLayer }
+}
+
+export function reportAdSlot(
+  placement: string,
+  fill: AdSlotFill,
+  details: SlotDetails,
+) {
+  sendAdSlot(pageTarget(), placement, fill, details)
+}
+
+export function reportArticle(
+  name: ArticleEvent,
+  metrics: ArticleMetrics,
+  details: Record<string, string | number> = {},
+) {
+  sendEvent(pageTarget(), name, { ...metrics, ...details })
 }

@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 
-import { reportAdSlot } from '@/lib/analytics/events'
+import { ArticleContext } from './article-tracking'
+import { observeSlot } from '@/lib/analytics/visibility'
+import { reportArticle, reportAdSlot } from '@/lib/analytics/events'
 import {
   AD_SLOTS,
   minViewportWidth,
@@ -90,14 +92,18 @@ function hasVisibleFrame(unit: HTMLModElement): boolean {
 
 export function AdUnit({
   placement,
+  inlinePosition,
   client,
   children,
 }: {
   placement: Placement
+  inlinePosition?: number
   client: string
   /** Shown in the reserved box when no ad is served. */
   children?: React.ReactNode
 }) {
+  const metrics = useContext(ArticleContext)
+  const visible = useRef(false)
   const ref = useRef<HTMLModElement>(null)
   const pushed = useRef(false)
   const reported = useRef(false)
@@ -191,11 +197,18 @@ export function AdUnit({
       SLOT_SIZES[placement].kind !== 'fixed' ? unit.parentElement : null
     let timedOut = false
 
-    const settle = (next: Exclude<Fill, 'pending'>) => {
+    const settle = (
+      next: Exclude<Fill, 'pending'>,
+      source: 'provider' | 'timeout' = 'provider',
+    ) => {
       setFill(next)
       if (reported.current) return
       reported.current = true
-      reportAdSlot(placement, next)
+      reportAdSlot(placement, next, {
+        ...metrics,
+        ...(inlinePosition ? { inline_position: inlinePosition } : {}),
+        fill_source: source,
+      })
     }
 
     // Deliberately not latched. The timeout below guesses `unfilled` when the
@@ -261,7 +274,7 @@ export function AdUnit({
         observedSlot && !unit.getAttribute('data-ad-status')
           ? hasVisibleFrame(unit)
           : Boolean(unit.querySelector('iframe'))
-      settle(hasCreative ? 'filled' : 'unfilled')
+      settle(hasCreative ? 'filled' : 'unfilled', 'timeout')
     }, SETTLE_MS)
     return () => {
       observer.disconnect()
@@ -269,7 +282,27 @@ export function AdUnit({
       window.clearTimeout(timer)
       observedSlot?.removeAttribute('data-inline-house')
     }
-  }, [placement, requested])
+  }, [placement, requested, metrics, inlinePosition])
+
+  useEffect(() => {
+    const unit = ref.current
+    if (
+      !unit ||
+      !metrics ||
+      fill !== 'filled' ||
+      visible.current ||
+      !document.documentElement.dataset.analyticsTag
+    )
+      return
+    return observeSlot(unit, () => {
+      if (visible.current) return
+      visible.current = true
+      reportArticle('ad_slot_visible', metrics, {
+        placement,
+        ...(inlinePosition ? { inline_position: inlinePosition } : {}),
+      })
+    })
+  }, [fill, metrics, placement, inlinePosition])
 
   const size = SLOT_SIZES[placement]
   // Google's shapes. A fixed unit is sized by its own inline style; a fluid
