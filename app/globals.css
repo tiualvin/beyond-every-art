@@ -2177,7 +2177,7 @@ img {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .article__figure-frame img {
+  .article__hero .article__figure-frame img {
     animation: article-image 180ms ease-out;
   }
 }
@@ -2389,6 +2389,135 @@ img {
 }
 
 /* Rendered body (preserved legacy HTML). */
+/* Only the body owns the pinned control. It leaves with the last paragraph,
+   before the author card, related stories and newsletter. */
+.article__text:has(.sections:not([hidden]), .sections[data-reserve]) {
+  --sections-h: 3rem;
+}
+
+.sections {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  margin-bottom: 1rem;
+  background: var(--color-paper);
+  color: var(--color-burgundy);
+}
+
+body:has(
+    .site-header--fixed:not(.site-header--hidden),
+    .site-header--hidden :focus-visible,
+    .site-header--hidden .lang-switch--header details[open]
+  )
+  .sections {
+  top: var(--masthead-h);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sections {
+    transition: top 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+}
+
+.sections[hidden][data-reserve] {
+  display: block;
+  height: var(--sections-h);
+  visibility: hidden;
+}
+
+.sections details {
+  scroll-margin-top: var(--masthead-h);
+}
+
+.sections summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.7rem;
+  height: var(--sections-h);
+  border-block: 1px solid var(--color-rule);
+  cursor: pointer;
+}
+
+.sections summary::-webkit-details-marker {
+  display: none;
+}
+
+.sections summary::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: 0 0.3rem 0.2rem 0;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(45deg);
+}
+
+.sections details[open] summary::after {
+  transform: rotate(225deg);
+  margin-bottom: -0.2rem;
+}
+
+.sections__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+
+.sections__count,
+.sections a span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.sections ol {
+  position: absolute;
+  inset: 100% 0 auto;
+  margin: 0;
+  padding: 0 1rem;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 50vh;
+  max-height: min(
+    55dvh,
+    25rem,
+    100dvh - var(--masthead-h) - var(--sections-h) - 1rem
+  );
+  background: var(--color-surface);
+  box-shadow: 0 0.65rem 1.25rem rgb(27 23 20 / 12%);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.sections li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.sections a {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  padding: 0.75rem 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+  outline-offset: -2px;
+}
+
+.sections a[aria-current] {
+  font-weight: 700;
+  color: var(--color-burgundy);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.article__text .prose :is(a, summary, button, [tabindex]) {
+  scroll-margin-top: calc(var(--masthead-h) + var(--sections-h, 0px) + 0.5rem);
+}
+
 .prose {
   font-size: 1.1rem;
   line-height: 1.75;
@@ -2427,7 +2556,7 @@ img {
    underneath the fixed masthead, and the reader arrives at a section whose
    title they cannot see. Allow a small gap below the measured bar. */
 .prose :is(h2, h3, h4, h5, h6) {
-  scroll-margin-top: calc(var(--masthead-h) + 0.5rem);
+  scroll-margin-top: calc(var(--masthead-h) + var(--sections-h, 0px) + 0.5rem);
 }
 
 .prose h2 {

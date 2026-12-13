@@ -23,6 +23,7 @@ import {
 import { localeAuthorPath, localeTagPath } from '@/lib/seo/site'
 
 import { ArticleRail } from './article-rail'
+import { ArticleSections } from './article-sections'
 import { ArticleBody } from './body'
 import { MembershipGate } from './membership-gate'
 import { ShareRow } from './share-row'
@@ -98,6 +99,13 @@ export function Article({
   // Derived here rather than in the route: it is a pure function of the body
   // this component already holds, and no other caller needs it.
   const headings = extractHeadings(post.body)
+  // Reserve the toolbar even when an early block keeps the server from
+  // computing the remaining anchor suffixes. Only the DOM supplies those IDs.
+  const reserveSections =
+    post.body.kind === 'lexical' &&
+    (post.body.content.root?.children ?? []).filter(
+      (node) => node.type === 'heading' && node.tag === 'h2',
+    ).length >= 3
 
   // One answer, used by the body and the rail, so the two can never disagree
   // about whether this page carries ads. A restricted teaser carries none —
@@ -134,16 +142,25 @@ export function Article({
           </div>
 
           <div className="article__reading">
-            <ArticleBody
-              body={post.body}
-              className={post.restricted ? 'prose prose--teaser' : 'prose'}
-              preview={preview}
-              adClient={adClient}
-              inlinePromos={inlinePromos}
-              earlierFirstInline={earlierFirstInline}
-              locale={locale}
-              emptyMessage={post.restricted ? undefined : t.article.emptyBody}
-            />
+            <div className="article__text">
+              {!post.restricted && (
+                <ArticleSections
+                  initial={headings}
+                  reserve={reserveSections}
+                  label={t.article.inThisPiece}
+                />
+              )}
+              <ArticleBody
+                body={post.body}
+                className={post.restricted ? 'prose prose--teaser' : 'prose'}
+                preview={preview}
+                adClient={adClient}
+                inlinePromos={inlinePromos}
+                earlierFirstInline={earlierFirstInline}
+                locale={locale}
+                emptyMessage={post.restricted ? undefined : t.article.emptyBody}
+              />
+            </div>
 
             {post.restricted && (
               <MembershipGate
