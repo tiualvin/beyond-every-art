@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { adClientFor } from '@/lib/ads/eligibility'
 import { attributionHref } from '@/lib/content/attribution'
 import { thumbnailSrc, type MediaImage } from '@/lib/content/media'
+import { bodyToPlainText } from '@/lib/content/plain-text'
 import type {
   AuthorSummary,
   PostCard,
@@ -11,7 +12,7 @@ import type {
   RailFallback,
 } from '@/lib/content/queries'
 import { extractHeadings } from '@/lib/content/toc'
-import { formatDate } from '@/lib/format'
+import { formatDate, readingTimeMinutes } from '@/lib/format'
 import { dictionaryFor } from '@/lib/i18n/dictionaries'
 import {
   DEFAULT_LOCALE,
@@ -24,7 +25,6 @@ import { localeAuthorPath, localeTagPath } from '@/lib/seo/site'
 import { ArticleRail } from './article-rail'
 import { ArticleBody } from './body'
 import { MembershipGate } from './membership-gate'
-import { FadeIn } from './motion/fade-in'
 import { ShareRow } from './share-row'
 import { Reveal } from './motion/reveal'
 import { StaggerChildren, StaggerItem } from './motion/stagger'
@@ -83,9 +83,14 @@ export function Article({
   const t = dictionaryFor(locale)
   const primaryTag = post.tags[0]
   const author = post.authors[0]
+  // A restricted body only contains the teaser. Don't time it as a full read.
+  const words = post.restricted
+    ? 0
+    : bodyToPlainText(post.body).match(/\S+/g)?.length
   const byline = [
     post.authors.map((a) => a.name).join(', '),
     formatDate(post.publishedAt, localeConfig(locale).dateLocale),
+    words ? t.common.minRead(readingTimeMinutes(words)) : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -106,41 +111,25 @@ export function Article({
           <div className="article__hero">
             <header className="article__header">
               {primaryTag && (
-                <FadeIn delay={0}>
-                  <Link
-                    href={localeTagPath(primaryTag.slug, locale)}
-                    className="eyebrow"
-                  >
-                    {primaryTag.name}
-                  </Link>
-                </FadeIn>
+                <Link
+                  href={localeTagPath(primaryTag.slug, locale)}
+                  className="eyebrow"
+                >
+                  {primaryTag.name}
+                </Link>
               )}
-              <FadeIn delay={0.08}>
-                <h1>{post.title}</h1>
-              </FadeIn>
-              {post.excerpt && (
-                <FadeIn delay={0.15}>
-                  <p className="article__dek">{post.excerpt}</p>
-                </FadeIn>
-              )}
-              {byline && (
-                <FadeIn delay={0.2}>
-                  <p className="article__byline">{byline}</p>
-                </FadeIn>
-              )}
-              <FadeIn delay={0.26}>
+              <h1>{post.title}</h1>
+              {post.excerpt && <p className="article__dek">{post.excerpt}</p>}
+              <div className="article__meta">
+                {byline && <p className="article__byline">{byline}</p>}
                 <ShareRow title={post.title} {...localeProp(locale)} />
-              </FadeIn>
+              </div>
             </header>
 
-            {/* The class is on the wrapper because that is what the grid
-                sees: `FadeIn` renders a div around the figure, and a width
-                cap on the figure itself would be applied to a box already
-                held at the measure by its parent. */}
             {post.image && (
-              <FadeIn delay={0.25} className="article__figure-frame">
+              <div className="article__figure-frame">
                 <FeaturedFigure image={post.image} />
-              </FadeIn>
+              </div>
             )}
           </div>
 

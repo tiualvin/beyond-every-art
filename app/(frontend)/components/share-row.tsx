@@ -4,6 +4,8 @@ import { dictionaryFor } from '@/lib/i18n/dictionaries'
 
 import { useEffect, useState } from 'react'
 
+import { useDisclosure } from './use-disclosure'
+
 /**
  * Copy link, email, and — where the browser has it — the native share sheet.
  *
@@ -22,6 +24,7 @@ export function ShareRow({
   locale?: string
 }) {
   const t = dictionaryFor(locale).share
+  const disclosure = useDisclosure()
   const [canShare, setCanShare] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
   // Read after mount rather than during render: the server has no location,
@@ -30,7 +33,10 @@ export function ShareRow({
 
   useEffect(() => {
     setCanShare(typeof navigator !== 'undefined' && 'share' in navigator)
-    setUrl(window.location.href)
+    const updateUrl = () => setUrl(window.location.href)
+    updateUrl()
+    window.addEventListener('hashchange', updateUrl)
+    return () => window.removeEventListener('hashchange', updateUrl)
   }, [])
 
   useEffect(() => {
@@ -62,23 +68,41 @@ export function ShareRow({
   )}&body=${encodeURIComponent(`${title}\n\n${url}`)}`
 
   return (
-    <div className="share">
-      <button type="button" onClick={copy}>
-        {t.copyLink}
-      </button>
-      <a className="share__link" href={mailto}>
-        {t.email}
-      </a>
-      {canShare && (
-        <button type="button" onClick={share}>
-          {t.share}
+    <details className="share" ref={disclosure}>
+      <summary>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10 12V2m-4 4 4-4 4 4M4 9H3v9h14V9h-1" />
+        </svg>
+        {t.share}
+      </summary>
+      <div className="share__panel">
+        <button type="button" onClick={copy}>
+          {t.copyLink}
         </button>
-      )}
-      {/* Announced rather than only shown: the confirmation is the entire
+        <a className="share__link" href={mailto}>
+          {t.email}
+        </a>
+        {canShare && (
+          <button type="button" onClick={share}>
+            {t.share}
+          </button>
+        )}
+        {/* Announced rather than only shown: the confirmation is the entire
           feedback for an action with no visible result. */}
-      <p className="share__said" role="status" aria-live="polite">
-        {said}
-      </p>
-    </div>
+        <p className="share__said" role="status" aria-live="polite">
+          {said}
+        </p>
+      </div>
+    </details>
   )
 }
