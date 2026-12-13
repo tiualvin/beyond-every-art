@@ -35,15 +35,10 @@ export const READ_NEXT_COUNT = 3
  */
 export const INLINE_PROMO_MAX = INLINE_MAX
 
-/**
- * What the post page asks the database for: exactly what it renders.
- *
- * Nine rather than three. `readRelatedPosts` ranks every live post and takes
- * the best nine, so this is what it returns on any archive with ten published
- * pieces; below that the tail runs short and the slots past it fall back to
- * showing nothing, which is what they did before this existed.
- */
+/** A single ranked query, with a bounded reserve for links already in
+ * the article and candidates without a shared topic. */
 export const RELATED_QUERY_LIMIT = READ_NEXT_COUNT + INLINE_PROMO_MAX
+export const RELATED_CANDIDATE_LIMIT = RELATED_QUERY_LIMIT + INLINE_PROMO_MAX
 
 /**
  * The pool, divided between the two surfaces that show it.
@@ -56,9 +51,16 @@ export const RELATED_QUERY_LIMIT = READ_NEXT_COUNT + INLINE_PROMO_MAX
  * used to be the tail of a newest-first list, which is how the house boxes
  * down every long article came to advertise the same week's posts.
  */
-export function splitRelated<T>(pool: T[]): { readNext: T[]; inline: T[] } {
+export function splitRelated<T>(
+  pool: T[],
+  keepInline?: (card: T) => boolean,
+): { readNext: T[]; inline: T[] } {
+  const tail = pool.slice(READ_NEXT_COUNT)
   return {
     readNext: pool.slice(0, READ_NEXT_COUNT),
-    inline: pool.slice(READ_NEXT_COUNT, RELATED_QUERY_LIMIT),
+    inline: (keepInline ? tail.filter(keepInline) : tail).slice(
+      0,
+      INLINE_PROMO_MAX,
+    ),
   }
 }
