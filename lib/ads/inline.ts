@@ -17,7 +17,7 @@ import type { ArticleBody, BodyNode, BodyRoot } from '@/lib/content/body'
 
 import { LIFE_SIZE_COMPARISON_ID } from './mobile-inline-pilot'
 
-/** Words of body before the first unit. About a screen and a half. */
+/** First threshold for the original control and opt-in experiments. */
 export const INLINE_FIRST_WORDS = 400
 
 /**
@@ -66,13 +66,67 @@ export type InlineBlock = {
 }
 
 export type InlineTest = 'short' | 'sections' | 'cap'
-export type InlinePlan = InlineTest | 'control'
+export type InlinePlan = InlineTest | 'control' | 'reading'
 
 export const SHORT_WORDS = 600
 const CLOSING_WORDS = 150
 
 function totalWords(blocks: InlineBlock[]) {
   return blocks.reduce((total, block) => total + block.words, 0)
+}
+
+// On longer articles, bring the first opportunity closer to the opening
+// answer and prefer section breaks. Keep the control count as a ceiling.
+const FIRST_PARAGRAPH_WORDS = 240
+const FIRST_SECTION_WORDS = 180
+const SECTION_WINDOW = 260
+
+function readingBreaks(blocks: InlineBlock[], total: number, limit: number) {
+  if (!limit) return []
+  const candidates: { index: number; words: number; section: boolean }[] = []
+  let words = 0
+  let paragraphs = 0
+  for (const [index, block] of blocks.entries()) {
+    words += block.words
+    if (total - words < CLOSING_WORDS) break
+    if (!block.paragraph || !block.words) continue
+    if (++paragraphs < 2) continue
+    const next = blocks[index + 1]
+    const section = Boolean(next.sectionStart)
+    if (!section && !(next.paragraph && next.words)) continue
+    if (words < (section ? FIRST_SECTION_WORDS : FIRST_PARAGRAPH_WORDS))
+      continue
+    candidates.push({ index, words, section })
+  }
+
+  // Work backwards once to find the latest possible cut for each slot.
+  // Waiting for a nicer heading must never force two slots together or
+  // cost a later opportunity that would otherwise fit.
+  const latest: number[] = []
+  let ceiling = total
+  for (let i = candidates.length - 1; i >= 0 && latest.length < limit; i--) {
+    const at = candidates[i].words
+    if (at > ceiling) continue
+    latest.unshift(at)
+    ceiling = at - INLINE_GAP_WORDS
+  }
+
+  const cuts: number[] = []
+  let due = 0
+  for (const last of latest) {
+    const first = candidates.find((c) => c.words >= due)
+    if (!first) break
+    const until = Math.min(
+      last,
+      due ? due + SECTION_WINDOW : INLINE_FIRST_WORDS,
+    )
+    const choice =
+      candidates.find((c) => c.section && c.words >= due && c.words <= until) ??
+      first
+    cuts.push(choice.index)
+    due = choice.words + INLINE_GAP_WORDS
+  }
+  return cuts
 }
 
 /**
@@ -131,7 +185,9 @@ export function planInlineBreaks(
     due = words + INLINE_GAP_WORDS
   }
 
-  return breaks
+  return plan === 'reading' && total >= SHORT_WORDS
+    ? readingBreaks(blocks, total, breaks.length)
+    : breaks
 }
 
 /** Tags that are a picture, or wrap one, for the never-split rule above. */
@@ -354,7 +410,10 @@ function lexicalBlocks(nodes: BodyNode[]): InlineBlock[] {
 }
 
 /** Use the same word counter and boundaries for both arms, before assignment. */
-export function inlineProfile(body: ArticleBody, test?: InlineTest) {
+export function inlineProfile(
+  body: ArticleBody,
+  test?: InlineTest | 'reading',
+) {
   const blocks =
     body.kind === 'lexical'
       ? lexicalBlocks(body.content.root?.children ?? [])

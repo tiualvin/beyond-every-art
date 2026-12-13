@@ -404,28 +404,25 @@ describe('the ad box when nothing is served', () => {
   // promo on top of 250px of empty ad. The group went from 658 to 893 against
   // a cap of 800, which scrolls the newsletter button out of reach.
   it('lays the fallback over the unit rather than swapping it in', () => {
-    const fallback = rule(".ad-slot[data-fill='unfilled'] .ad-slot__fallback")
+    const fallback = rule('.ad-slot[data-inline-house] > .ad-slot__fallback')
     expect(fallback).toMatch(/position: absolute/)
     expect(fallback).toMatch(/inset: 0/)
     // Which only works if the box it covers is a containing block.
     expect(rule('.ad-slot')).toMatch(/position: relative/)
   })
 
-  // Losing that argument with an inline style is silent, so do not start it.
-  //
-  // Specifically about `display`, not about touching the element at all: the
-  // in-article unit takes a `min-height` from here, which the inline style
-  // does not set and so does not fight. It is `display` that Google writes
-  // inline and `display` that a rule here would silently lose.
-  it('never tries to set display on the unit itself', () => {
-    const rules = [...css.matchAll(/([^{}]*\.adsbygoogle[^{}]*)\{([^}]*)\}/g)]
-    expect(rules.length, 'no .adsbygoogle rules found at all').toBeGreaterThan(
-      0,
-    )
-
-    for (const [, selector, body] of rules) {
-      expect(body, `${selector.trim()} sets display`).not.toMatch(/display:/)
-    }
+  // AdSense can retain the entire iframe when a request returns no ad.
+  // Only Google's documented unfilled state can suppress a provider unit.
+  it('hides only explicit no-fills with replacement content', () => {
+    const selector =
+      ".ad-slot[data-has-fallback='true'] > ins.adsbygoogle[data-ad-status='unfilled']"
+    const normalized = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ')
+    const rules = [
+      ...normalized.matchAll(/([^{}]*\.adsbygoogle[^{}]*)\{([^}]*)\}/g),
+    ]
+    const hidden = rules.filter(([, , body]) => /display:/.test(body))
+    expect(hidden.map(([, target]) => target.trim())).toEqual([selector])
+    expect(hidden[0][2]).toMatch(/display: none !important/)
   })
 
   // "Advertisement" over our own promo is a claim that is not true, but
@@ -433,7 +430,7 @@ describe('the ad box when nothing is served', () => {
   // fallback appears — a shift under the reader, for a word.
   it('hides the label without taking its space', () => {
     const label = rule(
-      ".ad-slot[data-fill='unfilled'][data-has-fallback='true'] .ad-slot__label",
+      ".ad-slot[data-inline-house][data-has-fallback='true'] > .ad-slot__label",
     )
     expect(label).toMatch(/visibility: hidden/)
     expect(label).not.toMatch(/display: none/)
@@ -518,15 +515,18 @@ describe('the ad box when nothing is served', () => {
       ),
       'utf8',
     )
-    expect(unit).toContain('MutationObserver')
-    expect(unit).toMatch(/attributeFilter:[\s\S]*?\['data-ad-status'/)
-    // Both fluid and responsive placements must yield to late creatives.
-    expect(unit).toContain("SLOT_SIZES[placement].kind !== 'fixed'")
-    expect(unit).toContain('childList: Boolean(observedSlot)')
-    expect(unit).toContain('!hasVisibleFrame(unit)')
+    const observer = readFileSync(
+      resolve(import.meta.dirname, '../../lib/ads/observe-fill.ts'),
+      'utf8',
+    )
+    expect(unit).toContain('return observeFill(')
+    expect(observer).toContain('MutationObserver')
+    expect(observer).toContain('ResizeObserver')
+    expect(observer).toMatch(/attributeFilter:[\s\S]*?'data-ad-status'/)
+    expect(observer).toContain('childList: true')
+    expect(observer).toContain('!hasVisibleFrame()')
     expect(unit).toContain('className="billboard__promo"')
-    // No latch: nothing may stop the observer from reporting a later fill.
-    expect(unit).not.toMatch(/settled\s*=\s*true/)
+    expect(observer).not.toMatch(/settled\s*=\s*true/)
   })
 })
 

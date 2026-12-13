@@ -28,18 +28,23 @@ export function articlePlan(
   test?: InlineTest,
   cookie?: string,
 ) {
+  const pilot = isEarlierInlineGuide(locale, slug)
+  const reading = !test && !pilot
   const { words, eligible, controlCount, variantCount } = inlineProfile(
     body,
-    test,
+    reading ? 'reading' : test,
   )
-  const pilot = isEarlierInlineGuide(locale, slug)
   const enrolled =
     test &&
     !pilot &&
     eligible &&
     (cookie === test + '.control' || cookie === test + '.variant')
   const plan: InlinePlan =
-    enrolled && test && cookie === test + '.variant' ? test : 'control'
+    reading && eligible
+      ? 'reading'
+      : enrolled && test && cookie === test + '.variant'
+        ? test
+        : 'control'
   const variant = plan !== 'control'
   return {
     plan,

@@ -27,7 +27,7 @@ import {
   getSiteSettings,
   type PostDetail,
 } from '@/lib/content/queries'
-import { RELATED_QUERY_LIMIT, splitRelated } from '@/lib/content/related'
+import { RELATED_CANDIDATE_LIMIT, splitRelated } from '@/lib/content/related'
 import { hasRelatedTopic } from '@/lib/content/related-rank'
 import { hreflangFor, ordered, type Alternates } from '@/lib/i18n/alternates'
 import { DEFAULT_LOCALE, localeConfig, type Locale } from '@/lib/i18n/locales'
@@ -136,17 +136,21 @@ export async function PostView({
   const locale = post.locale ?? DEFAULT_LOCALE
   const [settings, candidates] = await Promise.all([
     locale === DEFAULT_LOCALE ? getSiteSettings() : getSiteSettings(locale),
-    // Nine: three for "Read next" and up to six for the house boxes in the
-    // in-body ad slots. One query for both, divided below, so the two surfaces
-    // cannot show a reader the same piece twice — `lib/content/related.ts`.
+    // Allow for stories already linked in the body and off-topic matches.
+    // One ranked pool serves both Read next and the inline house slots.
     // A translation ranks among its own language's translations, by tag id.
     locale === DEFAULT_LOCALE
       ? getRelatedPosts(
           post.slug,
           post.tags.map((tag) => tag.slug),
-          RELATED_QUERY_LIMIT,
+          RELATED_CANDIDATE_LIMIT,
         )
-      : getRelatedPosts(post.slug, post.tagIds, RELATED_QUERY_LIMIT, locale),
+      : getRelatedPosts(
+          post.slug,
+          post.tagIds,
+          RELATED_CANDIDATE_LIMIT,
+          locale,
+        ),
   ])
   const siteUrl = getSiteUrl()
   const excluded = bodyDestinations(
@@ -155,18 +159,19 @@ export async function PostView({
     localePostPath(post.slug, locale),
   )
   const related = distinctCards(candidates, excluded)
-  const { readNext, inline } = splitRelated(related)
   const subject = {
     slug: post.slug,
     title: post.title,
     tags: post.tags.map((tag) => tag.slug),
   }
-  const inlinePromos = inline.filter((candidate) =>
-    hasRelatedTopic(subject, {
-      slug: candidate.slug,
-      title: candidate.title,
-      tags: candidate.tags.map((tag) => tag.slug),
-    }),
+  const { readNext, inline: inlinePromos } = splitRelated(
+    related,
+    (candidate) =>
+      hasRelatedTopic(subject, {
+        slug: candidate.slug,
+        title: candidate.title,
+        tags: candidate.tags.map((tag) => tag.slug),
+      }),
   )
   for (const card of [...readNext, ...inlinePromos])
     excluded.add(cardPath(card))
