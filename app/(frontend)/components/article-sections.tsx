@@ -25,6 +25,7 @@ export function ArticleSections({
   const [rendered, setEntries] = useState<TocEntry[] | null>(null)
   const entries = rendered ?? initial
   const [current, setCurrent] = useState(-1)
+  const [pastStart, setPastStart] = useState(false)
 
   useEffect(() => {
     const nav = host.current
@@ -53,6 +54,9 @@ export function ArticleSections({
         if (heading.getBoundingClientRect().top > line) break
         active = index
       }
+      // On wide screens the rail already introduces the contents. Wait
+      // until its heading is off screen before showing a second control.
+      setPastStart(body.getBoundingClientRect().top < -nav.offsetHeight)
       setCurrent(active)
     }
     const schedule = () => {
@@ -79,6 +83,7 @@ export function ArticleSections({
       className="sections"
       aria-label={label}
       hidden={entries.length < 3}
+      data-past-start={pastStart ? '' : undefined}
       data-reserve={reserve && !rendered ? '' : undefined}
     >
       <details
@@ -86,18 +91,16 @@ export function ArticleSections({
         onToggle={(event) => {
           const details = event.currentTarget
           if (!details.open) return
+          const list = details.querySelector('ol')
+          if (!list) return
           // The first tap may be near the bottom of a small viewport.
-          if (details.getBoundingClientRect().bottom > window.innerHeight / 2) {
+          if (list.getBoundingClientRect().bottom > window.innerHeight) {
             details.scrollIntoView({ block: 'start' })
           }
-          const list = details.querySelector('ol')
-          const active = list?.querySelector('a[aria-current]')
-          if (list)
-            list.scrollTop =
-              active instanceof HTMLElement
-                ? active.offsetTop -
-                  (list.clientHeight - active.offsetHeight) / 2
-                : 0
+          const active = list.querySelector<HTMLElement>('a[aria-current]')
+          list.scrollTop = active
+            ? active.offsetTop - (list.clientHeight - active.offsetHeight) / 2
+            : 0
         }}
       >
         <summary>

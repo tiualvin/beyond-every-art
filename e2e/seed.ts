@@ -182,7 +182,7 @@ async function seedReadingGuide(payload: Payload) {
     ['A guide to comparing colors.', ...paragraphs.flat()].join('\n\n'),
   )
   const columns = ['First', 'Second', 'Third', 'Fourth']
-  content.root.children.splice(3, 0, {
+  content.root.children.splice(7, 0, {
     type: 'block',
     version: 2,
     format: '',

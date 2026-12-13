@@ -2388,7 +2388,6 @@ img {
   color: var(--color-muted);
 }
 
-/* Rendered body (preserved legacy HTML). */
 /* Only the body owns the pinned control. It leaves with the last paragraph,
    before the author card, related stories and newsletter. */
 .article__text:has(.sections:not([hidden]), .sections[data-reserve]) {
@@ -3670,6 +3669,12 @@ ol.feature-list__items .feature-list__title::before {
   overscroll-behavior-x: contain;
 }
 
+.article__text .comparison__table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 14rem;
+}
+
 @media (max-width: 39.99rem) {
   .article__text .prose > p {
     text-align: start;
@@ -3694,8 +3699,6 @@ ol.feature-list__items .feature-list__title::before {
 
   /* Never let a long translated row label pin the whole table in place. */
   .article__text .comparison__table :is(th, td) {
-    white-space: normal;
-    overflow-wrap: anywhere;
     padding: 0.65rem;
     max-width: 12rem;
   }
@@ -4111,6 +4114,16 @@ ol.feature-list__items .feature-list__title::before {
 
   .article__rail {
     display: block;
+  }
+
+  /* The rail already supplies the opening contents list. The compact
+     control can take over on scroll without moving the first paragraph. */
+  .article__shell:has(.rail__toc) .sections {
+    margin-bottom: calc(-1 * var(--sections-h));
+  }
+
+  .article__shell:has(.rail__toc) .sections:not([data-past-start]) {
+    visibility: hidden;
   }
 
   /* The split hero spans both tracks, so the rail starts level with the body

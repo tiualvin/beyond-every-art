@@ -84,7 +84,9 @@ and leaves before the author card. Three addressable sections are enough
 to show it. It uses the server list initially, then reads actual rendered
 heading IDs so a block can allocate its own anchors without breaking later
 links. The counter shows the current section, not time spent reading.
-The desktop rail keeps its original list and ad positions. Neither the
+The desktop rail keeps its original list and ad positions. Where that list
+is present, the compact control waits until the reader scrolls past the
+opening of the body, leaving the first paragraph in place. Neither the
 reading time nor the interactive section list appears on restricted teasers.
 
 **Rail — 300px, from 1280.** A contents list in flow at the top, then a sticky

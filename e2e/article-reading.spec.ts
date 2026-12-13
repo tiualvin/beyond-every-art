@@ -18,7 +18,16 @@ for (const width of [360, 1440]) {
       'text-align',
       width === 360 ? 'start' : 'justify',
     )
-    await expect(toggle).toHaveCSS('transition-duration', '0s')
+    await expect(nav).toHaveCSS('transition-duration', '0s')
+    if (width === 1440) {
+      await expect(toggle).toBeHidden()
+      await page
+        .locator('.rail__toc')
+        .getByText('Study 3', { exact: true })
+        .click()
+      await expect(toggle).toContainText('3 / 16')
+    }
+    await expect(toggle).toBeVisible()
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width)
