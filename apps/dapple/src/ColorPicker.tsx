@@ -1,75 +1,31 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 import type { GestureResponderEvent } from 'react-native'
-import { Platform, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import {
   Canvas,
   Circle,
+  LinearGradient,
   RoundedRect,
   Shader,
   Skia,
   vec,
 } from '@shopify/react-native-skia'
 
-import type { Theme } from './theme'
-
-export type Color = {
-  hue: number
-  saturation: number
-  brightness: number
-}
-
-function normalizeHue(hue: number) {
-  return ((hue % 360) + 360) % 360
-}
-
-function unit(value: number) {
-  return Math.max(0, Math.min(1, value))
-}
-
-export function colorHex({ hue, saturation, brightness }: Color): string {
-  const sector = normalizeHue(hue) / 60
-  const value = unit(brightness)
-  const chroma = value * unit(saturation)
-
-  function channel(offset: number) {
-    const position = (sector + offset) % 6
-    const amount =
-      value - chroma * Math.max(0, Math.min(position, 4 - position, 1))
-    return Math.round(amount * 255)
-      .toString(16)
-      .padStart(2, '0')
-  }
-
-  return `#${channel(5)}${channel(3)}${channel(1)}`.toUpperCase()
-}
-
-export function hexColor(hex: string): Color | null {
-  const match = /^#?([a-f\d]{3}|[a-f\d]{6})$/i.exec(hex.trim())
-  if (!match) return null
-
-  const digits = match[1]
-  const expanded = digits.length === 3 ? digits.replace(/./g, '$&$&') : digits
-  const rgb = Number.parseInt(expanded, 16)
-  const red = ((rgb >> 16) & 255) / 255
-  const green = ((rgb >> 8) & 255) / 255
-  const blue = (rgb & 255) / 255
-  const brightness = Math.max(red, green, blue)
-  const chroma = brightness - Math.min(red, green, blue)
-
-  if (chroma === 0) return { hue: 0, saturation: 0, brightness }
-
-  let sector: number
-  if (brightness === red) sector = (green - blue) / chroma
-  else if (brightness === green) sector = 2 + (blue - red) / chroma
-  else sector = 4 + (red - green) / chroma
-
-  return {
-    hue: normalizeHue(sector * 60),
-    saturation: chroma / brightness,
-    brightness,
-  }
-}
+import { colorHex, hexColor, normalizeHue, unit } from './colors'
+import type { Color } from './colors'
+import { PaletteMenu } from './PaletteMenu'
+import { startingPalette } from './preferences'
+import { android, display, headline } from './theme'
+import { Material, rim, useDapple } from './ui'
 
 function compileShader(source: string) {
   const effect = Skia.RuntimeEffect.Make(source)
@@ -90,17 +46,6 @@ const spectrum = compileShader(`
     float3 sector = abs(fract(hue + float3(0.0, 0.666666667, 0.333333333)) * 6.0 - 3.0);
     float3 full = clamp(sector - 1.0, 0.0, 1.0);
     return half4(mix(float3(1.0), full, saturation) * brightness, 1.0);
-  }
-`)
-
-const brightnessRamp = compileShader(`
-  uniform float inset;
-  uniform float travel;
-  uniform float3 maximum;
-
-  half4 main(float2 point) {
-    float level = clamp((point.x - inset) / travel, 0.0, 1.0);
-    return half4(maximum * level, 1.0);
   }
 `)
 
@@ -129,28 +74,21 @@ function useDrag(onPoint: (x: number, y: number) => void) {
   }
 }
 
-export function ColorPicker({
+type ColorControl = {
+  color: Color
+  onChange: (color: Color) => void
+}
+
+function Wheel({
   color,
   onChange,
   diameter,
-  theme,
-}: {
-  color: Color
-  onChange: (color: Color) => void
-  diameter: number
-  theme: Theme
-}) {
+}: ColorControl & { diameter: number }) {
   const radius = diameter / 2
   const center = vec(radius, radius)
   const angle = (color.hue * Math.PI) / 180
   const distance = radius * color.saturation
   const selected = colorHex(color)
-  const maximum = Skia.Color(colorHex({ ...color, brightness: 1 })).slice(0, 3)
-  const trackWidth = diameter + 16
-  const trackInset = 9
-  const trackRange = trackWidth - 2 * trackInset
-  const sliderPosition = trackInset + color.brightness * trackRange
-
   const select = useDrag((x, y) => {
     const dx = x - radius
     const dy = y - radius
@@ -164,182 +102,517 @@ export function ColorPicker({
       saturation: unit(radiusFromCenter / radius),
     })
   })
-  const shade = useDrag((x) => {
-    onChange({ ...color, brightness: unit((x - trackInset) / trackRange) })
-  })
 
   return (
-    <View style={styles.content}>
-      <View style={[styles.disc, { width: diameter, height: diameter }]}>
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Canvas
-            style={StyleSheet.absoluteFill}
-            accessible={false}
-            colorSpace="srgb"
-          >
-            <Circle c={center} r={radius}>
-              <Shader
-                source={spectrum}
-                uniforms={{ center, radius, brightness: color.brightness }}
-              />
-            </Circle>
-          </Canvas>
-          {theme.dark && (
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                styles.edge,
-                { borderRadius: radius, borderColor: theme.outline },
-              ]}
-            />
-          )}
-          <View
-            style={[
-              styles.selector,
-              {
-                left: radius + distance * Math.cos(angle) - 12,
-                top: radius + distance * Math.sin(angle) - 12,
-                backgroundColor: selected,
-              },
-            ]}
-          />
-        </View>
-        <View
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel="Hue and saturation"
-          accessibilityValue={{
-            text: `${Math.round(color.hue) % 360} degrees, ${Math.round(color.saturation * 100)} percent saturation, ${selected}`,
-          }}
-          accessibilityActions={[
-            { name: 'increment', label: 'Next hue' },
-            { name: 'decrement', label: 'Previous hue' },
-            { name: 'saturate', label: 'Increase saturation' },
-            { name: 'desaturate', label: 'Decrease saturation' },
-          ]}
-          onAccessibilityAction={({ nativeEvent: { actionName } }) => {
-            if (actionName === 'increment' || actionName === 'decrement') {
-              const change = actionName === 'increment' ? 10 : -10
-              onChange({ ...color, hue: normalizeHue(color.hue + change) })
-            } else if (
-              actionName === 'saturate' ||
-              actionName === 'desaturate'
-            ) {
-              const change = actionName === 'saturate' ? 0.05 : -0.05
-              onChange({
-                ...color,
-                saturation: unit(color.saturation + change),
-              })
-            }
-          }}
+    <View
+      accessibilityLabel="Hue and saturation"
+      accessibilityRole="adjustable"
+      accessible
+      accessibilityValue={{
+        text:
+          Math.round(color.hue) +
+          ' degrees, ' +
+          Math.round(color.saturation * 100) +
+          ' percent saturation',
+      }}
+      accessibilityActions={[
+        { name: 'increment', label: 'Next hue' },
+        { name: 'decrement', label: 'Previous hue' },
+        { name: 'saturate', label: 'Increase saturation' },
+        { name: 'desaturate', label: 'Decrease saturation' },
+      ]}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+        if (actionName === 'increment' || actionName === 'decrement') {
+          onChange({
+            ...color,
+            hue: normalizeHue(
+              color.hue + (actionName === 'increment' ? 10 : -10),
+            ),
+          })
+        } else {
+          onChange({
+            ...color,
+            saturation: unit(
+              color.saturation + (actionName === 'saturate' ? 0.05 : -0.05),
+            ),
+          })
+        }
+      }}
+      style={{ width: diameter, height: diameter }}
+      {...select}
+    >
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Canvas
           style={StyleSheet.absoluteFill}
-          {...select}
+          accessible={false}
+          colorSpace="srgb"
+        >
+          <Circle c={center} r={radius}>
+            <Shader
+              source={spectrum}
+              uniforms={{ center, radius, brightness: color.brightness }}
+            />
+          </Circle>
+        </Canvas>
+        <View
+          style={[
+            styles.selector,
+            {
+              left: radius + distance * Math.cos(angle) - 12,
+              top: radius + distance * Math.sin(angle) - 12,
+              backgroundColor: selected,
+            },
+          ]}
         />
       </View>
+    </View>
+  )
+}
 
-      <View style={styles.readout}>
-        <Text style={[styles.label, { color: theme.ink }]}>Brightness</Text>
-        <Text style={[styles.hex, { color: theme.muted }]}>{selected}</Text>
-      </View>
-      <View
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel="Brightness"
-        accessibilityValue={{
-          min: 0,
-          max: 100,
-          now: Math.round(color.brightness * 100),
-        }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={({ nativeEvent: { actionName } }) => {
-          if (actionName !== 'increment' && actionName !== 'decrement') return
-          const change = actionName === 'increment' ? 0.05 : -0.05
-          onChange({ ...color, brightness: unit(color.brightness + change) })
-        }}
-        style={{ width: trackWidth, height: 44 }}
-        {...shade}
-      >
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+const channels = {
+  hue: 'Hue',
+  saturation: 'Saturation',
+  brightness: 'Brightness',
+}
+const hueColors = [
+  '#FF0000',
+  '#FFFF00',
+  '#00FF00',
+  '#00FFFF',
+  '#0000FF',
+  '#FF00FF',
+  '#FF0000',
+]
+
+function Slider({
+  color,
+  channel,
+  width,
+  onChange,
+}: ColorControl & { channel: keyof Color; width: number }) {
+  const { theme } = useDapple()
+  const isHue = channel === 'hue'
+  const value = isHue ? color.hue / 360 : color[channel]
+  const max = isHue ? 360 : 100
+  const now = Math.round(value * max)
+  const colors = isHue
+    ? hueColors
+    : [
+        colorHex({ ...color, [channel]: 0 }),
+        colorHex({ ...color, [channel]: 1 }),
+      ]
+  const drag = useDrag((x) =>
+    onChange({ ...color, [channel]: unit(x / width) * (isHue ? 360 : 1) }),
+  )
+  const thumbColor = isHue
+    ? colorHex({ ...color, saturation: 1, brightness: 1 })
+    : colorHex(color)
+  const thumbWidth = android ? 7 : 21
+  return (
+    <View
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={channels[channel]}
+      accessibilityValue={{ min: 0, max, now }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+        const step = (actionName === 'increment' ? 1 : -1) * (isHue ? 5 : 0.02)
+        onChange({
+          ...color,
+          [channel]: isHue
+            ? normalizeHue(color.hue + step)
+            : unit(value + step),
+        })
+      }}
+      {...drag}
+      style={{ width, minHeight: 44, justifyContent: 'center' }}
+    >
+      <View pointerEvents="none">
+        <View style={styles.readout}>
+          <Text
+            maxFontSizeMultiplier={1.25}
+            style={[styles.label, { color: theme.ink }]}
+          >
+            {channels[channel]}
+          </Text>
+          <Text
+            maxFontSizeMultiplier={1.25}
+            style={[styles.number, { color: theme.muted }]}
+          >
+            {now}
+            {isHue ? '°' : '%'}
+          </Text>
+        </View>
+        <View style={{ height: 24 }}>
           <Canvas
             style={StyleSheet.absoluteFill}
             accessible={false}
             colorSpace="srgb"
           >
-            <RoundedRect
-              x={trackInset}
-              y={16}
-              width={trackRange}
-              height={12}
-              r={6}
-            >
-              <Shader
-                source={brightnessRamp}
-                uniforms={{ inset: trackInset, travel: trackRange, maximum }}
+            <RoundedRect x={0} y={7} width={width} height={10} r={5}>
+              <LinearGradient
+                start={vec(0, 0)}
+                end={vec(width, 0)}
+                colors={colors}
               />
             </RoundedRect>
           </Canvas>
-          {theme.dark && (
-            <View
-              style={[
-                styles.railEdge,
-                styles.edge,
-                {
-                  left: trackInset,
-                  width: trackRange,
-                  borderColor: theme.outline,
-                },
-              ]}
-            />
-          )}
-          <View style={[styles.sliderThumb, { left: sliderPosition - 10 }]}>
-            <Feather name="sun" size={11} color="#55555E" />
-          </View>
+          <View
+            style={[
+              styles.sliderThumb,
+              {
+                width: thumbWidth,
+                left: value * width - thumbWidth / 2,
+                backgroundColor: android ? theme.accent : thumbColor,
+                borderColor: android ? theme.surface : '#FFFFFF',
+              },
+            ]}
+          />
         </View>
       </View>
     </View>
   )
 }
 
+type PickerProps = ColorControl & {
+  width: number
+  beside: boolean
+  bottom: number
+  paletteTitle: string
+  onPalette: (title: string) => void
+  onDone: () => void
+}
+
+export function ColorPicker({
+  width,
+  beside,
+  bottom,
+  color,
+  paletteTitle,
+  onPalette,
+  onChange,
+  onDone,
+}: PickerProps) {
+  const { theme, preferences, feedback } = useDapple()
+  const [open, setOpen] = useState(false)
+  const [recent, setRecent] = useState(false)
+  const { height } = useWindowDimensions()
+  const small = height < 710
+  const padding = width < 360 ? 14 : android ? 21 : 16
+  const inner = width - 2 * padding - (android ? 0 : 2)
+  const diameter = Math.min(small ? 146 : 216, Math.floor(inner * 0.485))
+  const gap = inner < 320 ? 16 : 24
+  const palette = startingPalette(paletteTitle)
+  const selected = colorHex(color)
+  const swatches = recent ? preferences.recent : palette.colors
+  const size = Math.min(38, Math.floor(inner / 7) - 7)
+  const closeY = useRef(0)
+
+  return (
+    <View
+      style={[
+        styles.sheet,
+        rim(theme),
+        { width, marginBottom: android || beside ? 0 : bottom },
+        beside && styles.side,
+      ]}
+      accessibilityLabel="Color picker"
+    >
+      <Material
+        tint={theme.dark ? 'rgba(65,44,66,0.87)' : 'rgba(255,250,251,0.79)'}
+      />
+      {!beside && (
+        <View
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={(e) => {
+            closeY.current = e.nativeEvent.pageY
+          }}
+          onResponderRelease={(e) => {
+            if (e.nativeEvent.pageY - closeY.current > 30) onDone()
+          }}
+          style={styles.gripArea}
+        >
+          <View style={[styles.grip, { backgroundColor: theme.muted }]} />
+        </View>
+      )}
+      <View style={[styles.top, { paddingHorizontal: padding }]}>
+        <View style={[styles.sample, { backgroundColor: selected }]} />
+        <Text
+          maxFontSizeMultiplier={1.2}
+          accessibilityRole="header"
+          style={[display, styles.name, { color: theme.heading }]}
+        >
+          Color
+        </Text>
+        <Text
+          maxFontSizeMultiplier={1.2}
+          style={[styles.hex, { color: theme.muted }]}
+        >
+          {selected}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Done"
+          onPress={onDone}
+          style={({ pressed }) => [
+            styles.done,
+            { backgroundColor: theme.accent, opacity: pressed ? 0.7 : 1 },
+            !android && { boxShadow: '0px 3px 8px ' + theme.shadow },
+          ]}
+        >
+          <Text
+            maxFontSizeMultiplier={1.25}
+            style={[styles.doneLabel, { color: theme.onAccent }]}
+          >
+            Done
+          </Text>
+        </Pressable>
+      </View>
+      <ScrollView
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: padding,
+          paddingBottom: beside
+            ? 8
+            : (android ? bottom : 0) + (small ? 12 : android ? 29 : 30),
+        }}
+      >
+        <View
+          style={[
+            styles.mix,
+            {
+              gap,
+              paddingTop: beside ? 5 : small || android ? 10 : 11,
+              paddingBottom: beside ? 5 : small ? 10 : android ? 16 : 17,
+              borderColor: theme.edge,
+            },
+          ]}
+        >
+          <Wheel diameter={diameter} color={color} onChange={onChange} />
+          <View style={styles.sliders}>
+            {(['hue', 'saturation', 'brightness'] as const).map((channel) => (
+              <Slider
+                key={channel}
+                channel={channel}
+                color={color}
+                onChange={onChange}
+                width={inner - gap - diameter - 3}
+              />
+            ))}
+          </View>
+        </View>
+        <View
+          style={[
+            styles.paletteRow,
+            { marginTop: beside ? 0 : small ? 6 : 13 },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Choose palette, ' + palette.title}
+            onPress={() => setOpen(true)}
+            style={styles.paletteTitle}
+          >
+            {(!beside || height >= 400) && (
+              <Text
+                style={[styles.eyebrow, { color: theme.accent }]}
+                maxFontSizeMultiplier={1.4}
+              >
+                BEYOND EVERY ART
+              </Text>
+            )}
+            <View style={styles.inline}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.25}
+                style={[headline, styles.paletteName, { color: theme.heading }]}
+              >
+                {palette.title}
+              </Text>
+              <Feather name="chevron-down" size={17} color={theme.heading} />
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Recent"
+            accessibilityRole="button"
+            accessibilityState={{ selected: recent }}
+            onPress={() => {
+              feedback()
+              setRecent(!recent)
+            }}
+            style={[
+              styles.inline,
+              styles.recent,
+              recent && { backgroundColor: theme.selected },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="history"
+              size={18}
+              color={theme.accent}
+            />
+            <Text
+              style={[styles.recentText, { color: theme.accent }]}
+              maxFontSizeMultiplier={1.3}
+            >
+              Recent
+            </Text>
+          </Pressable>
+        </View>
+        <View
+          style={[
+            styles.swatches,
+            {
+              marginTop: beside ? 0 : small ? 4 : 11,
+              justifyContent: recent ? 'flex-start' : 'space-between',
+            },
+          ]}
+        >
+          {swatches.length === 0 && (
+            <Text style={{ color: theme.muted, fontSize: 14 }}>
+              Colors you use will appear here.
+            </Text>
+          )}
+          {swatches.map((hex) => (
+            <Pressable
+              key={hex}
+              accessibilityRole="button"
+              accessibilityLabel={hex}
+              accessibilityState={{ selected: selected === hex }}
+              onPress={() => {
+                feedback()
+                onChange(hexColor(hex)!)
+              }}
+              style={[
+                styles.swatch,
+                { width: (inner + 10) / 7, height: Math.max(44, size + 8) },
+              ]}
+            >
+              <View
+                style={[
+                  styles.ring,
+                  {
+                    borderColor:
+                      selected === hex ? theme.accent : 'transparent',
+                  },
+                ]}
+              >
+                <View
+                  style={{
+                    width: size,
+                    height: size,
+                    borderRadius: size / 2,
+                    backgroundColor: hex,
+                  }}
+                />
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+      {open && (
+        <PaletteMenu
+          current={palette.title}
+          onSelect={(title) => {
+            setRecent(false)
+            onPalette(title)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
-  content: { alignItems: 'center' },
-  disc: { marginVertical: 6 },
+  sheet: {
+    maxHeight: '87%',
+    flexShrink: 1,
+    overflow: 'hidden',
+    borderTopLeftRadius: 35,
+    borderTopRightRadius: 35,
+    borderBottomLeftRadius: android ? 0 : 35,
+    borderBottomRightRadius: android ? 0 : 35,
+  },
+  side: {
+    alignSelf: 'center',
+    maxHeight: '100%',
+    paddingTop: 8,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
+  },
+  gripArea: { height: 20, alignItems: 'center', justifyContent: 'center' },
+  grip: { width: 39, height: 4, borderRadius: 2, opacity: 0.3 },
+  top: { flexDirection: 'row', gap: 9, alignItems: 'center', minHeight: 44 },
+  sample: { width: 33, height: 33, borderRadius: 17 },
+  name: { fontSize: 25, lineHeight: 32 },
+  hex: { flex: 1, fontSize: 13 },
+  done: {
+    minHeight: 44,
+    minWidth: 73,
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doneLabel: { fontWeight: '600', fontSize: 14 },
+  mix: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sliders: { justifyContent: 'space-around', alignSelf: 'stretch' },
+  readout: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  label: { fontSize: 13, lineHeight: 19 },
+  number: { fontSize: 12, lineHeight: 19, fontVariant: ['tabular-nums'] },
   selector: {
     position: 'absolute',
-    width: 24,
     height: 24,
+    width: 24,
     borderRadius: 12,
     borderWidth: 2.5,
     borderColor: '#FFFFFF',
-    boxShadow: '0px 1px 5px rgba(0,0,0,0.55)',
+    boxShadow: '0px 1px 5px rgba(40,2,24,0.6)',
   },
-  edge: { borderWidth: StyleSheet.hairlineWidth },
-  readout: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    paddingHorizontal: 6,
-    paddingTop: 8,
-    gap: 8,
-  },
-  label: { fontSize: 13, fontWeight: '600' },
-  hex: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    letterSpacing: 0.5,
-    fontSize: 12,
-  },
-  railEdge: { position: 'absolute', top: 16, height: 12, borderRadius: 6 },
   sliderThumb: {
+    top: 1,
     position: 'absolute',
-    top: 12,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#C0C0C7',
-    boxShadow: '0px 1px 3px rgba(0,0,0,0.24)',
+    height: 22,
+    borderRadius: 12,
+    borderWidth: 2,
+    boxShadow: android ? undefined : '0px 1px 4px rgba(41,21,32,0.4)',
   },
+  paletteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    justifyContent: 'space-between',
+  },
+  paletteTitle: { flex: 1, minHeight: 44, justifyContent: 'center', gap: 2 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  eyebrow: { fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
+  paletteName: { fontSize: 20, lineHeight: 25, flexShrink: 1 },
+  recent: {
+    height: 44,
+    justifyContent: 'center',
+    borderRadius: 24,
+    paddingHorizontal: 5,
+  },
+  recentText: { fontSize: 13, fontWeight: '600' },
+  swatches: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    marginHorizontal: -5,
+  },
+  swatch: { alignItems: 'center', justifyContent: 'center' },
+  ring: { padding: 2, borderWidth: 2, borderRadius: 36 },
 })

@@ -1,11 +1,13 @@
-import type { Point, Stroke } from './model'
+import type { Point, Preferences, Project, Projects, Stroke } from './model'
 
 type ProjectStorage = {
   getItem(key: string): Promise<string | null>
   setItem(key: string, value: string): Promise<void>
 }
 
-const VERSION = 1
+const VERSION = 2
+const preferencesKey = 'dapple.preferences.v1'
+const starters = ['flower-shop', 'pond-pals', 'bread-day', 'bakery-nap']
 const HEX_COLOR = /^#(?:[a-f0-9]{3}|[a-f0-9]{4}|[a-f0-9]{6}|[a-f0-9]{8})$/i
 // A stroke can leave the paper. Reject coordinates that could make a malformed
 // document unreasonably expensive to draw.
@@ -39,31 +41,53 @@ function isStroke(value: unknown): value is Stroke {
     HEX_COLOR.test(value.color) &&
     isInRange(value.size, 0.01, 360) &&
     isInRange(value.opacity, 0, 1) &&
+    (value.erase === undefined || typeof value.erase === 'boolean') &&
     Array.isArray(value.points) &&
     value.points.length > 0 &&
     value.points.every(isPoint)
   )
 }
 
-function decodeProject(raw: string | null): Stroke[] {
-  if (raw === null) return []
+function decodeProject(id: string, raw: string | null): Project {
+  const empty = {
+    strokes: [],
+    finished: false,
+    updatedAt: 0,
+    starterColors: false,
+  }
+  if (raw === null) {
+    // Only a never-saved page gets the bundled starter colors. Turning them
+    // off, even on the last remaining page, must survive a restart.
+    const order = starters.indexOf(id) + 1
+    return { ...empty, starterColors: order > 0, updatedAt: order }
+  }
 
   let project: unknown
   try {
     project = JSON.parse(raw)
   } catch {
-    return []
+    return empty
   }
 
   if (
     !isRecord(project) ||
-    project.version !== VERSION ||
+    (project.version !== VERSION && project.version !== 1) ||
     !Array.isArray(project.strokes)
   ) {
-    return []
+    return empty
   }
 
-  return project.strokes.filter(isStroke)
+  const strokes = project.strokes.filter(isStroke)
+  return {
+    strokes,
+    finished: project.finished === true,
+    starterColors: project.starterColors === true,
+    updatedAt: isInRange(project.updatedAt, 0, Number.MAX_SAFE_INTEGER)
+      ? project.updatedAt
+      : strokes.length > 0
+        ? starters.length + 1
+        : 0,
+  }
 }
 
 export function createProjectStore(storage: ProjectStorage) {
@@ -82,20 +106,36 @@ export function createProjectStore(storage: ProjectStorage) {
   }
 
   return {
-    async load(ids: readonly string[]): Promise<Record<string, Stroke[]>> {
+    async load(ids: readonly string[]): Promise<Projects> {
       const entries = await Promise.all(
         Array.from(new Set(ids), async (id) => {
           const raw = await enqueue(id, () => storage.getItem(projectKey(id)))
-          return [id, decodeProject(raw)] as const
+          return [id, decodeProject(id, raw)] as const
         }),
       )
       return Object.fromEntries(entries)
     },
 
-    async save(id: string, strokes: Stroke[]): Promise<void> {
+    async save(id: string, project: Project): Promise<void> {
       // Capture the document before another gesture can modify it.
-      const snapshot = JSON.stringify({ version: VERSION, strokes })
+      const snapshot = JSON.stringify({ ...project, version: VERSION })
       return enqueue(id, () => storage.setItem(projectKey(id), snapshot))
+    },
+
+    loadPreferences() {
+      return enqueue(preferencesKey, async () => {
+        const raw = await storage.getItem(preferencesKey)
+        const legacy =
+          raw === null ? await storage.getItem('dapple.appearance.v1') : null
+        return { raw, legacy }
+      })
+    },
+
+    savePreferences(preferences: Preferences) {
+      const snapshot = JSON.stringify(preferences)
+      return enqueue(preferencesKey, () =>
+        storage.setItem(preferencesKey, snapshot),
+      )
     },
   }
 }

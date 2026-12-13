@@ -1,28 +1,28 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import type { ComponentProps } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   BackHandler,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native'
 import type {
   GestureResponderEvent,
   LayoutChangeEvent,
   NativeTouchEvent,
-  StyleProp,
-  ViewStyle,
 } from 'react-native'
-import Feather from '@expo/vector-icons/Feather'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Artwork } from './artwork'
-import { ColorPicker, colorHex, hexColor } from './ColorPicker'
-import type { Color } from './ColorPicker'
+import { ColorPicker } from './ColorPicker'
+import { colorHex, hexColor } from './colors'
+import type { Color } from './colors'
 import { CanvasDrawing } from './Drawing'
-import type { Stroke } from './model'
+import { EditorHeader, Toolbar } from './EditorControls'
+import type { Tool } from './EditorControls'
+import type { Project, SaveStatus, Stroke } from './model'
 import {
   fitPaper,
   PAPER_HEIGHT,
@@ -32,20 +32,20 @@ import {
   transformAround,
 } from './paper'
 import type { Point, Pose } from './paper'
-import type { Theme } from './theme'
+import { startingPalette, withRecent } from './preferences'
+import { android } from './theme'
+import { Option, Sheet, useDapple } from './ui'
 
 type EditorProps = {
   artwork: Artwork
-  initial: Stroke[]
-  theme: Theme
+  project: Project
   onBack: () => void
   onChange: (strokes: Stroke[]) => void
-  status: 'saving' | 'saved' | 'error'
+  status: SaveStatus
   onRetry: () => void
 }
 
 type Size = { width: number; height: number }
-type Tool = 'draw' | 'move'
 type History = { strokes: Stroke[]; redo: Stroke[] }
 type TouchId = NativeTouchEvent['identifier']
 type TouchPoints = Map<TouchId, Point>
@@ -64,90 +64,49 @@ type Gesture =
 
 const EMPTY_FRAME = { width: 0, height: 0 }
 const INITIAL_POSE = { x: 0, y: 0, scale: 1, angle: 0 }
-const INITIAL_COLOR = { hue: 336, saturation: 0.53, brightness: 0.75 }
+const TILT = -Math.PI / 63
 const TURN = Math.PI / 12
 const ZOOM_STEP = 1.2
-const saveLabel = {
-  saving: 'Saving drawing',
-  saved: 'Saved on device',
-  error: 'Could not save drawing. Retry',
-}
-
-type Icon = ComponentProps<typeof Feather>['name']
-
-function ToolButton({
-  label,
-  title,
-  icon,
-  theme,
-  selected,
-  expanded,
-  disabled,
-  style,
-  onPress,
-}: {
-  label: string
-  title?: string
-  icon?: Icon
-  theme: Theme
-  selected?: boolean
-  expanded?: boolean
-  disabled?: boolean
-  style?: StyleProp<ViewStyle>
-  onPress: () => void
-}) {
-  const color = selected || !title ? theme.ink : theme.muted
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected, expanded, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        controls.button,
-        style,
-        (selected || expanded || pressed) && { backgroundColor: theme.raised },
-        disabled && controls.disabled,
-      ]}
-    >
-      {icon && <Feather name={icon} size={17} color={color} />}
-      {title && <Text style={[controls.buttonText, { color }]}>{title}</Text>}
-    </Pressable>
-  )
-}
 
 export function Editor({
   artwork,
-  initial,
-  theme,
+  project,
   onBack,
   onChange,
   status,
   onRetry,
 }: EditorProps) {
+  const { theme, preferences, feedback, update } = useDapple()
   const insets = useSafeAreaInsets()
-  const styles = useMemo(() => makeStyles(theme), [theme])
+  const { width, height } = useWindowDimensions()
+  const paperHeight = 'image' in artwork ? artwork.paperHeight : PAPER_HEIGHT
   const [frame, setFrame] = useState<Size>(EMPTY_FRAME)
   const [pose, setPose] = useState<Pose>(INITIAL_POSE)
-  const [paper, setPaper] = useState(true)
-  const [tool, setTool] = useState<Tool>('draw')
+  const [paper, setPaper] = useState(preferences.paper)
+  const [tool, setTool] = useState<Tool>(
+    paper && project.starterColors && !project.strokes.length ? 'move' : 'draw',
+  )
+  const [adjustOpen, setAdjustOpen] = useState(false)
   const [colorOpen, setColorOpen] = useState(false)
+  const [palette, setPalette] = useState(preferences.palette)
   const [color, setColor] = useState<Color>(() => {
-    const savedColor = initial.at(-1)?.color
-    return (savedColor && hexColor(savedColor)) || INITIAL_COLOR
+    const last = project.strokes.findLast((stroke) => !stroke.erase)
+    return (
+      (last && hexColor(last.color)) ||
+      hexColor(startingPalette(palette).colors[1])!
+    )
   })
+
   const [history, setHistory] = useState<History>({
-    strokes: initial,
+    strokes: project.strokes,
     redo: [],
   })
   const [draft, setDraft] = useState<Stroke | null>(null)
 
   const frameRef = useRef<Size>(EMPTY_FRAME)
   const poseRef = useRef<Pose>(INITIAL_POSE)
-  const paperRef = useRef(true)
-  const toolRef = useRef<Tool>('draw')
+  const paperRef = useRef(paper)
+  const toolRef = useRef<Tool>(tool)
   const historyRef = useRef(history)
   const previousPaperPose = useRef<Pose | null>(null)
   const origin = useRef<Point>({ x: 0, y: 0 })
@@ -156,7 +115,7 @@ export function Editor({
 
   const handleHardwareBack = useEffectEvent(() => {
     if (colorOpen) {
-      setColorOpen(false)
+      finishColor()
     } else {
       cancelGesture()
       onBack()
@@ -186,41 +145,17 @@ export function Editor({
 
   function resize({ nativeEvent: { layout } }: LayoutChangeEvent) {
     const next = { width: layout.width, height: layout.height }
-    const before = frameRef.current
-    if (
-      next.width <= 0 ||
-      next.height <= 0 ||
-      (next.width === before.width && next.height === before.height)
-    ) {
-      return
-    }
-
-    frameRef.current = next
+    if (next.width <= 0 || next.height <= 0) return
     setFrame(next)
-    if (before.width === 0 || before.height === 0) {
-      updatePose(fitPaper(next))
-      return
-    }
-
+    // The color sheet temporarily fits a preview. The original transform is
+    // still the user's desk and must be restored when the sheet closes.
+    if (colorOpen) return
+    const before = frameRef.current
+    if (next.width === before.width && next.height === before.height) return
+    frameRef.current = next
     if (gesture.current) cancelGesture()
-
-    const dx = (next.width - before.width) / 2
-    const dy = (next.height - before.height) / 2
-    const previous = previousPaperPose.current
-    if (previous) {
-      previousPaperPose.current = {
-        ...previous,
-        x: previous.x + dx,
-        y: previous.y + dy,
-      }
-    }
-
-    const current = poseRef.current
-    updatePose(
-      paperRef.current
-        ? { ...current, x: current.x + dx, y: current.y + dy }
-        : fitPaper(next),
-    )
+    previousPaperPose.current = null
+    updatePose(fitPaper(next, paperHeight, paperRef.current ? TILT : 0))
   }
 
   function publish(next: History) {
@@ -267,16 +202,20 @@ export function Editor({
 
     cancelGesture()
     setColorOpen(false)
+    feedback()
     paperRef.current = next
     setPaper(next)
 
     if (next) {
-      updatePose(previousPaperPose.current ?? fitPaper(frameRef.current))
+      updatePose(
+        previousPaperPose.current ??
+          fitPaper(frameRef.current, paperHeight, TILT),
+      )
       previousPaperPose.current = null
     } else {
       previousPaperPose.current = poseRef.current
       chooseTool('draw')
-      updatePose(fitPaper(frameRef.current))
+      updatePose(fitPaper(frameRef.current, paperHeight))
     }
   }
 
@@ -284,7 +223,7 @@ export function Editor({
     if (frameRef.current.width === 0) return
     cancelGesture()
     setColorOpen(false)
-    updatePose(fitPaper(frameRef.current))
+    updatePose(fitPaper(frameRef.current, paperHeight))
   }
 
   function adjustPaper(factor: number, turn: number) {
@@ -379,16 +318,26 @@ export function Editor({
       start.x >= 0 &&
       start.x <= PAPER_WIDTH &&
       start.y >= 0 &&
-      start.y <= PAPER_HEIGHT
+      start.y <= paperHeight
 
-    if (toolRef.current === 'draw' && onPaper) {
+    if (toolRef.current !== 'move' && onPaper) {
+      const erase = toolRef.current === 'erase'
+      if (
+        erase &&
+        !project.starterColors &&
+        !historyRef.current.strokes.length
+      ) {
+        gesture.current = { mode: 'ignore' }
+        return
+      }
       gesture.current = {
         mode: 'draw',
         id,
         stroke: {
           color: colorHex(color),
-          size: 15,
-          opacity: 0.63,
+          size: erase ? 24 : 15,
+          opacity: erase ? 1 : 0.72,
+          erase,
           points: [start],
         },
       }
@@ -481,355 +430,234 @@ export function Editor({
 
     const point = final.get(active.id)
     if (point) append(point, active.stroke)
+    if (!active.stroke.erase) remember(active.stroke.color)
     publish({
       strokes: [...historyRef.current.strokes, active.stroke],
       redo: [],
     })
   }
 
-  const moveControls = paper && tool === 'move' && !colorOpen
-  const pickerDiameter = Math.min(
-    164,
-    Math.max(108, frame.width - 78),
-    Math.max(108, frame.height - 175),
+  function remember(selected: string) {
+    if (preferences.recent[0] !== selected)
+      update({ recent: withRecent(preferences.recent, selected) })
+  }
+
+  function finishColor() {
+    remember(colorHex(color))
+    chooseTool('draw')
+  }
+
+  function back() {
+    cancelGesture()
+    onBack()
+  }
+
+  function adjust(factor: number, turn: number) {
+    setAdjustOpen(false)
+    adjustPaper(factor, turn)
+  }
+
+  const compact = height < 550
+  const bottom = Math.max(compact ? 8 : 20, insets.bottom + 2)
+  const preview = colorOpen ? fitPaper(frame, paperHeight, pose.angle) : pose
+  const available = width - insets.left - insets.right
+  const landscape = width > height && available >= 515
+  const beside = colorOpen && landscape
+  const pickerWidth = landscape
+    ? Math.max(286, Math.min(440, Math.round(available / 2)))
+    : Math.min(500, available - (android ? 0 : 16))
+  const picker = colorOpen && (
+    <ColorPicker
+      width={pickerWidth}
+      beside={beside}
+      bottom={android ? insets.bottom : bottom}
+      color={color}
+      onChange={setColor}
+      onDone={finishColor}
+      paletteTitle={palette}
+      onPalette={setPalette}
+    />
   )
+  const hint = !paper
+    ? 'Fixed mode  ·  Tap Paper to move the page'
+    : tool === 'move'
+      ? 'Drag to move  ·  Pinch to zoom  ·  Twist to rotate'
+      : 'Use two fingers to move, zoom or rotate'
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.heading}>
-          <ToolButton
-            label="Back"
-            icon="chevron-left"
-            theme={theme}
-            onPress={() => {
-              cancelGesture()
-              onBack()
-            }}
-          />
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={styles.title}
-          >
-            {artwork.title}
-          </Text>
-          {status === 'error' ? (
-            <ToolButton
-              label={saveLabel.error}
-              icon="alert-circle"
-              theme={theme}
-              onPress={onRetry}
-            />
-          ) : (
-            <View
-              accessible
-              accessibilityLabel={saveLabel[status]}
-              accessibilityLiveRegion="polite"
-            >
-              <Feather
-                name={status === 'saved' ? 'check' : 'clock'}
-                color={theme.muted}
-                size={13}
-              />
-            </View>
-          )}
-        </View>
-        <View style={styles.history}>
-          <ToolButton
-            label="Undo"
-            icon="rotate-ccw"
-            disabled={history.strokes.length === 0}
-            theme={theme}
-            onPress={undo}
-          />
-          <ToolButton
-            label="Redo"
-            icon="rotate-cw"
-            disabled={history.redo.length === 0}
-            theme={theme}
-            onPress={redo}
-          />
-        </View>
-      </View>
-
-      <View style={styles.workspace} onLayout={resize}>
-        {frame.width > 0 && (
-          <CanvasDrawing
-            artwork={artwork}
-            strokes={history.strokes}
-            draft={draft}
-            pose={pose}
-          />
-        )}
-        <View
-          accessible
-          accessibilityLabel="Coloring canvas"
-          accessibilityHint={
-            paper
-              ? 'Draw with one finger. Use two fingers to move, turn, or zoom.'
-              : 'Draw with one finger.'
-          }
-          style={StyleSheet.absoluteFill}
-          onStartShouldSetResponder={() => frame.width > 0}
-          onResponderGrant={begin}
-          onResponderMove={move}
-          onResponderRelease={release}
-          onResponderTerminate={cancelGesture}
-          onResponderTerminationRequest={() => false}
-          onTouchStart={extraTouch}
-          onTouchEnd={lift}
-          onTouchCancel={cancelGesture}
+    <View
+      style={[
+        styles.screen,
+        {
+          backgroundColor: theme.desk,
+          paddingTop: Math.max(
+            insets.top + 5,
+            landscape ? 8 : android ? 42 : 54,
+          ),
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingBottom: beside ? bottom : 0,
+        },
+      ]}
+    >
+      <Image
+        accessible={false}
+        pointerEvents="none"
+        style={styles.desk}
+        resizeMode="cover"
+        source={
+          theme.dark
+            ? require('../assets/desk/dark.jpg')
+            : require('../assets/desk/light.jpg')
+        }
+      />
+      <View style={styles.main}>
+        <EditorHeader
+          compact={beside && available - pickerWidth < 315}
+          paper={paper}
+          onBack={back}
+          onMode={choosePaper}
+          onFit={fit}
         />
-
-        <View pointerEvents="box-none" style={styles.deskActions}>
-          <View style={styles.segment}>
-            <ToolButton
-              label="Paper mode"
-              title="Paper"
-              theme={theme}
-              selected={paper}
-              onPress={() => choosePaper(true)}
-            />
-            <ToolButton
-              label="Fixed mode"
-              title="Fixed"
-              theme={theme}
-              selected={!paper}
-              onPress={() => choosePaper(false)}
-            />
+        <View style={styles.stage}>
+          <View style={styles.workspace} onLayout={resize}>
+            {frame.width > 0 && (
+              <CanvasDrawing
+                artwork={artwork}
+                project={project}
+                draft={draft}
+                pose={preview}
+              />
+            )}
+            {colorOpen ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Return to drawing"
+                onPress={finishColor}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : (
+              <View
+                accessible
+                accessibilityLabel="Coloring canvas"
+                accessibilityHint={
+                  paper
+                    ? 'Draw with one finger. Use two fingers to move, turn, or zoom.'
+                    : 'Draw with one finger.'
+                }
+                style={StyleSheet.absoluteFill}
+                onStartShouldSetResponder={() => frame.width > 0}
+                onResponderGrant={begin}
+                onResponderMove={move}
+                onResponderRelease={release}
+                onResponderTerminate={cancelGesture}
+                onResponderTerminationRequest={() => false}
+                onTouchStart={extraTouch}
+                onTouchEnd={lift}
+                onTouchCancel={cancelGesture}
+              />
+            )}
           </View>
-          <ToolButton
-            label="Fit paper"
-            title="Fit"
-            icon="maximize"
-            theme={theme}
-            style={styles.fit}
-            onPress={fit}
-          />
-        </View>
-
-        <View
-          pointerEvents="box-none"
-          style={[styles.bottom, { bottom: Math.max(11, insets.bottom) }]}
-        >
-          {moveControls && (
-            <View style={styles.moveControls}>
-              <ToolButton
-                label="Rotate left"
-                icon="rotate-ccw"
-                theme={theme}
-                onPress={() => adjustPaper(1, -TURN)}
-              />
-              <ToolButton
-                label="Rotate right"
-                icon="rotate-cw"
-                theme={theme}
-                onPress={() => adjustPaper(1, TURN)}
-              />
-              <ToolButton
-                label="Zoom out"
-                icon="minus"
-                theme={theme}
-                onPress={() => adjustPaper(1 / ZOOM_STEP, 0)}
-              />
-              <ToolButton
-                label="Zoom in"
-                icon="plus"
-                theme={theme}
-                onPress={() => adjustPaper(ZOOM_STEP, 0)}
-              />
-            </View>
-          )}
-          {colorOpen && (
-            <View style={styles.picker}>
-              <View style={styles.pickerHeader}>
-                <Text accessibilityRole="header" style={styles.pickerTitle}>
-                  Color
-                </Text>
-                <ToolButton
-                  label="Close color picker"
-                  icon="x"
-                  theme={theme}
-                  onPress={() => setColorOpen(false)}
-                />
-              </View>
-              <ColorPicker
-                color={color}
-                onChange={setColor}
-                diameter={pickerDiameter}
-                theme={theme}
-              />
-            </View>
-          )}
-          <View style={styles.toolbar}>
-            <ToolButton
-              label="Draw"
-              title="Draw"
-              icon="edit-2"
-              theme={theme}
-              selected={tool === 'draw'}
-              onPress={() => chooseTool('draw')}
-            />
-            <ToolButton
-              label="Move"
-              title="Move"
-              icon="move"
-              theme={theme}
-              selected={tool === 'move'}
-              disabled={!paper}
-              onPress={() => chooseTool('move')}
-            />
+          {status === 'error' && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Color wheel"
-              accessibilityState={{ expanded: colorOpen }}
-              onPress={() => setColorOpen((open) => !open)}
-              style={({ pressed }) => [
-                controls.button,
-                (pressed || colorOpen) && { backgroundColor: theme.raised },
-              ]}
+              onPress={onRetry}
+              style={[styles.error, { backgroundColor: theme.panel }]}
             >
-              <View
-                style={[styles.swatch, { backgroundColor: colorHex(color) }]}
-              />
-              <Text style={styles.toolText}>Color</Text>
+              <Text
+                accessibilityLiveRegion="assertive"
+                style={{ color: theme.accent }}
+              >
+                Couldn’t save. Tap to retry.
+              </Text>
             </Pressable>
-          </View>
-          <Text style={styles.hint}>
-            {!paper
-              ? 'Choose Paper to move the page.'
-              : tool === 'move'
-                ? 'Drag the paper to position it.'
-                : 'Use two fingers to move, turn, or zoom.'}
-          </Text>
+          )}
+          {!beside && picker}
+          {!colorOpen && (
+            <View style={[styles.bottom, { paddingBottom: bottom }]}>
+              {preferences.tips && !compact && (
+                <Text
+                  maxFontSizeMultiplier={1.4}
+                  style={[
+                    styles.hint,
+                    {
+                      color: theme.dark ? theme.muted : '#574156',
+                      marginBottom: height > 780 ? 42 : 16,
+                    },
+                  ]}
+                >
+                  {hint}
+                </Text>
+              )}
+              <Toolbar
+                tool={tool}
+                paper={paper}
+                color={colorHex(color)}
+                canUndo={history.strokes.length > 0}
+                canRedo={history.redo.length > 0}
+                onUndo={undo}
+                onRedo={redo}
+                onTool={(next) => {
+                  if (next === 'move' && tool === next) setAdjustOpen(true)
+                  else chooseTool(next)
+                }}
+                onAdjust={() => setAdjustOpen(true)}
+                onColor={() => {
+                  cancelGesture()
+                  setColorOpen(true)
+                }}
+              />
+            </View>
+          )}
         </View>
       </View>
-    </SafeAreaView>
+      {beside && picker}
+      {adjustOpen && (
+        <Sheet title="Move paper" onClose={() => setAdjustOpen(false)}>
+          <Option
+            title="Rotate left"
+            icon="rotate-ccw"
+            onPress={() => adjust(1, -TURN)}
+          />
+          <Option
+            title="Rotate right"
+            icon="rotate-cw"
+            onPress={() => adjust(1, TURN)}
+          />
+          <Option
+            title="Zoom out"
+            icon="zoom-out"
+            onPress={() => adjust(1 / ZOOM_STEP, 0)}
+          />
+          <Option
+            title="Zoom in"
+            icon="zoom-in"
+            onPress={() => adjust(ZOOM_STEP, 0)}
+          />
+        </Sheet>
+      )}
+    </View>
   )
 }
 
-const controls = StyleSheet.create({
-  button: {
-    minWidth: 44,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 11,
-    borderRadius: 22,
+const styles = StyleSheet.create({
+  screen: { flex: 1, flexDirection: 'row' },
+  main: { flex: 1 },
+  desk: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
-  buttonText: { fontSize: 13, fontWeight: '600' },
-  disabled: { opacity: 0.33 },
+  stage: { flex: 1, alignItems: 'center' },
+  workspace: { width: '100%', flex: 1, overflow: 'hidden' },
+  bottom: { width: '100%', paddingHorizontal: android ? 11 : 12 },
+  hint: { fontSize: 13.5, lineHeight: 19, textAlign: 'center', marginTop: 3 },
+  error: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    justifyContent: 'center',
+  },
 })
-
-function makeStyles(theme: Theme) {
-  return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: theme.base },
-    header: {
-      minHeight: 58,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
-      paddingHorizontal: 8,
-      paddingRight: 13,
-    },
-    heading: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
-    title: {
-      flexShrink: 1,
-      color: theme.ink,
-      fontSize: 16,
-      fontWeight: '600',
-      letterSpacing: -0.25,
-    },
-    history: {
-      flexDirection: 'row',
-      borderRadius: 24,
-      backgroundColor: theme.surface,
-    },
-    workspace: {
-      flex: 1,
-      position: 'relative',
-      overflow: 'hidden',
-      backgroundColor: theme.desk,
-    },
-    deskActions: {
-      position: 'absolute',
-      top: 13,
-      left: 17,
-      right: 17,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    segment: {
-      flexDirection: 'row',
-      gap: 3,
-      padding: 3,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.edge,
-      borderRadius: 26,
-      backgroundColor: theme.surface,
-    },
-    fit: {
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.edge,
-      backgroundColor: theme.surface,
-    },
-    bottom: {
-      position: 'absolute',
-      left: 15,
-      right: 15,
-      gap: 8,
-      alignItems: 'center',
-    },
-    toolbar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      padding: 5,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.edge,
-      borderRadius: 27,
-      backgroundColor: theme.panel,
-      boxShadow: `0px 7px 18px ${theme.shadow}`,
-    },
-    moveControls: {
-      flexDirection: 'row',
-      gap: 2,
-      padding: 2,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.edge,
-      borderRadius: 24,
-      backgroundColor: theme.surface,
-    },
-    picker: {
-      width: '100%',
-      maxWidth: 272,
-      borderRadius: 23,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.edge,
-      backgroundColor: theme.panel,
-      paddingHorizontal: 16,
-      paddingBottom: 10,
-      boxShadow: `0px 7px 25px ${theme.shadow}`,
-    },
-    pickerHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    pickerTitle: { color: theme.ink, fontSize: 16, fontWeight: '600' },
-    swatch: {
-      width: 21,
-      height: 21,
-      borderWidth: 1,
-      borderColor: theme.ink,
-      borderRadius: 11,
-    },
-    toolText: { color: theme.ink, fontSize: 13, fontWeight: '600' },
-    hint: { color: theme.muted, fontSize: 12, textAlign: 'center' },
-  })
-}

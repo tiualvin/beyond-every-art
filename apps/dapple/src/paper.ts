@@ -7,8 +7,11 @@ export const PAPER_HEIGHT = 440
 const MIN_SCALE = 0.4
 const MAX_SCALE = 4
 
-function clampScale(scale: number) {
-  return Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale))
+function zoomScale(initial: number, factor: number) {
+  // Fit can be smaller than the usual zoom limit on a short landscape screen.
+  // Starting a pinch there should never cause a jump.
+  const lower = Math.min(MIN_SCALE, initial)
+  return Math.max(lower, Math.min(MAX_SCALE, initial * factor))
 }
 
 export function paperPoint({ x, y }: Point, pose: Pose): Point {
@@ -23,24 +26,28 @@ export function paperPoint({ x, y }: Point, pose: Pose): Point {
   }
 }
 
-export function fitPaper({
-  width,
-  height,
-}: {
-  width: number
-  height: number
-}): Pose {
-  const scale = Math.max(
-    MIN_SCALE,
-    Math.min((width - 52) / PAPER_WIDTH, (height - 165) / PAPER_HEIGHT, 1.45),
+// The measured workspace excludes the toolbar and the color sheet. Fit the
+// rotated bounds as well as the paper itself, even in a short preview.
+export function fitPaper(
+  { width, height }: { width: number; height: number },
+  paperHeight = PAPER_HEIGHT,
+  angle = 0,
+): Pose {
+  const cos = Math.abs(Math.cos(angle))
+  const sin = Math.abs(Math.sin(angle))
+  const rotatedWidth = PAPER_WIDTH * cos + paperHeight * sin
+  const rotatedHeight = PAPER_WIDTH * sin + paperHeight * cos
+  const scale = Math.min(
+    Math.max(1, width - (angle ? 12 : 32)) / rotatedWidth,
+    Math.max(1, height - Math.min(32, height * 0.14)) / rotatedHeight,
+    1.65,
   )
-
-  return {
-    x: (width - PAPER_WIDTH * scale) / 2,
-    y: (height - PAPER_HEIGHT * scale) / 2 - 5,
+  return placePaperPoint(
+    { x: PAPER_WIDTH / 2, y: paperHeight / 2 },
+    { x: width / 2, y: height / 2 },
     scale,
-    angle: 0,
-  }
+    angle,
+  )
 }
 
 function midpoint(a: Point, b: Point): Point {
@@ -73,7 +80,7 @@ export function transformAround(
   return placePaperPoint(
     paperPoint(center, pose),
     center,
-    clampScale(pose.scale * scaleFactor),
+    zoomScale(pose.scale, scaleFactor),
     pose.angle + turn,
   )
 }
@@ -103,7 +110,7 @@ export function pinchPose(
   return placePaperPoint(
     anchor,
     target,
-    clampScale(startPose.scale * scaleFactor),
+    zoomScale(startPose.scale, scaleFactor),
     startPose.angle + turn,
   )
 }

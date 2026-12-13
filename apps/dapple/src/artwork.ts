@@ -1,15 +1,92 @@
-export type Artwork = {
+type Page = {
   id: string
   title: string
   description: string
   category: string
   keywords: readonly string[]
+  collection?: string
+}
+
+export type LineDrawing = Page & {
   outlines: readonly string[]
   details: readonly string[]
 }
 
-// Every drawing uses the same 360 × 440 space for the editor and thumbnails.
+export type Illustration = Page & {
+  image: number
+  collection: string
+  paperHeight: number
+  lineArt?: boolean
+  // The bakery illustration is a long page. Its cover shows the window.
+  cover?: 'window'
+}
+
+export type Artwork = LineDrawing | Illustration
+
+// The pilot's six line drawings keep their original IDs and 360 × 440 space.
 export const artworks: readonly Artwork[] = [
+  {
+    id: 'bakery-nap',
+    title: 'Bakery Nap',
+    description: 'A tabby sleeps in the window above a bakery counter.',
+    collection: 'Little Companions',
+    category: 'Animals',
+    keywords: ['cat', 'kitten', 'cozy', 'bread', 'cake', 'cafe', 'pastry'],
+    image: require('../assets/pages/bakery-nap.jpg'),
+    paperHeight: 535,
+    cover: 'window',
+  },
+  {
+    id: 'bread-day',
+    title: 'Bread Day',
+    description: 'A bear kneads dough in a sunny kitchen.',
+    collection: 'Small Rituals',
+    category: 'Cozy',
+    keywords: ['bear', 'baking', 'animals', 'kitchen'],
+    image: require('../assets/pages/bread-day.jpg'),
+    paperHeight: 420,
+  },
+  {
+    id: 'window-seat',
+    title: 'Window Seat',
+    description: 'A drawing desk with a lamp, books and an arched window.',
+    collection: 'The Artist’s Table',
+    category: 'Cozy',
+    keywords: ['art', 'desk', 'pencil', 'office', 'artist', 'books', 'plant'],
+    image: require('../assets/pages/window-seat.jpg'),
+    lineArt: true,
+    paperHeight: 440,
+  },
+  {
+    id: 'pond-pals',
+    title: 'Pond Pals',
+    description: 'A rabbit rows among ducklings and water lilies.',
+    collection: 'Little Companions',
+    category: 'Animals',
+    keywords: ['bunny', 'rabbit', 'boat', 'duck', 'water', 'lake'],
+    image: require('../assets/pages/pond-pals.jpg'),
+    paperHeight: 420,
+  },
+  {
+    id: 'flower-shop',
+    title: 'Flower Shop',
+    description: 'A bicycle at a flower shop with a striped awning.',
+    collection: 'In Bloom',
+    category: 'Places',
+    keywords: ['flowers', 'street', 'bicycle', 'bike', 'botanicals', 'town'],
+    image: require('../assets/pages/flower-shop.jpg'),
+    paperHeight: 420,
+  },
+  {
+    id: 'moonlit-story',
+    title: 'Moonlit Story',
+    description: 'A cat reads a bedtime story under a crescent moon.',
+    collection: 'After Hours',
+    category: 'Animals',
+    keywords: ['cat', 'kitten', 'stars', 'bedtime', 'reading', 'book', 'cozy'],
+    image: require('../assets/pages/moonlit-story.jpg'),
+    paperHeight: 460,
+  },
   {
     id: 'garden-anemones',
     title: 'Garden anemones',

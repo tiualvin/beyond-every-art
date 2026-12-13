@@ -1,523 +1,253 @@
 import { useRef, useState } from 'react'
-import type { ComponentRef } from 'react'
 import {
-  ActivityIndicator,
+  Image,
   Keyboard,
-  Platform,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native'
-import Feather from '@expo/vector-icons/Feather'
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { artworks } from './artwork'
+import { GalleryView } from './Gallery'
+import type { GalleryProps, GallerySelection } from './Gallery'
 import type { Artwork } from './artwork'
-import { ArtworkPreview } from './Drawing'
-import type { Stroke } from './model'
-import type { Theme } from './theme'
+import type { Tab } from './model'
+import { Settings } from './Settings'
+import { android } from './theme'
+import { Material, rim, useDapple } from './ui'
 
-export type LibraryTab = 'library' | 'studio'
-
-type LibraryProps = {
-  theme: Theme
-  tab: LibraryTab
-  onTab: (tab: LibraryTab) => void
-  onOpen: (artwork: Artwork) => void
-  projects: Record<string, Stroke[]>
-  status: 'loading' | 'ready' | 'error'
-  onRetry: () => void
-  onToggleTheme: () => void
-}
-
-const papers = [
-  '#F5EBE9',
-  '#F5EDDD',
-  '#E9EEDF',
-  '#EEE6F1',
-  '#F4E7DC',
-  '#E6EDF0',
-]
-const paperById = new Map(
-  artworks.map((artwork, index) => [artwork.id, papers[index % papers.length]]),
-)
-const categories = ['All', ...new Set(artworks.map(({ category }) => category))]
-const searchable = artworks.map((artwork) => ({
-  artwork,
-  words: [
-    artwork.title,
-    artwork.category,
-    artwork.description,
-    ...artwork.keywords,
-  ]
-    .join(' ')
-    .toLowerCase(),
-}))
 const tabs = [
-  { id: 'library', title: 'Library', icon: 'grid' },
-  { id: 'studio', title: 'Studio', icon: 'book' },
+  { label: 'Library', icon: require('../assets/icons/library.png') },
+  { label: 'Favorites', icon: require('../assets/icons/favorites.png') },
+  { label: 'Studio', icon: require('../assets/icons/studio.png') },
+  { label: 'Settings', icon: require('../assets/icons/settings.png') },
 ] as const
 
-function Tile({
-  artwork,
-  paper,
-  strokes,
-  theme,
-  disabled,
-  onOpen,
-}: {
-  artwork: Artwork
-  paper: string
-  strokes?: Stroke[]
-  theme: Theme
-  disabled: boolean
-  onOpen: (artwork: Artwork) => void
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={artwork.title}
-      accessibilityHint={strokes ? 'Resumes coloring' : 'Opens the drawing'}
-      disabled={disabled}
-      onPress={() => {
-        Keyboard.dismiss()
-        onOpen(artwork)
-      }}
-      style={styles.tile}
-    >
-      {({ pressed }) => (
-        <>
-          <View
-            pointerEvents="none"
-            style={[
-              styles.mat,
-              { backgroundColor: paper },
-              pressed && styles.matPressed,
-            ]}
-          >
-            <ArtworkPreview artwork={artwork} strokes={strokes} paper={paper} />
-          </View>
-          <Text style={[styles.tileTitle, { color: theme.ink }]}>
-            {artwork.title}
-          </Text>
-        </>
-      )}
-    </Pressable>
-  )
+type Navigation = {
+  tab: Tab
+  onTab: (tab: Tab) => void
 }
 
-export function Library({
-  theme,
-  tab,
-  onTab,
-  onOpen,
-  projects,
-  status,
-  onRetry,
-  onToggleTheme,
-}: LibraryProps) {
-  const { width } = useWindowDimensions()
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('All')
-  const [searchFocused, setSearchFocused] = useState(false)
-  const isLibrary = tab === 'library'
-  const loading = status === 'loading'
-  const hasError = status === 'error'
-  const compact = width <= 430
-  const inset = width <= 370 ? 16 : 20
-  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
-  const visible = isLibrary
-    ? searchable
-        .filter(
-          ({ artwork, words }) =>
-            (category === 'All' || artwork.category === category) &&
-            terms.every((term) => words.includes(term)),
-        )
-        .map(({ artwork }) => artwork)
-    : artworks.filter(({ id }) => (projects[id]?.length ?? 0) > 0)
-  const rows = Array.from({ length: Math.ceil(visible.length / 2) }, (_, i) =>
-    visible.slice(i * 2, i * 2 + 2),
-  )
-  const text = { color: theme.ink }
-  const muted = { color: theme.muted }
-
-  function selectTab(next: LibraryTab) {
-    if (next === tab) return
-    Keyboard.dismiss()
-    scroll.current?.scrollTo({ y: 0, animated: false })
-    onTab(next)
-  }
-
+function TabBar({ tab, onTab }: Navigation) {
+  const { theme, feedback } = useDapple()
+  const { bottom } = useSafeAreaInsets()
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.base }]}>
-      <View style={styles.screen}>
-        <ScrollView
-          ref={scroll}
-          contentContainerStyle={styles.scrollContent}
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={[styles.catalog, { paddingHorizontal: inset }]}>
-            <View style={styles.masthead}>
-              <View style={styles.brand}>
-                <MaterialCommunityIcons
-                  name="sprout-outline"
-                  size={21}
-                  color={theme.accent}
-                />
-                <Text style={[styles.wordmark, text]}>Dapple</Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  theme.dark ? 'Switch to light mode' : 'Switch to dark mode'
+    <View
+      style={[
+        styles.barContainer,
+        android
+          ? { backgroundColor: theme.navigation, paddingBottom: bottom }
+          : {
+              backgroundColor: theme.base,
+              boxShadow: '0px -6px 8px 3px ' + theme.base,
+            },
+      ]}
+    >
+      <View
+        accessibilityRole="tablist"
+        style={[
+          styles.bar,
+          !android && [rim(theme), { marginBottom: Math.max(10, bottom) }],
+        ]}
+      >
+        {!android && <Material solid={theme.surface} />}
+        {tabs.map(({ label, icon }) => {
+          const selected = tab === label
+          return (
+            <Pressable
+              key={label}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              onPress={() => {
+                Keyboard.dismiss()
+                if (!selected) {
+                  feedback()
+                  onTab(label)
                 }
-                onPress={onToggleTheme}
-                style={({ pressed }) => [
-                  styles.themeButton,
+              }}
+              style={({ pressed }) => [
+                styles.tab,
+                selected && !android && { backgroundColor: theme.activeTab },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconPill,
+                  selected && android && { backgroundColor: theme.activeTab },
+                ]}
+              >
+                <Image
+                  source={icon}
+                  accessible={false}
+                  style={styles.tabIcon}
+                />
+              </View>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.35}
+                style={[
+                  styles.tabText,
                   {
-                    backgroundColor: pressed ? theme.raised : theme.surface,
+                    color: selected ? theme.accent : theme.heading,
+                    fontWeight: selected ? '700' : android ? '400' : '600',
                   },
                 ]}
               >
-                <Feather
-                  name={theme.dark ? 'sun' : 'moon'}
-                  size={22}
-                  color={theme.muted}
-                />
-              </Pressable>
-            </View>
-            <Text accessibilityRole="header" style={[styles.heading, text]}>
-              {isLibrary ? 'Library' : 'Studio'}
-            </Text>
-
-            {isLibrary && (
-              <>
-                <View
-                  style={[
-                    styles.search,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: searchFocused ? theme.accent : theme.edge,
-                    },
-                  ]}
-                >
-                  <Feather name="search" size={19} color={theme.muted} />
-                  <TextInput
-                    accessibilityLabel="Search drawings"
-                    placeholder="Search drawings"
-                    placeholderTextColor={theme.muted}
-                    selectionColor={theme.accent}
-                    keyboardAppearance={theme.dark ? 'dark' : 'light'}
-                    value={query}
-                    onChangeText={setQuery}
-                    onFocus={() => setSearchFocused(true)}
-                    onBlur={() => setSearchFocused(false)}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="search"
-                    style={[styles.searchInput, text]}
-                  />
-                  {query.length > 0 && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Clear search"
-                      onPress={() => setQuery('')}
-                      style={styles.clear}
-                    >
-                      <Feather name="x" size={18} color={theme.muted} />
-                    </Pressable>
-                  )}
-                </View>
-                <ScrollView
-                  horizontal
-                  accessibilityLabel="Drawing categories"
-                  keyboardShouldPersistTaps="handled"
-                  showsHorizontalScrollIndicator={false}
-                  style={{ marginHorizontal: -inset }}
-                  contentContainerStyle={[
-                    styles.chips,
-                    { paddingHorizontal: inset, gap: compact ? 6 : 7 },
-                  ]}
-                >
-                  {categories.map((name) => {
-                    const selected = category === name
-                    return (
-                      <Pressable
-                        key={name}
-                        accessibilityRole="button"
-                        accessibilityLabel={name}
-                        accessibilityState={{ selected }}
-                        hitSlop={{ top: 4, bottom: 4 }}
-                        onPress={() => setCategory(name)}
-                        style={({ pressed }) => [
-                          styles.chip,
-                          {
-                            paddingHorizontal: compact ? 9 : 13,
-                            borderColor: selected ? theme.accent : theme.edge,
-                            backgroundColor: selected
-                              ? theme.accent
-                              : pressed
-                                ? theme.raised
-                                : 'transparent',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            { color: selected ? theme.onAccent : theme.muted },
-                          ]}
-                        >
-                          {name}
-                        </Text>
-                      </Pressable>
-                    )
-                  })}
-                </ScrollView>
-              </>
-            )}
-
-            {(loading || hasError) && (
-              <View style={styles.feedback}>
-                {loading && (
-                  <ActivityIndicator size="small" color={theme.muted} />
-                )}
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={[styles.status, muted]}
-                >
-                  {loading
-                    ? 'Loading your drawings…'
-                    : 'Couldn’t load your drawings.'}
-                </Text>
-                {hasError && (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={onRetry}
-                    style={({ pressed }) => [
-                      styles.retry,
-                      pressed && { backgroundColor: theme.raised },
-                    ]}
-                  >
-                    <Text style={[styles.retryText, text]}>Try again</Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
-
-            <View style={[styles.grid, !isLibrary && styles.studioGrid]}>
-              {rows.map((row) => (
-                <View key={row[0].id} style={styles.row}>
-                  {row.map((artwork) => (
-                    <Tile
-                      key={artwork.id}
-                      artwork={artwork}
-                      paper={
-                        isLibrary
-                          ? (paperById.get(artwork.id) ?? theme.sheet)
-                          : theme.sheet
-                      }
-                      strokes={isLibrary ? undefined : projects[artwork.id]}
-                      theme={theme}
-                      disabled={loading || hasError}
-                      onOpen={onOpen}
-                    />
-                  ))}
-                  {row.length === 1 && <View style={styles.tile} />}
-                </View>
-              ))}
-            </View>
-            {status === 'ready' && visible.length === 0 && (
-              <Text
-                accessibilityLiveRegion="polite"
-                style={[styles.empty, muted]}
-              >
-                {isLibrary
-                  ? 'No drawings found. Try a different search or category.'
-                  : 'Your drawings will appear here after you add color.'}
+                {label}
               </Text>
-            )}
-          </View>
-        </ScrollView>
+            </Pressable>
+          )
+        })}
+      </View>
+    </View>
+  )
+}
 
-        <View style={styles.dockPosition} pointerEvents="box-none">
-          <View
-            accessibilityRole="tablist"
-            style={[
-              styles.dock,
-              {
-                backgroundColor: theme.panel,
-                borderColor: theme.edge,
-                boxShadow: `0px 10px 24px ${theme.shadow}`,
-              },
-            ]}
-          >
-            {tabs.map(({ id, title, icon }) => {
-              const selected = tab === id
-              return (
-                <Pressable
-                  key={id}
-                  accessibilityRole="tab"
-                  accessibilityLabel={title}
-                  accessibilityState={{ selected }}
-                  onPress={() => selectTab(id)}
-                  style={({ pressed }) => [
-                    styles.tab,
-                    (selected || pressed) && { backgroundColor: theme.raised },
-                  ]}
-                >
-                  <Feather
-                    name={icon}
-                    size={18}
-                    color={selected ? theme.ink : theme.muted}
-                  />
-                  <Text style={[styles.tabText, selected ? text : muted]}>
-                    {title}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </View>
+export type LibraryPosition = GallerySelection & { offset: number }
+
+type LibraryProps = Navigation &
+  Omit<GalleryProps, 'tab' | 'width' | 'initial' | 'onOpen'> & {
+    initial?: LibraryPosition
+    onOpen: (artwork: Artwork, position: LibraryPosition) => void
+  }
+
+export function Library({
+  tab,
+  onTab,
+  initial,
+  onOpen,
+  ...gallery
+}: LibraryProps) {
+  const { theme } = useDapple()
+  const insets = useSafeAreaInsets()
+  const { width } = useWindowDimensions()
+  const available = Math.min(820, width - insets.left - insets.right)
+  const [barHeight, setBarHeight] = useState(94)
+  const scroll = useRef<ScrollViewInstance>(null)
+  const offset = useRef(initial?.offset ?? 0)
+  const restore = useRef(initial?.offset)
+  const top = android
+    ? Math.max(insets.top + 8, tab === 'Library' ? 45 : 42)
+    : Math.max(insets.top + 4, tab === 'Library' ? 51 : 57)
+
+  return (
+    <SafeAreaView
+      edges={['left', 'right']}
+      style={[styles.screen, { backgroundColor: theme.base }]}
+    >
+      {tab !== 'Library' && (
+        <Image
+          pointerEvents="none"
+          accessible={false}
+          source={
+            theme.dark
+              ? require('../assets/desk/dark-header.png')
+              : require('../assets/desk/light-header.png')
+          }
+          style={styles.headerWash}
+          resizeMode="stretch"
+        />
+      )}
+      <ScrollView
+        ref={scroll}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          offset.current = Math.max(0, event.nativeEvent.contentOffset.y)
+        }}
+        onContentSizeChange={() => {
+          if (restore.current) {
+            scroll.current?.scrollTo({ y: restore.current, animated: false })
+            restore.current = undefined
+          }
+        }}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: top, paddingBottom: barHeight + 18 },
+        ]}
+      >
+        <View style={[styles.content, { maxWidth: available }]}>
+          {tab === 'Settings' ? (
+            <Settings />
+          ) : (
+            <GalleryView
+              {...gallery}
+              tab={tab}
+              width={available - 32}
+              initial={initial}
+              onOpen={(artwork, selection) =>
+                onOpen(artwork, { ...selection, offset: offset.current })
+              }
+            />
+          )}
         </View>
+      </ScrollView>
+      <View
+        pointerEvents="box-none"
+        style={[styles.bottom, { left: insets.left, right: insets.right }]}
+        onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
+      >
+        <TabBar tab={tab} onTab={onTab} />
       </View>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
   screen: { flex: 1 },
-  scrollContent: { paddingTop: 19, paddingBottom: 104 },
-  catalog: { alignSelf: 'center', width: '100%', maxWidth: 680 },
-  masthead: {
-    minHeight: 44,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 11,
-  },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wordmark: {
-    fontFamily: Platform.OS === 'android' ? 'serif' : 'Georgia',
-    fontSize: 24,
-    letterSpacing: -0.8,
-    includeFontPadding: false,
-  },
-  themeButton: {
-    width: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 22,
-  },
-  heading: {
-    fontSize: 39,
-    fontWeight: '700',
-    lineHeight: 43,
-    letterSpacing: -1.9,
-    includeFontPadding: false,
-    marginBottom: 17,
-  },
-  search: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 13,
-    paddingRight: 8,
-    gap: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 14,
-  },
-  searchInput: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 46,
-    paddingVertical: 0,
-    paddingHorizontal: 0,
-    fontSize: 16,
-  },
-  clear: {
-    width: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chips: { paddingTop: 15, paddingBottom: 21 },
-  chip: {
-    minWidth: 38,
-    minHeight: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 22,
-  },
-  chipText: { fontSize: 13, fontWeight: '600' },
-  grid: { gap: 17 },
-  studioGrid: { marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 13 },
-  tile: { flex: 1, minWidth: 0, gap: 8 },
-  mat: {
-    aspectRatio: 1 / 1.055,
+  scroll: { alignItems: 'center' },
+  content: { width: '100%', paddingHorizontal: 16 },
+  headerWash: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 218,
     width: '100%',
-    borderRadius: 14,
+  },
+  bottom: { position: 'absolute', bottom: 0, alignItems: 'center' },
+  barContainer: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: android ? 5 : 13,
+  },
+  bar: {
+    flexDirection: 'row',
+    padding: android ? 5 : 4,
+    gap: android ? 4 : 0,
+    width: '100%',
+    minHeight: android ? 77 : 69,
+    maxWidth: 560,
+    alignItems: 'stretch',
+    borderRadius: android ? 0 : 46,
     overflow: 'hidden',
   },
-  matPressed: { opacity: 0.86 },
-  tileTitle: { fontSize: 14, fontWeight: '600', paddingHorizontal: 2 },
-  feedback: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  status: { fontSize: 15, lineHeight: 22 },
-  empty: { fontSize: 15, lineHeight: 22, marginVertical: 17 },
-  retry: {
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-  },
-  retryText: {
-    fontSize: 14,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
-  },
-  dockPosition: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: 12,
-    alignItems: 'center',
-  },
-  dock: {
-    maxWidth: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    padding: 5,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 29,
-  },
   tab: {
-    minHeight: 44,
-    minWidth: 106,
-    flexDirection: 'row',
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 1,
-    gap: 7,
-    paddingHorizontal: 13,
-    borderRadius: 23,
+    gap: android ? 3 : 0,
+    borderRadius: 40,
+    paddingVertical: 3,
   },
-  tabText: { flexShrink: 1, fontSize: 14, fontWeight: '600' },
+  tabIcon: { width: 32, height: 32 },
+  iconPill: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    maxWidth: 68,
+    height: android ? 33 : 32,
+    borderRadius: 22,
+  },
+  tabText: { fontSize: 12, lineHeight: 15 },
+  pressed: { opacity: 0.68 },
 })

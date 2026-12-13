@@ -22,16 +22,36 @@ function sameAnchor(before, after) {
   close(after.y, before.y)
 }
 
-test('fit centers the approved page with bottom controls and a bounded scale', () => {
+test('fit centers the original page in the available workspace', () => {
   const phone = fitPaper({ width: 390, height: 600 })
   assert.equal(phone.angle, 0)
-  assert.equal(phone.x, 26)
-  close(phone.y + (440 * phone.scale) / 2, 295)
-  close(phone.scale, 338 / 360)
+  close(phone.x, 16)
+  close(phone.y + (440 * phone.scale) / 2, 300)
+  close(phone.scale, 358 / 360)
+  close(fitPaper({ width: 600, height: 440 }).scale, 408 / 440)
+  assert.equal(fitPaper({ width: 1200, height: 1200 }).scale, 1.65)
+})
 
-  close(fitPaper({ width: 600, height: 440 }).scale, 275 / 440)
-  assert.equal(fitPaper({ width: 1200, height: 1200 }).scale, 1.45)
-  assert.equal(fitPaper({ width: 120, height: 165 }).scale, 0.4)
+test('a rotated tall drawing fits fully above the color sheet at any angle', () => {
+  for (const height of [604, 340, 170, 88]) {
+    for (const angle of [-0.05, Math.PI / 2, -2.8, 0.45]) {
+      const frame = { width: 402, height }
+      const sheet = fitPaper(frame, 535, angle)
+      sameAnchor(paperPoint({ x: 201, y: height / 2 }, sheet), {
+        x: 180,
+        y: 267.5,
+      })
+      for (const x of [0, 360]) {
+        for (const y of [0, 535]) {
+          const px =
+            sheet.x + sheet.scale * (x * Math.cos(angle) - y * Math.sin(angle))
+          const py =
+            sheet.y + sheet.scale * (x * Math.sin(angle) + y * Math.cos(angle))
+          assert.ok(px >= 0 && px <= 402 && py >= 0 && py <= height)
+        }
+      }
+    }
+  }
 })
 
 test('a pinch moves, turns and scales around the local point under its midpoint', () => {
@@ -69,4 +89,15 @@ test('coincident pinch contacts translate without invalid rotation', () => {
   assert.equal(translated.scale, pose.scale)
   assert.equal(translated.angle, pose.angle)
   sameAnchor(paperPoint(start, pose), paperPoint(target, translated))
+})
+
+test('short landscape screens can start a pinch without jumping to the normal zoom limit', () => {
+  const start = fitPaper({ width: 568, height: 160 }, 535)
+  assert.ok(start.scale < 0.4)
+  const left = { x: 230, y: 100 }
+  const right = { x: 330, y: 100 }
+  const pinched = pinchPose(start, left, right, left, right)
+  close(pinched.scale, start.scale)
+  sameAnchor(start, pinched)
+  close(transformAround(start, left, 1, Math.PI / 6).scale, start.scale)
 })
