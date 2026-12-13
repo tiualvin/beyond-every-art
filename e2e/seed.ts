@@ -2,7 +2,7 @@ import config from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 
 import { live } from '../lib/content/schedule'
-import { markdownToLexical } from '../lib/mcp/markdown'
+import { markdownToBlockRichText, markdownToLexical } from '../lib/mcp/markdown'
 
 import { fixtures } from './fixtures'
 
@@ -164,6 +164,69 @@ async function upsertPost(
     data,
     overrideAccess: true,
   } as unknown as CreateOptions)
+}
+
+// An early block ends the server's conservative heading walk. Test the
+// remaining rendered anchors, including the FAQ and a long unbroken term.
+async function seedReadingGuide(payload: Payload) {
+  const paragraphs = Array.from({ length: 15 }, (_, i) => [
+    '## ' +
+      (i === 3
+        ? 'FarbwahrnehmungsunterschiedeundHintergrundfarben'
+        : `Study ${i + 1}`),
+    'A color can appear different beside another color. '.repeat(12),
+  ])
+  const content = markdownToLexical(
+    payload,
+    'posts',
+    ['A guide to comparing colors.', ...paragraphs.flat()].join('\n\n'),
+  )
+  const columns = ['First', 'Second', 'Third', 'Fourth']
+  content.root.children.splice(3, 0, {
+    type: 'block',
+    version: 2,
+    format: '',
+    fields: {
+      id: '3b0ecaccbbd122b9fb3d4431',
+      blockType: 'comparisonTable',
+      caption: 'Compare the samples',
+      rowHeader: 'Farbwahrnehmungsunterschiede',
+      columns: columns.map((label) => ({ label })),
+      rows: [
+        { label: 'Background', cells: columns.map((value) => ({ value })) },
+      ],
+    },
+  })
+  content.root.children.push({
+    type: 'block',
+    version: 2,
+    format: '',
+    fields: {
+      id: '3b0ecaccbbd122b9fb3d4432',
+      blockType: 'faq',
+      heading: 'Common questions',
+      items: [
+        {
+          question: 'What changes?',
+          answer: markdownToBlockRichText(
+            payload,
+            'posts',
+            'faq',
+            ['items', 'answer'],
+            'The background changes.',
+          ),
+        },
+      ],
+    },
+  })
+  await upsertPost(payload, fixtures.readingGuide.slug, {
+    ...fixtures.readingGuide,
+    content,
+    visibility: 'public',
+    publishedAt: '2020-01-01T09:00:00.000Z',
+    _status: 'published',
+    ghostID: 'e2e-reading-guide',
+  })
 }
 
 async function seedInlineAdArticles(payload: Payload): Promise<void> {
@@ -532,6 +595,7 @@ async function seed(): Promise<void> {
     ghostID: 'e2e-duplicate-title-post',
   })
 
+  await seedReadingGuide(payload)
   if (process.env.E2E_INLINE_ADS === '1') await seedInlineAdArticles(payload)
   if (process.env.E2E_EARLIER_MOBILE_INLINE === '1') {
     await seedEarlierMobileInlineGuide(payload)

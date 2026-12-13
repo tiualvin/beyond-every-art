@@ -24,6 +24,10 @@ export const fixtures = {
     slug: 'e2e-duplicate-title-heading',
     title: 'E2E Duplicate Title Heading',
   },
+  readingGuide: {
+    slug: 'e2e-reading-guide',
+    title: 'Comparing colors across backgrounds',
+  },
   inlineAds: {
     rich: { slug: 'lacquer-oxidation', title: 'Lacquer Oxidation' },
     legacy: { slug: 'e2e-legacy-ad-article', title: 'E2E Legacy Ad Article' },
