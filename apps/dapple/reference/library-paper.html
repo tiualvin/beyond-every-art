@@ -1,0 +1,1397 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#19171D">
+<title>Dapple · Library and Paper</title>
+<style>
+:root {
+  color-scheme: dark;
+  --base: #19171d;
+  --surface: #24212a;
+  --panel: #2d2833;
+  --raised: #342d3b;
+  --edge: #453b4a;
+  --ink: #f7f1f7;
+  --muted: #bcb1c0;
+  --accent: #ead2e9;
+  --on-accent: #37223a;
+  --desk: #201d25;
+  --desk-low: #18161d;
+  --shadow: rgba(0,0,0,.5);
+  --sheet: #fdf9f0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --base: #faf8f9;
+  --surface: #f1edf2;
+  --panel: #fffdfd;
+  --raised: #ede5ef;
+  --edge: #ddd4df;
+  --ink: #2a232e;
+  --muted: #625968;
+  --accent: #e7d4e7;
+  --on-accent: #402541;
+  --desk: #ece7eb;
+  --desk-low: #dfd7e2;
+  --shadow: rgba(50,35,48,.27);
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--base); color: var(--ink); min-height: 100vh }
+button, input { font: inherit; color: inherit }
+button { touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+button:disabled { opacity: .33; cursor: default }
+svg.icon { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex:none }
+#catalog { max-width: 680px; min-height: 100dvh; margin: auto; padding: max(19px, env(safe-area-inset-top)) 20px calc(104px + env(safe-area-inset-bottom)) }
+.masthead { min-height:43px; display:flex; align-items:center; justify-content:space-between; margin-bottom: 11px }
+.brand { display:flex; align-items:center; gap:8px; font: 24px Georgia, serif; letter-spacing:-.8px }
+.brand .icon { width:21px; height:21px; stroke-width:1.35; color:var(--accent) }
+.theme-button, .icon-button {
+  min-width:44px; min-height:44px; display:grid; place-items:center; padding:0;
+  border:0; border-radius:50%; background:transparent;
+}
+.theme-button { background:var(--surface); color:var(--muted) }
+.theme-button:active, .icon-button:not(:disabled):active { background:var(--raised) }
+h1 { margin:0 0 17px; font-size:39px; letter-spacing:-1.9px; font-weight:680; line-height:1.1 }
+.search-shell {
+  display:flex; align-items:center; gap:10px; padding:0 13px; min-height:48px;
+  background:var(--surface); border:1px solid var(--edge); border-radius:14px; color:var(--muted);
+}
+.search-shell .icon { width:19px; height:19px }
+.search-shell input {
+  border:0; background:transparent; min-width:0; width:100%; min-height:46px;
+  padding:0; outline:none; font-size:16px; color:var(--ink); appearance:none;
+}
+.search-shell:focus-within { border-color:var(--accent) }
+.search-shell input:focus-visible { outline:0 }
+.search-shell input::placeholder { color:var(--muted); opacity:1 }
+#chips {
+  display:flex; gap:7px; padding:15px 20px 21px; margin:0 -20px;
+  scrollbar-width:none; overflow-x:auto; -webkit-overflow-scrolling:touch;
+}
+#chips::-webkit-scrollbar { display:none }
+.chip {
+  flex:none; min-height:36px; padding:0 13px; border:1px solid var(--edge);
+  border-radius:99px; background:transparent; color:var(--muted); font-size:13px; font-weight:550;
+}
+.chip[aria-pressed=true] { color:var(--on-accent); background:var(--accent); border-color:transparent }
+#tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px 13px; margin:0; padding:0; list-style:none }
+.tile {
+  width:100%; display:flex; flex-direction:column; align-items:stretch; gap:8px;
+  min-width:0; text-align:left; padding:0; border:0; background:transparent;
+}
+.mat {
+  display:flex; justify-content:center; align-items:center; aspect-ratio:1 / 1.055;
+  overflow:hidden; border-radius:14px; background:var(--tile-paper,#faf5ed);
+}
+.mat canvas { display:block; max-width:100%; max-height:100%; width:100%; height:100%; object-fit:contain }
+.tile-title { font-size:14px; font-weight:620; line-height:1.25; padding:0 2px }
+.tile:active .mat { filter:brightness(.91) }
+.status { color:var(--muted); line-height:1.5; font-size:15px; margin:17px 0 }
+#catalog[data-tab=studio] #tiles { margin-top:4px }
+.catalog-nav {
+  position:fixed; z-index:3; bottom:max(12px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+  width:max-content; max-width:calc(100% - 28px); display:flex; gap:4px; padding:5px;
+  border-radius:29px; border:1px solid var(--edge); background:var(--panel);
+  box-shadow:0 10px 24px var(--shadow);
+}
+.catalog-nav button {
+  display:flex; align-items:center; justify-content:center; gap:7px; min-height:43px;
+  min-width:106px; padding:0 13px; border:0; border-radius:23px; background:none;
+  font-size:14px; color:var(--muted); font-weight:590;
+}
+.catalog-nav button[aria-selected=true] { background:var(--raised); color:var(--ink) }
+.catalog-nav .icon { width:18px; height:18px }
+#editor { position:fixed; inset:0; display:grid; grid-template-rows:auto 1fr; overflow:hidden; background:var(--base) }
+.editor-top {
+  display:flex; justify-content:space-between; align-items:center; min-width:0; min-height:58px;
+  padding:env(safe-area-inset-top) 13px 0 8px; gap:7px;
+}
+.editor-heading { display:flex; gap:5px; align-items:center; min-width:0 }
+#editor-title { margin:0; font-size:16px; letter-spacing:-.25px; font-weight:660; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.history { display:flex; flex:none; border-radius:24px; background:var(--surface) }
+.history .icon { width:18px; height:18px }
+.workspace { position:relative; min-height:0; overflow:hidden }
+#stage {
+  position:absolute; inset:0; overflow:hidden; touch-action:none; user-select:none;
+  background: radial-gradient(ellipse at 48% 30%, var(--desk) 6%, var(--desk-low) 93%);
+  overscroll-behavior:contain; cursor:crosshair;
+}
+#stage[data-moving=true] { cursor:grab }
+#stage[data-moving=true]:active { cursor:grabbing }
+#sheet {
+  position:absolute; left:0; top:0; width:360px; height:440px; transform-origin:0 0;
+  border-radius:3px; isolation:isolate; overflow:hidden; pointer-events:none;
+  background:
+    repeating-linear-gradient(126deg, transparent 0 2px, rgba(101,75,48,.023) 2px 3px),
+    var(--sheet);
+  box-shadow:0 12px 30px var(--shadow), 0 0 0 1px rgba(255,255,255,.27);
+}
+#sheet canvas { position:absolute; inset:0; width:100%; height:100%; display:block }
+.desk-actions, .editor-bottom { position:absolute; z-index:2; left:0; right:0; pointer-events:none }
+.desk-actions { top:13px; padding:0 17px; display:flex; align-items:center; justify-content:space-between; gap:10px }
+.segment {
+  display:flex; gap:3px; padding:3px; border:1px solid var(--edge);
+  border-radius:21px; background:var(--surface); pointer-events:auto;
+}
+.segment button, .fit {
+  min-height:36px; background:none; border:0; border-radius:17px;
+  color:var(--muted); font-size:13px; font-weight:610; padding:0 12px
+}
+.segment button[aria-pressed=true] { background:var(--raised); color:var(--ink) }
+.fit {
+  display:flex; align-items:center; gap:5px; background:var(--surface);
+  border:1px solid var(--edge); pointer-events:auto; color:var(--ink);
+}
+.fit .icon { width:16px; height:16px }
+.editor-bottom {
+  bottom:max(11px, env(safe-area-inset-bottom)); display:flex;
+  flex-direction:column; align-items:center; gap:9px; padding:0 15px;
+}
+.toolbar {
+  display:flex; width:max-content; max-width:100%; gap:4px; padding:5px; pointer-events:auto;
+  border-radius:27px; background:var(--panel); border:1px solid var(--edge); box-shadow:0 7px 18px var(--shadow);
+}
+.toolbar button {
+  display:flex; min-height:43px; align-items:center; gap:7px; padding:0 12px;
+  border:0; border-radius:22px; background:none; font-size:13px; color:var(--muted); font-weight:610;
+}
+.toolbar button[aria-pressed=true], .toolbar button[aria-expanded=true] { background:var(--raised); color:var(--ink) }
+.toolbar .icon { width:18px; height:18px }
+.swatch { width:21px;height:21px; border:1px solid var(--ink); border-radius:50%; background:#bb5c7f; box-shadow:0 0 0 2px var(--panel) inset }
+#move-controls {
+  pointer-events:auto; display:flex; gap:2px; padding:2px;
+  border-radius:22px; border:1px solid var(--edge); background:var(--surface);
+}
+#move-controls button { min-width:42px; min-height:40px }
+#move-controls .icon { width:17px; height:17px }
+#gesture-hint { margin:0; font-size:12px; color:var(--muted); text-align:center; text-shadow:0 1px 3px var(--desk-low) }
+#color-panel {
+  pointer-events:auto; width:min(272px,100%); border:1px solid var(--edge);
+  background:var(--panel); padding:10px 16px; border-radius:23px; box-shadow:0 7px 25px var(--shadow);
+  display:grid; justify-items:center; gap:6px;
+}
+.picker-title, .brightness-label { width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px }
+.picker-title h2 { font-size:16px; margin:0 }
+.picker-title .icon-button { min-width:40px; min-height:40px; margin-right:-6px }
+.picker-title .icon { width:17px; height:17px }
+.wheel-area { position:relative; width:164px; height:164px; margin:2px 0 5px }
+#wheel { display:block; width:164px; height:164px; touch-action:none; border-radius:50%; cursor:crosshair }
+#wheel-marker {
+  position:absolute; top:0; left:0; width:20px; height:20px; border-radius:50%; border:2px solid white;
+  box-shadow:0 1px 4px #0008; transform:translate(-50%,-50%); pointer-events:none;
+}
+.brightness-label { font-size:12px; color:var(--muted) }
+#shade { width:100%; height:30px; margin:0; accent-color:var(--accent) }
+@media (min-width:570px) { #tiles { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+@media (max-width:430px) {
+  #chips { gap:6px }
+  .chip { padding-inline:9px }
+}
+@media (max-width:370px) {
+  #catalog { padding-inline:16px }
+  #chips { margin-inline:-16px; padding-inline:16px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .mat, .chip, .toolbar button { transition:background-color .12s, filter .12s }
+}
+</style>
+</head>
+<body>
+<main id="catalog" data-tab="library">
+  <div class="masthead">
+    <div class="brand"><span data-icon="sprout"></span><span>Dapple</span></div>
+    <button class="theme-button" id="theme" type="button" aria-label="Switch to light mode"><span data-icon="sun"></span></button>
+  </div>
+  <h1 id="catalog-title">Library</h1>
+  <div id="filters">
+    <label class="search-shell"><span data-icon="search"></span><input type="search" id="search" placeholder="Search drawings" aria-label="Search drawings"></label>
+    <div id="chips" aria-label="Drawing categories"></div>
+  </div>
+  <ul id="tiles" aria-label="Drawings"></ul>
+  <p id="catalog-status" class="status" role="status" hidden></p>
+  <nav class="catalog-nav" role="tablist" aria-label="Dapple">
+    <button type="button" data-tab="library" aria-selected="true" role="tab"><span data-icon="grid"></span>Library</button>
+    <button type="button" data-tab="studio" aria-selected="false" role="tab"><span data-icon="book"></span>Studio</button>
+  </nav>
+</main>
+<section id="editor" aria-label="Coloring editor" hidden>
+  <header class="editor-top">
+    <div class="editor-heading">
+      <button id="back" class="icon-button" type="button" aria-label="Back to library"><span data-icon="back"></span></button>
+      <h1 id="editor-title"></h1>
+    </div>
+    <div class="history">
+      <button class="icon-button" id="undo" type="button" aria-label="Undo"><span data-icon="undo"></span></button>
+      <button class="icon-button" id="redo" type="button" aria-label="Redo"><span data-icon="redo"></span></button>
+    </div>
+  </header>
+  <div class="workspace">
+    <div id="stage" aria-label="Coloring workspace" data-moving="false">
+      <div id="sheet" aria-label="Movable drawing paper">
+        <canvas id="ink" width="720" height="880" aria-label="Your brush strokes"></canvas>
+        <canvas id="lines" width="720" height="880" aria-hidden="true"></canvas>
+      </div>
+    </div>
+    <div class="desk-actions">
+      <div class="segment" role="group" aria-label="Page mode">
+        <button type="button" id="paper-mode" aria-pressed="true">Paper</button>
+        <button type="button" id="fixed-mode" aria-pressed="false">Fixed</button>
+      </div>
+      <button type="button" class="fit" id="fit"><span data-icon="fit"></span>Fit</button>
+    </div>
+    <div class="editor-bottom">
+      <div id="move-controls" role="group" aria-label="Move paper controls" hidden>
+        <button type="button" class="icon-button" id="rotate-left" aria-label="Rotate left"><span data-icon="undo"></span></button>
+        <button type="button" class="icon-button" id="rotate-right" aria-label="Rotate right"><span data-icon="redo"></span></button>
+        <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out"><span data-icon="minus"></span></button>
+        <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in"><span data-icon="plus"></span></button>
+      </div>
+      <div id="color-panel" aria-label="Color picker" hidden>
+        <div class="picker-title">
+          <h2>Color</h2>
+          <button type="button" class="icon-button" id="close-color" aria-label="Close color picker"><span data-icon="close"></span></button>
+        </div>
+        <div class="wheel-area">
+          <canvas id="wheel" width="164" height="164" aria-label="Hue and saturation"></canvas>
+          <span id="wheel-marker"></span>
+        </div>
+        <label class="brightness-label" for="shade"><span>Brightness</span><output id="hex"></output></label>
+        <input id="shade" type="range" min="4" max="100" value="75">
+      </div>
+      <div class="toolbar" role="group" aria-label="Coloring tools">
+        <button type="button" id="draw-tool" aria-pressed="true"><span data-icon="pencil"></span>Draw</button>
+        <button type="button" id="move-tool" aria-pressed="false"><span data-icon="hand"></span>Move</button>
+        <button type="button" id="color-tool" aria-expanded="false"><span class="swatch"></span>Color</button>
+      </div>
+      <p id="gesture-hint">Use two fingers to move, turn, or zoom.</p>
+    </div>
+  </div>
+</section>
+<script>
+// The line drawings are authored in one portable 360 × 440 coordinate space.
+const anemones = {
+  id: 'garden-anemones',
+  title: 'Garden anemones',
+  description: 'Three wide-petalled flowers in a striped ceramic vase.',
+  category: 'Botanicals',
+  keywords: ['flowers', 'vase', 'garden', 'still life', 'petals', 'anemone'],
+  outlines: [
+    'M137 99 Q143 94 151 93 Q160 92 166 98 Q172 101 175 110 Q175 119 168 124 Q162 130 153 130 Q146 131 140 126 Q133 123 130 114 Q129 105 137 99 Z',
+    'M137 99 C126 89 113 79 101 63 C100 50 118 35 132 34 C145 32 154 37 156 45 C155 60 149 74 151 93 Q143 94 137 99 Z',
+    'M151 93 C149 74 155 60 156 45 C165 35 183 37 193 46 C201 52 201 60 196 65 C185 76 177 85 166 98 Q160 92 151 93 Z',
+    'M166 98 C177 85 185 76 196 65 C207 64 220 75 223 88 C226 98 221 106 211 108 C199 108 187 107 175 110 Q172 101 166 98 Z',
+    'M175 110 C187 107 199 108 211 108 C224 113 224 127 217 141 C211 155 201 160 194 155 C189 146 180 136 168 124 Q175 119 175 110 Z',
+    'M168 124 C180 136 189 146 194 155 C195 168 185 182 172 184 C162 186 155 181 153 174 C152 162 151 145 153 130 Q162 130 168 124 Z',
+    'M153 130 C151 145 152 162 153 174 C145 181 128 178 119 171 C111 164 107 157 109 151 C117 147 132 137 140 126 Q146 131 153 130 Z',
+    'M140 126 C132 137 117 147 109 151 C98 154 84 145 78 135 C69 120 75 110 89 107 C102 109 115 114 130 114 Q133 123 140 126 Z',
+    'M130 114 C115 114 102 109 89 107 C77 101 75 89 80 77 C86 64 96 60 101 63 C113 79 126 89 137 99 Q129 105 130 114 Z',
+    'M258 110 Q263 105 270 104 Q277 103 282 108 Q287 113 286 119 Q286 127 281 131 Q276 135 269 135 Q262 135 259 131 Q254 128 254 121 Q253 114 258 110 Z',
+    'M258 110 C251 103 242 97 239 87 C236 75 246 65 257 65 Q266 64 268 72 C269 81 267 93 270 104 Q263 105 258 110 Z',
+    'M270 104 C267 93 269 81 268 72 C276 66 290 68 296 73 Q303 79 298 84 C293 92 290 101 282 108 Q277 103 270 104 Z',
+    'M282 108 C290 101 293 92 298 84 C310 81 324 86 327 95 Q330 105 316 107 C306 107 295 113 286 119 Q287 113 282 108 Z',
+    'M286 119 C295 113 306 107 316 107 C331 110 337 124 331 135 Q326 145 310 143 C298 140 289 137 281 131 Q286 127 286 119 Z',
+    'M281 131 C289 137 298 140 310 143 C313 155 304 164 293 167 Q281 170 275 161 C272 153 270 142 269 135 Q276 135 281 131 Z',
+    'M269 135 C270 142 272 153 275 161 C264 171 249 166 244 160 Q241 156 243 153 C248 145 256 140 259 131 Q262 135 269 135 Z',
+    'M259 131 C256 140 248 145 243 153 C232 154 225 146 224 136 Q223 128 229 123 C237 121 247 124 254 121 Q254 128 259 131 Z',
+    'M254 121 C247 124 237 121 229 123 C222 117 222 105 226 97 Q231 86 239 87 C242 97 251 103 258 110 Q253 114 254 121 Z',
+    'M60 185 Q67 178 74 182 Q81 183 83 191 Q85 200 78 204 Q73 210 66 207 Q59 206 56 199 Q54 190 60 185 Z',
+    'M60 185 Q54 175 50 163 C49 154 57 147 67 146 Q80 146 81 159 Q77 171 74 182 Q67 178 60 185 Z',
+    'M74 182 Q77 171 81 159 C92 153 103 159 106 167 Q110 175 107 182 Q96 186 83 191 Q81 183 74 182 Z',
+    'M83 191 Q96 186 107 182 C118 190 115 204 108 211 Q103 218 96 218 Q87 215 78 204 Q85 200 83 191 Z',
+    'M78 204 Q87 215 96 218 C95 231 83 237 73 235 Q67 235 63 231 Q63 218 66 207 Q73 210 78 204 Z',
+    'M66 207 Q63 218 63 231 C53 235 39 230 35 222 Q28 213 34 206 Q44 202 56 199 Q59 206 66 207 Z',
+    'M56 199 Q44 202 34 206 C24 203 24 190 28 181 Q35 164 50 163 Q54 175 60 185 Q54 190 56 199 Z',
+    'M178 275 C154 263 143 224 158 200 C170 217 187 249 178 275 Z',
+    'M158 265 C132 266 105 250 102 229 C128 231 152 240 158 265 Z',
+    'M161 289 C137 299 108 292 99 276 C117 271 145 272 161 289 Z',
+    'M233 238 C211 229 190 210 189 187 C211 189 234 206 233 238 Z',
+    'M245 225 C247 199 264 183 291 178 C284 202 267 222 245 225 Z',
+    'M216 266 C228 243 253 229 278 228 C271 252 242 270 216 266 Z',
+    'M204 293 C223 274 254 274 269 285 C254 300 226 302 204 293 Z',
+    'M305 196 C299 188 300 178 307 171 C316 179 316 188 305 196 Z',
+    'M293 213 C304 204 317 207 329 214 C320 224 302 224 293 213 Z',
+    'M80 270 C68 266 57 256 56 241 C70 244 78 254 80 270 Z',
+    'M94 287 C78 291 63 288 52 279 C67 272 82 276 94 287 Z',
+    'M113 300 C103 312 87 319 72 314 C81 302 100 296 113 300 Z',
+    'M141 308 C141 299 216 298 220 307 C220 315 141 317 141 308 Z',
+    'M141 308 C141 317 220 315 220 307 C218 319 218 323 224 329 C199 342 162 342 137 329 C143 323 143 317 141 308 Z',
+    'M137 329 C162 342 199 342 224 329 C230 335 238 340 244 350 C213 369 147 368 115 351 C121 340 131 336 137 329 Z',
+    'M115 351 C147 368 213 369 244 350 C252 369 251 389 238 403 C212 414 143 416 121 402 C107 384 106 368 115 351 Z',
+    'M121 402 C143 416 212 414 238 403 C234 408 227 413 221 416 C202 426 155 425 137 417 C130 414 125 408 121 402 Z',
+    'M137 417 C155 425 202 426 221 416 L223 426 C207 437 149 435 134 426 Z',
+  ],
+  details: [
+    'M167 185 Q163 192 160 204',
+    'M174 272 Q179 286 178 303',
+    'M179 273 Q184 287 183 303',
+    'M282 168 Q276 180 266 187',
+    'M249 223 Q242 234 232 244',
+    'M218 265 Q211 277 208 287',
+    'M204 294 L201 302',
+    'M74 235 C83 252 93 263 110 274',
+    'M81 234 C88 250 103 266 116 273',
+    'M138 294 Q147 299 156 304',
+    'M145 292 Q155 298 163 303',
+    'M78 269 Q98 291 141 309',
+    'M93 287 Q101 289 105 292',
+    'M113 300 Q117 300 122 302',
+    'M273 237 Q294 221 305 195',
+    'M288 219 L294 213',
+    'M135 90 Q118 71 121 53 M141 85 Q135 70 137 60',
+    'M154 83 Q155 64 168 51 M161 88 Q165 78 173 72',
+    'M176 98 Q189 86 207 83 M180 102 Q191 97 200 97',
+    'M181 119 Q203 123 210 137 M183 124 Q195 132 197 145',
+    'M163 135 Q175 154 173 174 M167 134 Q177 143 181 157',
+    'M144 137 Q138 156 129 163 M138 136 Q131 144 123 148',
+    'M132 125 Q111 134 91 131 M127 122 Q113 125 106 124',
+    'M126 106 Q109 96 92 91 M128 100 Q116 86 107 85',
+    'M260 104 Q251 93 252 78 M263 101 Q259 90 259 86',
+    'M276 99 Q275 84 283 76',
+    'M287 107 Q301 96 313 97',
+    'M291 121 Q315 116 324 128 M293 127 Q302 127 310 131',
+    'M283 138 Q300 149 297 158',
+    'M267 140 Q264 155 257 159',
+    'M254 132 Q241 138 231 138',
+    'M250 114 Q237 112 232 104 M250 117 Q242 117 237 115',
+    'M64 176 Q60 162 65 153',
+    'M81 180 Q89 170 99 169',
+    'M88 194 Q103 193 109 199',
+    'M78 211 Q84 220 82 228',
+    'M60 210 Q52 221 43 220',
+    'M50 192 Q42 186 36 187',
+    'M141 106 l1 1 M146 101 l1 1 M154 99 l1 1 M162 102 l1 1 M168 108 l-1 1 M169 115 l-1 1 M164 122 l-1 -1 M156 125 l-1 -1 M148 124 l-1 -1 M140 120 l1 -1 M136 113 l1 0',
+    'M146 109 l2 1 M150 113 l1 2 M156 106 l2 1 M156 118 l2 -1 M161 112 l1 1',
+    'M263 113 l1 1 M269 109 l1 1 M275 110 l1 1 M281 115 l-1 1 M280 124 l-1 1 M273 129 l-1 -1 M266 127 l-1 -1 M260 122 l1 -1 M270 119 l1 1',
+    'M61 190 l1 1 M66 186 l1 1 M74 187 l1 1 M78 193 l-1 1 M75 200 l-1 0 M68 203 l-1 -1 M61 198 l1 -1 M68 194 l1 1',
+    'M176 270 Q164 245 158 208 M168 247 Q161 240 154 237 M172 255 Q175 244 177 238 M163 231 Q166 224 166 219',
+    'M153 263 Q134 245 109 234 M137 251 Q130 251 122 248 M144 255 Q142 247 138 243',
+    'M155 288 Q132 284 106 278 M136 285 L127 290 M125 282 L120 277',
+    'M230 234 Q214 204 195 191 M218 215 Q208 212 201 207 M221 220 Q222 212 218 207',
+    'M248 221 Q265 197 284 183 M260 206 Q271 203 278 196 M266 198 Q266 192 270 189',
+    'M219 264 Q242 245 271 231 M238 251 Q247 253 257 248 M246 245 Q250 239 255 235',
+    'M210 293 Q235 289 262 285 M234 290 L244 295 M241 288 L247 281',
+    'M305 191 Q309 185 307 176 M299 214 Q312 217 323 214',
+    'M76 265 Q71 254 60 246 M88 286 Q72 281 57 280 M107 302 Q93 307 79 312',
+    'M148 317 Q183 324 212 317',
+    'M129 340 C154 354 209 355 231 339',
+    'M119 359 Q125 366 130 368 M238 358 Q232 366 228 367',
+    'M136 397 Q134 386 122 377 M135 389 Q141 380 137 374 M130 386 Q125 388 120 385',
+    'M154 402 Q156 388 149 378 M154 394 Q162 391 165 383 M154 392 Q148 393 143 387',
+    'M180 405 Q179 390 179 378 M179 395 Q171 390 170 384 M179 391 Q188 387 190 381',
+    'M205 402 Q203 390 211 378 M204 393 Q198 392 195 385 M206 391 Q213 391 217 387',
+    'M224 397 Q226 385 238 375 M225 389 Q220 381 222 375 M230 384 Q235 387 239 382',
+    'M141 423 Q180 433 217 422',
+  ],
+}
+
+const cottages = {
+  id: 'hillside-cottages',
+  title: 'Hillside cottages',
+  description: 'A winding lane, tiled roofs, and two cottages tucked into the hills.',
+  category: 'Places',
+  keywords: ['house', 'village', 'landscape', 'hills', 'cottage', 'architecture'],
+  outlines: [
+    'M60 199 L107 153 L152 192 L162 182 L107 130 L49 191 Z',
+    'M107 130 L182 109 L222 151 L162 182 Z',
+    'M64 196 L64 272 L151 265 L151 192',
+    'M151 265 L211 239 L211 157',
+    'M166 114 L163 89 L177 84 L183 110',
+    'M160 89 L180 81 L182 88 L162 96 Z',
+    'M83 270 V229 C83 216 103 213 103 227 V269',
+    'M117 207 L138 205 V228 L117 230 Z',
+    'M80 194 L97 192 V206 L80 208 Z',
+    'M119 175 L132 184 L119 186 Z',
+    'M174 192 L197 181 V207 L174 218 Z',
+    'M173 250 L173 231 L190 224 L190 248',
+    'M233 215 L263 180 L302 210 L311 202 L262 164 L224 207 Z',
+    'M262 164 L297 152 L330 181 L311 202',
+    'M234 214 L234 266 L302 268 V210',
+    'M302 268 L325 253 L325 186',
+    'M282 158 V139 L292 135 L296 152',
+    'M280 140 L294 134 L296 139 L281 145 Z',
+    'M246 233 L259 232 V246 L246 247 Z M276 233 L289 234 V247 L276 247 Z',
+    'M263 267 V241 Q269 233 276 241 V267',
+    'M29 263 C17 245 23 218 39 201 C42 220 55 244 39 265 Z',
+    'M41 263 L42 278',
+    'M323 258 C318 243 329 221 339 213 C348 230 351 252 336 260 Z',
+    'M333 258 L333 273',
+    'M87 271 C87 298 130 308 167 324 C214 344 207 369 144 400 L99 424',
+    'M105 270 C107 286 141 298 183 311 C244 332 260 365 218 392 L171 425',
+    'M24 298 C46 290 65 285 84 286 M116 287 C153 280 188 272 231 275 M306 276 Q330 274 342 281',
+    'M21 345 Q80 328 127 332 M239 343 Q295 322 344 330',
+    'M22 399 Q74 380 106 389 M234 391 Q284 368 342 383',
+    'M26 163 Q73 132 120 125 M222 127 Q283 112 338 137',
+    'M24 120 C84 77 131 72 163 87 M181 91 Q227 92 249 107 Q299 91 338 106',
+    'M259 73 A23 23 0 1 0 305 73 A23 23 0 1 0 259 73 Z',
+    'M78 87 C86 76 101 79 107 87 C112 80 126 81 131 88',
+    'M218 58 C226 49 240 52 243 58 Q252 53 257 59',
+  ],
+  details: [
+    'M118 137 L188 117 M129 146 L197 124 M140 156 L205 133 M150 166 L214 143',
+    'M149 119 L157 126 M165 124 L173 132 M173 113 L181 120 M183 127 L191 135',
+    'M156 138 L164 147 M173 140 L181 148 M193 143 L200 149 M166 149 L174 157 M185 151 L194 157 M176 159 L183 165',
+    'M128 207 V229 M117 218 L138 217 M88 193 V207 M80 201 L97 199',
+    'M185 187 V212 M174 205 L197 194 M93 241 L93.7 241',
+    'M120 252 h13 M72 256 h6 M113 239 h7 M159 222 l6 -2 M195 221 l7 -3',
+    'M273 173 L304 162 M280 180 L311 169 M291 188 L320 176 M301 196 L326 184',
+    'M278 170 L284 175 M293 167 L299 172 M293 178 L300 184 M308 180 L313 185',
+    'M246 240 L259 239 M252 233 V246 M283 234 V246 M276 240 L289 241 M272 252 l.7 0',
+    'M237 258 h8 M291 255 h5 M312 236 l7 -5',
+    'M39 212 Q34 237 38 258 M333 221 Q335 236 332 253',
+    'M32 314 q8 -7 16 0 M55 321 q6 -6 13 0 M76 312 q7 -8 17 -1',
+    'M254 300 q12 -8 24 0 M287 309 q10 -7 21 0 M302 294 q7 -7 14 0',
+    'M52 362 l-3 -8 M52 362 l5 -9 M69 370 l-4 -6 M69 370 l5 -8 M91 353 l2 -6',
+    'M270 359 l-5 -8 M270 359 l6 -10 M297 353 l-4 -6 M297 353 l6 -6',
+    'M38 414 l-4 -8 M38 414 l5 -11 M266 406 q8 -7 15 0 M298 397 q9 -7 15 0',
+    'M160 345 Q170 348 177 356 M167 385 Q181 379 190 369',
+  ],
+}
+
+const oliveGrove = {
+  id: 'olive-grove',
+  title: 'Olive grove',
+  description: 'A silver-leaved olive tree on terraces beneath the afternoon sun.',
+  category: 'Botanicals',
+  keywords: ['tree', 'olives', 'leaves', 'landscape', 'orchard', 'sun', 'mediterranean'],
+  outlines: [
+    'M19 195 Q36 185 54 178 M267 155 Q294 157 341 187',
+    'M20 223 Q50 209 76 205 M301 205 Q322 211 340 219',
+    'M23 273 C67 250 120 240 152 242 M209 242 C265 228 305 242 337 259',
+    'M23 318 Q33 311 47 306 M75 299 Q111 290 142 286 M210 281 C227 276 242 274 258 274 M309 289 Q323 295 336 303',
+    'M23 382 Q71 347 138 344 M209 339 C254 326 299 337 338 355',
+    'M25 422 Q69 398 104 395 M216 391 Q284 371 336 402',
+    'M118 389 C148 378 151 353 151 327 C151 300 158 265 158 239 C155 226 147 219 138 213 L153 212 C163 218 172 226 178 234 C188 227 194 224 199 222 L215 233 C203 240 191 250 192 268 C194 283 205 285 211 283 C209 293 200 301 192 299 C192 328 189 364 213 385 L191 382 L175 404 L158 389 L144 399 L137 385 Z',
+    'M56 188 C47 171 57 158 68 154 C66 139 83 127 97 131 C99 117 114 111 127 118 C141 107 161 121 163 133 C184 135 190 157 180 172 C192 185 178 204 161 204 C152 217 132 216 120 208 C104 219 83 213 77 200 C66 201 57 196 56 188 Z',
+    'M158 127 C153 111 165 96 179 94 C180 81 198 71 211 79 C221 70 237 75 243 86 C258 86 269 100 262 114 C274 121 276 134 268 144 C273 159 259 171 246 166 C236 177 219 172 208 164 C192 172 178 166 177 153',
+    'M195 194 C191 182 204 173 217 172 C228 171 242 173 250 173 C268 165 293 176 292 192 C308 200 305 218 293 226 C290 240 271 244 259 235 C246 246 230 241 225 233 C210 238 190 227 194 215 C184 211 185 199 195 194 Z',
+    'M40 240 C39 230 46 225 51 227 C57 220 68 222 72 231 C79 231 84 239 80 245 C72 253 47 254 40 240 Z',
+    'M58 251 l-2 10 M67 250 l1 7',
+    'M258 271 C258 260 267 255 274 257 C277 249 290 250 295 259 C306 255 315 265 310 274 C299 284 269 286 258 271 Z',
+    'M282 281 l-1 8 M289 281 l2 10',
+    'M30 296 C26 290 32 282 39 283 C40 273 53 268 60 276 C67 274 78 282 74 292 C65 300 37 304 30 296 Z',
+    'M47 300 l-1 9 M55 300 l3 9',
+    'M283 101 A25 25 0 1 0 333 101 A25 25 0 1 0 283 101 Z',
+  ],
+  details: [
+    'M161 381 C169 363 169 331 169 306 C165 294 166 269 173 249',
+    'M188 376 C184 350 178 328 181 307 M184 275 C179 262 181 249 190 236',
+    'M157 358 Q162 339 160 326 M162 294 q10 -15 9 -28 M164 232 Q158 222 152 218',
+    'M74 183 C87 171 107 169 130 150 M97 170 C85 166 83 158 83 155 C93 155 99 161 97 170 Z',
+    'M109 163 C111 153 116 149 121 143 C125 151 119 158 109 163 Z',
+    'M124 156 C132 151 141 152 146 157 C140 163 131 161 124 156 Z',
+    'M92 194 C111 199 140 196 152 177 M117 197 C117 189 125 182 132 181 C131 190 126 195 117 197 Z',
+    'M131 195 C141 194 145 201 144 207 C136 206 132 202 131 195 Z',
+    'M180 140 C195 126 213 124 235 101 M193 132 C187 129 187 119 187 117 C194 119 198 122 193 132 Z',
+    'M209 122 C208 113 214 105 220 101 C221 109 216 117 209 122 Z',
+    'M228 108 C239 108 245 115 246 119 C237 120 233 115 228 108 Z',
+    'M215 151 Q230 145 251 144 M231 148 C235 139 241 135 248 133 C247 140 239 145 231 148 Z',
+    'M204 214 Q226 196 255 186 M223 201 C216 197 215 189 219 185 C226 191 228 196 223 201 Z',
+    'M243 191 C248 183 257 178 264 180 C263 188 252 191 243 191 Z',
+    'M234 195 C242 197 245 205 242 210 C235 207 231 204 234 195 Z',
+    'M247 224 Q261 218 288 206 M259 220 C253 216 255 211 256 208 C263 210 265 213 259 220 Z',
+    'M271 216 C279 216 285 222 284 228 C277 227 274 223 271 216 Z',
+    'M79 183 a2.5 3.7 0 1 0 5 0 a2.5 3.7 0 1 0 -5 0 Z M150 171 a2.4 3.2 0 1 0 4.8 0 a2.4 3.2 0 1 0 -4.8 0 Z',
+    'M233 127 a2.4 3.7 0 1 0 4.8 0 a2.4 3.7 0 1 0 -4.8 0 Z M277 203 a2.6 3.6 0 1 0 5.2 0 a2.6 3.6 0 1 0 -5.2 0 Z',
+    'M77 102 Q83 96 88 101 Q93 95 100 99 M113 85 Q118 80 123 85 Q126 79 134 81',
+    'M37 334 Q46 328 56 330 M60 367 l-4 -6 m4 6 5 -8 M220 319 q8 -6 16 -1 M263 360 l-3 -6 m3 6 6 -7',
+    'M31 407 q10 -8 21 -7 M89 402 q10 -5 20 -3 M224 400 q11 -5 18 -4 M292 390 q10 0 20 5',
+  ],
+}
+
+const tea = {
+  id: 'tea-for-two',
+  title: 'Tea for two',
+  description: 'A rounded teapot, two cups, and a lemon on a checked tablecloth.',
+  category: 'Still life',
+  keywords: ['tea', 'cozy', 'cups', 'ceramics', 'kitchen', 'lemon', 'picnic'],
+  outlines: [
+    'M99 180 C101 163 113 151 135 146 C165 138 207 143 225 159 C236 169 238 178 238 185 C264 211 249 250 222 264 C192 280 143 277 117 263 C86 247 77 210 99 180 Z',
+    'M99 180 C130 189 206 189 238 185',
+    'M114 155 C136 128 197 124 220 155',
+    'M154 138 C151 130 156 121 165 121 C174 121 179 128 177 136',
+    'M92 193 C74 196 63 182 58 167 L40 162 C44 194 54 211 76 222 C78 230 84 234 93 233',
+    'M40 162 C29 153 45 146 56 150 C62 154 64 161 58 167',
+    'M245 193 C265 169 291 173 302 192 C316 219 288 248 250 247',
+    'M252 205 C266 189 280 189 288 200 C298 219 276 232 253 234',
+    'M118 264 L112 274 Q166 293 225 275 L222 264',
+    'M39 316 C39 306 62 301 93 302 C124 302 146 306 146 316 C146 327 126 331 94 331 C65 332 39 326 39 316 Z',
+    'M39 317 C41 339 52 359 67 364 C80 371 108 371 122 364 C137 356 143 337 146 317',
+    'M145 326 C158 314 171 324 168 337 C165 346 151 357 137 355',
+    'M142 337 Q150 329 156 332 C162 336 150 347 141 347',
+    'M52 352 C21 354 19 364 41 372 C67 384 127 384 150 369 C162 362 157 357 138 353',
+    'M26 364 C32 383 119 398 153 373',
+    'M211 296 C211 286 232 281 262 281 C291 281 314 287 314 296 C314 306 291 310 261 310 C232 310 211 305 211 296 Z',
+    'M211 297 C213 320 225 337 237 342 C251 347 275 347 287 340 C303 331 310 318 314 296',
+    'M211 305 C195 295 183 305 186 319 C189 328 203 336 220 333',
+    'M214 317 C207 310 198 308 197 314 C194 320 208 326 218 325',
+    'M224 329 C196 333 193 343 213 352 C239 364 295 363 318 350 C339 338 320 329 303 330',
+    'M198 345 C208 362 289 375 328 350',
+    'M165 390 C166 378 180 367 200 368 C219 369 230 376 233 387 C227 398 214 406 200 406 C180 406 169 400 165 390 Z',
+    'M180 388 Q188 377 198 378 Q216 376 222 387 Q219 397 201 398 Q189 399 180 388 Z',
+    'M228 381 Q235 366 254 363 Q251 379 233 386 M228 395 Q243 395 249 406 Q234 409 224 400',
+    'M37 287 Q61 279 119 280 M225 279 Q279 275 329 281',
+    'M133 103 C119 96 122 83 133 76 C145 67 140 56 135 49 M168 109 C154 98 156 87 169 80 C181 73 183 60 175 49 M199 108 C195 98 199 91 208 86 C225 77 222 65 217 60',
+  ],
+  details: [
+    'M109 197 C123 201 137 203 151 203 M174 204 Q202 204 224 198',
+    'M112 246 C135 260 200 261 231 244 M119 251 C142 266 201 266 225 252',
+    'M147 242 Q150 224 139 217 M149 228 Q139 225 135 224 M149 232 Q157 226 162 224',
+    'M175 246 Q171 230 177 215 M175 233 Q167 227 164 220 M175 232 Q185 227 189 220',
+    'M198 241 Q201 226 209 215 M200 233 Q194 228 193 222 M203 230 Q214 228 219 224',
+    'M65 170 Q62 184 78 198 M46 157 Q51 153 56 156',
+    'M48 316 Q70 307 95 308 Q128 308 138 316 M220 296 Q237 287 262 287 Q287 287 304 295',
+    'M65 348 Q93 361 124 348 M69 353 Q94 363 119 352 M234 327 Q264 340 289 327 M239 332 Q261 343 285 332',
+    'M88 336 l6 6 6 -6 M254 315 l6 6 6 -6',
+    'M199 388 L193 379 M199 388 L186 383 M199 388 L181 390 M199 388 L191 396 M199 388 L198 398 M199 388 L209 396 M199 388 L221 388 M199 388 L212 381',
+    'M235 383 Q242 372 250 366 M230 399 Q237 400 245 404',
+    'M27 292 v54 m0 45 v27 M51 289 v12 m0 87 v31 M73 287 v11 m0 94 v26',
+    'M101 288 v11 m0 96 v24 M126 289 v12 m0 90 v26 M151 294 v22 m0 68 v34',
+    'M176 295 v26 m0 26 v24 m0 34 v14 M201 295 v7 m0 60 v4 m0 42 v10',
+    'M226 365 v5 m0 36 v12 M253 365 v48 M279 366 v52 M304 362 v56 M331 292 v36 m0 28 v62',
+    'M20 304 H34 M163 304 H188 M320 304 H340 M20 328 H32 M173 328 H186 M323 328 H340',
+    'M20 352 H29 M156 352 H196 M325 352 H340 M20 376 H34 M155 376 H171 M257 376 H340',
+    'M20 401 H163 M255 401 H340 M20 420 H340',
+  ],
+}
+
+const mothWing = [
+  'M170 200 C148 161 107 113 53 103 C38 100 29 106 26 116 C21 149 42 191 67 213 C87 230 105 235 125 226 C145 218 161 209 170 200 Z',
+  'M67 213 C54 238 65 271 83 292 C95 308 114 314 114 331 C115 340 105 354 99 361 C114 359 132 345 134 330 C137 312 153 308 161 289 C169 268 171 237 171 208',
+  'M45 126 C59 114 84 129 98 149 C111 167 113 193 95 199 C72 207 48 181 42 159 C38 146 39 136 45 126 Z',
+  'M53 137 C64 131 83 145 89 159 C95 170 94 186 83 186 C71 187 56 170 52 157 C49 150 49 142 53 137 Z',
+  'M65 151 C70 147 76 155 80 161 C84 168 80 175 76 173 C69 170 61 157 65 151 Z',
+  'M91 252 C100 238 120 237 130 249 C140 262 134 282 119 288 C103 295 86 283 85 268 C84 262 87 256 91 252 Z',
+  'M100 254 C106 248 117 248 123 256 C129 264 125 274 117 278 C108 282 98 278 96 270 C94 264 97 258 100 254 Z',
+  'M110 260 C115 258 119 263 118 268 C117 272 112 273 109 269 C106 267 107 262 110 260 Z',
+]
+
+const mothWingDetails = [
+  'M32 126 C35 157 53 185 77 206 C101 224 127 212 151 201',
+  'M59 111 C89 120 113 147 127 171 C135 184 142 194 157 197',
+  'M93 125 C119 143 129 168 146 182 M120 160 C118 154 116 151 111 148',
+  'M97 203 Q115 199 126 185 M106 208 Q125 205 141 197',
+  'M74 231 C66 262 89 289 106 304 Q126 319 118 340',
+  'M139 226 C157 244 153 274 141 292 Q132 310 132 323',
+  'M88 242 Q98 235 105 234 M132 245 Q141 259 141 269',
+  'M62 175 Q65 184 71 188 M79 141 Q88 146 93 155',
+  'M45 118 L46 119 M52 115 L53 116 M51 186 L52 187 M60 195 L61 196 M69 204 L70 205',
+  'M78 274 L79 275 M81 281 L82 282 M143 277 L144 278 M145 269 L146 270 M136 290 L137 291',
+]
+
+// Both sides of the moth share the same structure. The wing paths above
+// contain only absolute Cartesian point commands, so mirroring swaps each x.
+function reflectWing(path) {
+  let coordinate = 0
+  return path.replace(/[MCLQZ]|-?\d+(?:\.\d+)?/g, (token) => {
+    if (/[MCLQZ]/.test(token)) {
+      coordinate = 0
+      return token
+    }
+    return coordinate++ % 2 === 0 ? String(360 - Number(token)) : token
+  })
+}
+
+const moth = {
+  id: 'luna-moth',
+  title: 'Luna moth',
+  description: 'A night moth with sweeping wings, eyespots, and a crescent moon.',
+  category: 'Animals',
+  keywords: ['moth', 'insect', 'butterfly', 'night', 'moon', 'stars', 'wings'],
+  outlines: [
+    ...mothWing,
+    ...mothWing.map(reflectWing),
+    'M180 175 C172 175 169 169 170 162 C171 155 175 151 180 151 C185 151 189 155 190 162 C191 169 188 175 180 175 Z',
+    'M180 175 C167 175 168 190 169 203 C169 228 168 261 180 279 C192 261 191 228 191 203 C192 190 193 175 180 175 Z',
+    'M180 204 Q173 203 169 200 M180 204 Q187 203 191 200',
+    'M172 226 Q180 230 188 226 M172 238 Q180 242 188 238 M174 250 Q180 254 186 250',
+    'M174 154 Q171 139 154 122 M186 154 Q189 139 206 122',
+    'M170 147 Q157 142 153 133 M166 139 Q156 134 152 128 M190 147 Q203 142 207 133 M194 139 Q204 134 208 128',
+    'M189 33 C168 36 158 53 162 71 C167 89 187 97 202 88 C183 89 171 76 171 62 C171 48 179 39 189 33 Z',
+    'M109 51 L112 60 L121 63 L112 66 L109 75 L106 66 L97 63 L106 60 Z',
+    'M252 73 L255 82 L264 85 L255 88 L252 97 L249 88 L240 85 L249 82 Z',
+    'M44 283 L47 292 L56 295 L47 298 L44 307 L41 298 L32 295 L41 292 Z',
+    'M316 283 L319 292 L328 295 L319 298 L316 307 L313 298 L304 295 L313 292 Z',
+    'M179 329 L183 341 L195 345 L183 349 L179 361 L175 349 L163 345 L175 341 Z',
+    'M180 405 C163 396 150 389 138 373 C158 373 173 385 180 405 C187 385 203 373 222 373 C210 389 197 396 180 405 Z',
+  ],
+  details: [
+    ...mothWingDetails,
+    ...mothWingDetails.map(reflectWing),
+    'M175 161 L175 162 M185 161 L185 162 M180 185 V195 M177 263 Q180 266 183 263',
+    'M72 76 h8 m-4 -4 v8 M137 92 h6 m-3 -3 v6 M223 46 h8 m-4 -4 v8 M280 53 h6 m-3 -3 v6',
+    'M37 77 h6 m-3 -3 v6 M318 84 h7 m-3.5 -3.5 v7 M55 355 h8 m-4 -4 v8 M298 355 h7 m-3.5 -3.5 v7',
+    'M150 390 Q159 399 171 403 M210 390 Q201 399 189 403',
+    'M84 389 L84 391 M112 398 L112 400 M132 416 L132 418 M277 389 L277 391 M249 398 L249 400 M229 416 L229 418',
+  ],
+}
+
+const coast = {
+  id: 'coastal-walk',
+  title: 'Coastal walk',
+  description: 'Follow a path past the lighthouse and down to the shore.',
+  category: 'Places',
+  keywords: ['sea', 'ocean', 'lighthouse', 'beach', 'walk', 'landscape', 'coast'],
+  outlines: [
+    'M81 239 L95 137 H130 L146 239 C135 248 92 251 81 239 Z',
+    'M95 137 L90 129 Q112 123 136 129 L130 137 Z',
+    'M96 128 V100 H130 V128',
+    'M90 100 L102 86 Q110 77 119 86 L135 100 Z',
+    'M109 82 Q112 77 112 71',
+    'M91 167 Q113 173 135 166 M88 188 Q112 196 138 187',
+    'M85 211 Q114 220 142 210 M82 231 Q111 241 145 231',
+    'M110 195 V184 Q116 178 121 183 V195 Z',
+    'M103 244 V228 Q111 217 119 227 V246',
+    'M105 101 V125 M113 101 V125 M121 101 V125',
+    'M17 272 C40 259 65 257 87 250 C116 244 138 248 150 263 C170 263 186 275 184 293 C184 308 170 316 162 330 C152 348 128 349 118 361 C108 372 109 387 95 400 C80 415 49 414 18 425',
+    'M18 294 C65 281 99 277 127 280 C134 281 145 288 147 296 C149 311 124 316 106 325 C68 343 53 369 37 404',
+    'M18 307 C64 291 99 287 124 288 C134 289 137 295 135 302 C129 309 115 311 99 319 C64 337 44 360 20 392',
+    'M18 225 Q57 213 83 219 M145 220 Q178 217 202 226',
+    'M145 203 C178 204 195 200 218 203 M266 203 Q297 201 342 205',
+    'M206 203 C224 198 237 194 247 192 C258 191 268 183 275 183 C289 166 307 170 323 158 Q334 149 342 150',
+    'M290 172 Q292 158 286 152 Q298 155 301 167 M306 165 Q307 152 314 145 Q317 151 316 161',
+    'M182 300 C209 291 219 299 246 295 C272 291 283 284 306 284 C320 285 330 286 342 282',
+    'M170 318 C190 310 208 318 232 315 C259 312 271 305 294 303 C318 301 324 305 342 301',
+    'M138 349 C175 338 203 341 227 337 C247 332 281 323 301 326 Q325 329 342 323',
+    'M112 378 C143 368 167 373 205 369 C235 365 265 351 289 352 Q315 354 342 348',
+    'M100 401 Q153 386 190 394 C230 399 256 374 286 376 Q318 380 342 366',
+    'M241 122 A29 29 0 1 0 299 122 A29 29 0 1 0 241 122 Z',
+    'M165 111 C172 101 183 100 191 107 C199 101 213 106 215 114 H165 Q161 112 165 111 Z',
+    'M274 65 C279 58 287 54 295 59 C303 50 319 52 323 64 Q333 64 335 70 H269 Q270 67 274 65 Z',
+    'M159 406 C156 398 169 394 179 398 C184 401 188 407 180 410 C173 413 161 412 159 406 Z',
+    'M192 421 C191 414 207 410 216 414 C222 416 222 423 214 425 C207 426 197 426 192 421 Z',
+    'M246 402 C249 393 268 392 272 400 C275 407 261 411 253 409 Q246 407 246 402 Z',
+  ],
+  details: [
+    'M42 249 Q48 266 43 273 M44 263 Q38 251 32 252 M44 261 Q52 247 61 248',
+    'M155 259 L149 244 M154 253 Q155 245 161 240 M172 271 L177 251 M175 261 Q180 256 185 255',
+    'M46 320 L40 308 M43 315 L48 306 M25 343 L20 331 M25 343 L31 332',
+    'M99 363 L94 351 M97 359 L103 350 M67 397 L61 383 M65 391 L73 381',
+    'M164 286 Q172 286 175 291 M154 307 Q150 315 143 317 M128 335 Q119 341 110 342',
+    'M100 373 Q93 382 87 385 M124 352 Q124 359 119 364',
+    'M158 238 Q168 235 180 237 M195 251 Q217 253 231 249 M248 267 Q267 263 280 264',
+    'M227 221 Q239 222 253 218 M283 225 Q305 220 317 222 M303 247 Q315 246 328 242',
+    'M149 163 Q161 151 170 165 Q181 152 192 161 M196 147 Q202 141 210 146 Q214 139 221 140',
+    'M290 319 Q304 314 314 315 M246 347 Q258 342 271 341 M302 341 Q313 339 325 340',
+    'M186 359 Q201 359 210 356 M144 362 Q152 358 160 359 M121 387 Q129 384 137 384',
+    'M162 406 Q172 405 175 401 M200 422 Q207 421 212 416 M253 406 Q261 402 269 401',
+    'M301 401 Q315 393 331 396 M304 418 Q318 410 336 411 M244 424 Q263 416 280 415',
+  ],
+}
+
+function coloringPage({ outlines, details, ...artwork }) {
+  let outlinePath
+  let detailPath
+
+  return {
+    ...artwork,
+    draw(ctx) {
+      outlinePath ??= new Path2D(outlines.join(' '))
+      detailPath ??= new Path2D(details.join(' '))
+      ctx.save()
+      ctx.globalAlpha = 1
+      ctx.strokeStyle = '#39363C'
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = 1.7
+      ctx.stroke(outlinePath)
+      ctx.strokeStyle = '#57535B'
+      ctx.lineWidth = 0.95
+      ctx.stroke(detailPath)
+      ctx.restore()
+    },
+  }
+}
+
+const artworks = [anemones, cottages, oliveGrove, tea, moth, coast].map(
+  coloringPage,
+)
+
+
+const MIN_SCALE = 0.4
+const MAX_SCALE = 4
+
+function paperPoint({ x, y }, pose) {
+  const dx = x - pose.x
+  const dy = y - pose.y
+  const cos = Math.cos(pose.angle)
+  const sin = Math.sin(pose.angle)
+
+  return {
+    x: (dx * cos + dy * sin) / pose.scale,
+    y: (-dx * sin + dy * cos) / pose.scale,
+  }
+}
+
+function midpoint(a, b) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+
+function pinchPose(startPose, startA, startB, nowA, nowB) {
+  const anchor = paperPoint(midpoint(startA, startB), startPose)
+  const target = midpoint(nowA, nowB)
+  const startX = startB.x - startA.x
+  const startY = startB.y - startA.y
+  const nowX = nowB.x - nowA.x
+  const nowY = nowB.y - nowA.y
+  const startDistance = Math.hypot(startX, startY)
+  const nowDistance = Math.hypot(nowX, nowY)
+  const unboundedScale = startDistance
+    ? (startPose.scale * nowDistance) / startDistance
+    : startPose.scale
+  const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, unboundedScale))
+  const turn =
+    startDistance && nowDistance
+      ? Math.atan2(startX * nowY - startY * nowX, startX * nowX + startY * nowY)
+      : 0
+  const angle = startPose.angle + turn
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+
+  return {
+    x: target.x - scale * (anchor.x * cos - anchor.y * sin),
+    y: target.y - scale * (anchor.x * sin + anchor.y * cos),
+    scale,
+    angle,
+  }
+}
+
+function mountPaperGestures({
+  surface,
+  getPose,
+  setPose,
+  canMove = () => false,
+  drawStart = () => false,
+  drawMove = () => {},
+  drawEnd = () => {},
+  drawCancel = () => {},
+}) {
+  const pointers = new Map()
+  const previousTouchAction = surface.style.touchAction
+  surface.style.touchAction = 'none'
+  let gesture = null
+
+  function point(event) {
+    const { left, top } = surface.getBoundingClientRect()
+    return { x: event.clientX - left, y: event.clientY - top }
+  }
+
+  function beginPan(id, start) {
+    gesture = { mode: 'pan', id, start, pose: getPose() }
+  }
+
+  function beginPinch() {
+    const [[a, startA], [b, startB]] = pointers
+    gesture = { mode: 'pinch', a, b, startA, startB, pose: getPose() }
+  }
+
+  function updateMotion(id, current) {
+    if (gesture.mode === 'pinch') {
+      const { a, b, pose, startA, startB } = gesture
+      if (id === a || id === b) {
+        setPose(pinchPose(pose, startA, startB, pointers.get(a), pointers.get(b)))
+      }
+      return
+    }
+    if (gesture.mode !== 'pan' || gesture.id !== id) return
+
+    const { start, pose } = gesture
+    setPose({
+      ...pose,
+      x: pose.x + current.x - start.x,
+      y: pose.y + current.y - start.y,
+    })
+  }
+
+  function down(event) {
+    if (event.button !== 0 || pointers.has(event.pointerId)) return
+    event.preventDefault()
+
+    const { pointerId } = event
+    const start = point(event)
+    surface.setPointerCapture(pointerId)
+    pointers.set(pointerId, start)
+
+    if (pointers.size === 2) {
+      if (gesture.mode === 'draw') drawCancel()
+      beginPinch()
+    } else if (pointers.size === 1) {
+      if (!canMove() && drawStart(paperPoint(start, getPose()), event)) {
+        gesture = { mode: 'draw', id: pointerId }
+      } else {
+        beginPan(pointerId, start)
+      }
+    }
+  }
+
+  function move(event) {
+    const { pointerId } = event
+    if (!pointers.has(pointerId)) return
+    const current = point(event)
+    pointers.set(pointerId, current)
+
+    if (gesture.mode === 'draw' && gesture.id === pointerId) {
+      drawMove(paperPoint(current, getPose()), event)
+    } else {
+      updateMotion(pointerId, current)
+    }
+  }
+
+  function finish(event, cancelled) {
+    const { pointerId } = event
+    if (!pointers.has(pointerId)) return
+
+    if (gesture.mode === 'draw') {
+      if (cancelled) drawCancel()
+      else drawEnd(paperPoint(point(event), getPose()), event)
+    } else if (!cancelled) {
+      const final = point(event)
+      pointers.set(pointerId, final)
+      updateMotion(pointerId, final)
+    }
+
+    pointers.delete(pointerId)
+    if (
+      gesture.mode === 'pinch' &&
+      (pointerId === gesture.a || pointerId === gesture.b)
+    ) {
+      if (pointers.size >= 2) beginPinch()
+      else if (pointers.size === 1) {
+        const [[remainingId, remainingPoint]] = pointers
+        beginPan(remainingId, remainingPoint)
+      }
+    }
+    if (!pointers.size) gesture = null
+  }
+
+  const listeners = {
+    pointerdown: down,
+    pointermove: move,
+    pointerup: (event) => finish(event, false),
+    pointercancel: (event) => finish(event, true),
+    lostpointercapture: (event) => finish(event, true),
+  }
+  for (const [type, handle] of Object.entries(listeners)) {
+    surface.addEventListener(type, handle)
+  }
+
+  return () => {
+    for (const [type, handle] of Object.entries(listeners)) {
+      surface.removeEventListener(type, handle)
+    }
+    if (gesture?.mode === 'draw') drawCancel()
+    for (const id of pointers.keys()) {
+      if (surface.hasPointerCapture(id)) surface.releasePointerCapture(id)
+    }
+    pointers.clear()
+    gesture = null
+    surface.style.touchAction = previousTouchAction
+  }
+}
+
+
+const $ = (id) => document.getElementById(id)
+const icons = {
+  sprout: '<path d="M12 20V9m0 4C5 13 3 7 4 4c5 0 8 3 8 9Zm0 3c6-1 9-4 8-9-5 1-8 4-8 9Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+  moon: '<path d="M20.6 14.5A9 9 0 0 1 9.5 3.4 9 9 0 1 0 20.6 14.5Z"/>',
+  search: '<circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 4.2 4.2"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.35"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.35"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.35"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.35"/>',
+  book: '<path d="M5 3.5h13.5v17H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Zm13.5 13H5a2 2 0 0 0 0 4M8 7.5h6.5M8 11h4.5"/>',
+  back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
+  undo: '<path d="M9 4.7 4 9.5l5 4.8M4 9.5h9.3a5.4 5.4 0 1 1-3.5 9.5"/>',
+  redo: '<path d="m15 4.7 5 4.8-5 4.8m5-4.8h-9.3a5.4 5.4 0 1 0 3.4 9.5"/>',
+  fit: '<path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4"/><rect x="8.5" y="7.5" width="7" height="9" rx=".7"/>',
+  pencil: '<path d="m4 15 11-11a2.2 2.2 0 0 1 3.1 0L20 5.9a2.2 2.2 0 0 1 0 3.1L9 20l-6 1 1-6Zm9.5-9.5 5 5"/>',
+  hand: '<path d="M7.2 12V6.5a1.5 1.5 0 0 1 3 0V4.8a1.5 1.5 0 0 1 3 0v1.6a1.5 1.5 0 1 1 3 0v2.1a1.5 1.5 0 1 1 3 0v6.8a5.7 5.7 0 0 1-5.7 5.7h-1.3c-2 0-3.2-.8-4.4-2.4l-3.3-4.4a1.6 1.6 0 0 1 2.5-1.9l1.5 1.8m1.7-7.6v4m3-4.1v4m3-1.9v2"/>',
+  plus: '<path d="M4.5 12h15m-7.5-7.5v15"/>',
+  minus: '<path d="M4.5 12h15"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+}
+const icon = (name) => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${icons[name]}</svg>`
+document.querySelectorAll('[data-icon]').forEach((element) => {
+  element.innerHTML = icon(element.dataset.icon)
+})
+
+const catalog = $('catalog')
+const editor = $('editor')
+const stage = $('stage')
+const sheet = $('sheet')
+const ink = $('ink')
+const lines = $('lines')
+const inkContext = ink.getContext('2d')
+const linesContext = lines.getContext('2d')
+const papers = ['#f5ebe9', '#f5eddd', '#e9eedf', '#eee6f1', '#f4e7dc', '#e6edf0']
+const artworkById = new Map(artworks.map((artwork) => [artwork.id, artwork]))
+const storeKey = 'dapple.library-and-paper.v1'
+
+function readStorage(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // The prototype also works when local-file storage is unavailable.
+  }
+}
+
+const stored = readStorage(storeKey, {})
+const projects = Object.fromEntries(
+  artworks.map(({ id }) => [id, Array.isArray(stored?.[id]) ? stored[id] : []]),
+)
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+let themePreference = readStorage(storeKey + '.theme', null)
+
+function setTheme() {
+  const theme = themePreference ?? (systemTheme.matches ? 'dark' : 'light')
+  document.documentElement.dataset.theme = theme
+  document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#19171D' : '#FAF8F9'
+  $('theme').innerHTML = icon(theme === 'dark' ? 'sun' : 'moon')
+  $('theme').setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')
+}
+
+$('theme').addEventListener('click', () => {
+  themePreference = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+  writeStorage(storeKey + '.theme', themePreference)
+  setTheme()
+})
+systemTheme.addEventListener('change', setTheme)
+setTheme()
+
+let tab = 'library'
+let category = 'All'
+let openingTile = null
+let drawing = null
+let strokes = []
+let redos = []
+let draft = null
+let paperMode = true
+let tool = 'draw'
+let pose = { x: 0, y: 0, scale: 1, angle: 0 }
+let previousPaperPose = null
+let stageSize = { width: 0, height: 0 }
+let brush = { hue: 336, saturation: 0.53, value: 0.75 }
+
+function drawStroke(context, stroke) {
+  if (stroke.points.length === 0) return
+  const first = stroke.points[0]
+  context.save()
+  context.globalAlpha = 0.63
+  context.strokeStyle = stroke.color
+  context.fillStyle = stroke.color
+  context.lineWidth = stroke.width
+  context.lineCap = 'round'
+  context.lineJoin = 'round'
+  context.beginPath()
+  if (stroke.points.length === 1) {
+    context.arc(first.x, first.y, stroke.width / 2, 0, Math.PI * 2)
+    context.fill()
+  } else {
+    context.moveTo(first.x, first.y)
+    stroke.points.slice(1).forEach((point) => context.lineTo(point.x, point.y))
+    context.stroke()
+  }
+  context.restore()
+}
+
+function renderInk() {
+  inkContext.setTransform(2, 0, 0, 2, 0, 0)
+  inkContext.clearRect(0, 0, 360, 440)
+  strokes.forEach((stroke) => drawStroke(inkContext, stroke))
+  if (draft) drawStroke(inkContext, draft)
+}
+
+function thumbnail(artwork, showProgress) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 360
+  canvas.height = 440
+  canvas.setAttribute('aria-hidden', 'true')
+  const context = canvas.getContext('2d')
+  if (showProgress) projects[artwork.id].forEach((stroke) => drawStroke(context, stroke))
+  artwork.draw(context)
+  return canvas
+}
+
+function renderLibrary() {
+  const query = $('search').value.toLowerCase().trim()
+  catalog.dataset.tab = tab
+  $('catalog-title').textContent = tab === 'library' ? 'Library' : 'Studio'
+  $('filters').hidden = tab !== 'library'
+  document.querySelectorAll('.catalog-nav button').forEach((button) => {
+    button.setAttribute('aria-selected', String(button.dataset.tab === tab))
+  })
+  document.querySelectorAll('#chips button').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.category === category))
+  })
+
+  const shown = artworks.filter((artwork) => {
+    if (tab === 'studio') return projects[artwork.id].length > 0
+    const words = [artwork.title, artwork.category, artwork.description, artwork.keywords].flat().join(' ').toLowerCase()
+    return (category === 'All' || artwork.category === category) && query.split(/\s+/).every((term) => words.includes(term))
+  })
+
+  $('tiles').replaceChildren()
+  shown.forEach((artwork) => {
+    const item = document.createElement('li')
+    const button = document.createElement('button')
+    button.className = 'tile'
+    button.type = 'button'
+    button.dataset.id = artwork.id
+    const cover = document.createElement('div')
+    cover.className = 'mat'
+    const paperTone = tilePaper(artwork)
+    cover.style.setProperty('--tile-paper', tab === 'studio' ? 'var(--sheet)' : paperTone)
+    cover.append(thumbnail(artwork, tab === 'studio'))
+    const title = document.createElement('span')
+    title.className = 'tile-title'
+    title.textContent = artwork.title
+    button.append(cover, title)
+    button.addEventListener('click', () => openDrawing(artwork, button))
+    item.append(button)
+    $('tiles').append(item)
+  })
+
+  const status = $('catalog-status')
+  status.hidden = shown.length > 0
+  status.textContent = tab === 'studio'
+    ? 'Your drawings will appear here after you add color.'
+    : 'No drawings found. Try a different search or category.'
+}
+
+function tilePaper(artwork) {
+  return papers[artworks.indexOf(artwork) % papers.length]
+}
+
+const categories = ['All', ...new Set(artworks.map(({ category }) => category))]
+categories.forEach((name) => {
+  const button = document.createElement('button')
+  button.className = 'chip'
+  button.type = 'button'
+  button.dataset.category = name
+  button.textContent = name
+  button.addEventListener('click', () => {
+    category = name
+    renderLibrary()
+  })
+  $('chips').append(button)
+})
+
+function changeTab(next) {
+  if (next === tab) return
+  tab = next
+  renderLibrary()
+  window.scrollTo(0, 0)
+}
+
+$('search').addEventListener('input', renderLibrary)
+document.querySelectorAll('.catalog-nav button').forEach((button) => {
+  button.addEventListener('click', () => changeTab(button.dataset.tab))
+})
+
+function fitPaper() {
+  stageSize = { width: stage.clientWidth, height: stage.clientHeight }
+  const scale = Math.min((stageSize.width - 52) / 360, (stageSize.height - 165) / 440, 1.45)
+  const fittedScale = Math.max(0.4, scale)
+  pose = {
+    x: (stageSize.width - 360 * fittedScale) / 2,
+    y: (stageSize.height - 440 * fittedScale) / 2 - 5,
+    scale: fittedScale,
+    angle: 0,
+  }
+  showPose()
+}
+
+function showPose() {
+  sheet.style.transform = `translate(${pose.x}px,${pose.y}px) rotate(${pose.angle}rad) scale(${pose.scale})`
+}
+
+const resizeObserver = new ResizeObserver(() => {
+  if (!drawing || stage.clientWidth === 0 || stage.clientHeight === 0) return
+  if (stageSize.width === stage.clientWidth && stageSize.height === stage.clientHeight) return
+  if (!paperMode) {
+    fitPaper()
+    return
+  }
+  pose = {
+    ...pose,
+    x: pose.x + (stage.clientWidth - stageSize.width) / 2,
+    y: pose.y + (stage.clientHeight - stageSize.height) / 2,
+  }
+  stageSize = { width: stage.clientWidth, height: stage.clientHeight }
+  showPose()
+})
+resizeObserver.observe(stage)
+
+function showControls() {
+  $('paper-mode').setAttribute('aria-pressed', String(paperMode))
+  $('fixed-mode').setAttribute('aria-pressed', String(!paperMode))
+  $('draw-tool').setAttribute('aria-pressed', String(tool === 'draw'))
+  $('move-tool').setAttribute('aria-pressed', String(tool === 'move'))
+  $('move-tool').disabled = !paperMode
+  $('move-controls').hidden = !(paperMode && tool === 'move') || !$('color-panel').hidden
+  stage.dataset.moving = String(tool === 'move')
+  $('gesture-hint').textContent = !paperMode
+    ? 'Choose Paper to move the page.'
+    : tool === 'move'
+      ? 'Drag the paper to position it.'
+      : 'Use two fingers to move, turn, or zoom.'
+  $('undo').disabled = strokes.length === 0
+  $('redo').disabled = redos.length === 0
+}
+
+function saveProgress() {
+  projects[drawing.id] = strokes
+  writeStorage(storeKey, projects)
+}
+
+function openDrawing(artwork, tile) {
+  openingTile = tile
+  drawing = artwork
+  strokes = projects[artwork.id]
+  redos = []
+  draft = null
+  previousPaperPose = null
+  paperMode = true
+  tool = 'draw'
+  $('editor-title').textContent = artwork.title
+  $('back').setAttribute('aria-label', tab === 'studio' ? 'Back to Studio' : 'Back to library')
+  catalog.hidden = true
+  editor.hidden = false
+  linesContext.setTransform(2, 0, 0, 2, 0, 0)
+  linesContext.clearRect(0, 0, 360, 440)
+  artwork.draw(linesContext)
+  fitPaper()
+  renderInk()
+  setColorPanel(false)
+  $('back').focus({ preventScroll: true })
+}
+
+function closeDrawing() {
+  drawing = null
+  draft = null
+  setColorPanel(false)
+  editor.hidden = true
+  catalog.hidden = false
+  renderLibrary()
+  const replacement = document.querySelector(`.tile[data-id="${openingTile?.dataset.id}"]`)
+  replacement?.focus({ preventScroll: true })
+}
+
+function changeMode(next) {
+  if (next === paperMode) return
+  if (!next) {
+    previousPaperPose = pose
+    paperMode = false
+    tool = 'draw'
+    fitPaper()
+  } else {
+    paperMode = true
+    pose = previousPaperPose ?? pose
+    showPose()
+  }
+  showControls()
+}
+
+function transformAround(center, scale, angle) {
+  const local = paperPoint(center, pose)
+  const cosine = Math.cos(angle)
+  const sine = Math.sin(angle)
+  pose = {
+    x: center.x - scale * (local.x * cosine - local.y * sine),
+    y: center.y - scale * (local.x * sine + local.y * cosine),
+    scale,
+    angle,
+  }
+  showPose()
+}
+
+function transformInPlace(scaleFactor = 1, turn = 0) {
+  const center = { x: stageSize.width / 2, y: stageSize.height / 2 }
+  transformAround(center, Math.max(0.4, Math.min(4, scaleFactor * pose.scale)), pose.angle + turn)
+}
+
+$('back').addEventListener('click', closeDrawing)
+$('paper-mode').addEventListener('click', () => changeMode(true))
+$('fixed-mode').addEventListener('click', () => changeMode(false))
+$('fit').addEventListener('click', fitPaper)
+$('draw-tool').addEventListener('click', () => {
+  tool = 'draw'
+  setColorPanel(false)
+})
+$('move-tool').addEventListener('click', () => {
+  tool = 'move'
+  setColorPanel(false)
+})
+$('rotate-left').addEventListener('click', () => transformInPlace(1, -Math.PI / 12))
+$('rotate-right').addEventListener('click', () => transformInPlace(1, Math.PI / 12))
+$('zoom-out').addEventListener('click', () => transformInPlace(1 / 1.2))
+$('zoom-in').addEventListener('click', () => transformInPlace(1.2))
+$('undo').addEventListener('click', () => {
+  if (strokes.length === 0) return
+  redos.push(strokes[strokes.length - 1])
+  strokes = strokes.slice(0, -1)
+  saveProgress()
+  renderInk()
+  showControls()
+})
+$('redo').addEventListener('click', () => {
+  if (redos.length === 0) return
+  strokes = [...strokes, redos.pop()]
+  saveProgress()
+  renderInk()
+  showControls()
+})
+
+function hexColor({ hue, saturation, value }) {
+  const sector = hue / 60
+  const channel = (offset) => {
+    const position = (sector + offset) % 6
+    return Math.round(255 * value * (1 - saturation * Math.max(0, Math.min(position, 4 - position, 1))))
+  }
+  return '#' + [channel(5), channel(3), channel(1)]
+    .map((byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase()
+}
+
+const wheel = $('wheel')
+const wheelContext = wheel.getContext('2d')
+const radius = wheel.width / 2
+const wheelPixels = wheelContext.createImageData(wheel.width, wheel.height)
+
+function repaintWheel() {
+  const { data } = wheelPixels
+  for (let y = 0; y < wheel.height; y++) {
+    for (let x = 0; x < wheel.width; x++) {
+      const dx = x + 0.5 - radius
+      const dy = y + 0.5 - radius
+      const distance = Math.hypot(dx, dy)
+      const offset = (y * wheel.width + x) * 4
+      if (distance > radius) {
+        data[offset + 3] = 0
+        continue
+      }
+      const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360
+      const sector = hue / 60
+      const channel = (index) => {
+        const position = (sector + index) % 6
+        return 255 * brush.value * (1 - distance / radius * Math.max(0, Math.min(position, 4 - position, 1)))
+      }
+      data[offset] = channel(5)
+      data[offset + 1] = channel(3)
+      data[offset + 2] = channel(1)
+      data[offset + 3] = 255
+    }
+  }
+  wheelContext.putImageData(wheelPixels, 0, 0)
+}
+
+function showBrush() {
+  const color = hexColor(brush)
+  document.querySelector('.swatch').style.backgroundColor = color
+  $('hex').value = color
+  const angle = brush.hue * Math.PI / 180
+  $('wheel-marker').style.left = `${radius + radius * brush.saturation * Math.cos(angle)}px`
+  $('wheel-marker').style.top = `${radius + radius * brush.saturation * Math.sin(angle)}px`
+  $('wheel-marker').style.backgroundColor = color
+}
+
+function setColorPanel(visible) {
+  $('color-panel').hidden = !visible
+  $('color-tool').setAttribute('aria-expanded', String(visible))
+  if (visible) repaintWheel()
+  showControls()
+}
+
+function pickColor(event) {
+  const rect = wheel.getBoundingClientRect()
+  const dx = (event.clientX - rect.left) / rect.width * wheel.width - radius
+  const dy = (event.clientY - rect.top) / rect.height * wheel.height - radius
+  brush = {
+    ...brush,
+    hue: (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360,
+    saturation: Math.min(1, Math.hypot(dx, dy) / radius),
+  }
+  showBrush()
+}
+
+wheel.addEventListener('pointerdown', (event) => {
+  wheel.setPointerCapture(event.pointerId)
+  pickColor(event)
+})
+wheel.addEventListener('pointermove', (event) => {
+  if (wheel.hasPointerCapture(event.pointerId)) pickColor(event)
+})
+$('shade').addEventListener('input', (event) => {
+  brush = { ...brush, value: Number(event.target.value) / 100 }
+  repaintWheel()
+  showBrush()
+})
+$('color-tool').addEventListener('click', () => setColorPanel($('color-panel').hidden))
+$('close-color').addEventListener('click', () => setColorPanel(false))
+
+mountPaperGestures({
+  surface: stage,
+  getPose: () => pose,
+  setPose: (next) => {
+    if (!paperMode) return
+    pose = next
+    showPose()
+  },
+  canMove: () => paperMode && tool === 'move',
+  drawStart: (point) => {
+    setColorPanel(false)
+    if (!drawing || point.x < 0 || point.x > 360 || point.y < 0 || point.y > 440) return false
+    draft = { color: hexColor(brush), width: 15, points: [point] }
+    renderInk()
+    return true
+  },
+  drawMove: (point) => {
+    if (!draft) return
+    draft.points.push(point)
+    renderInk()
+  },
+  drawEnd: () => {
+    if (!draft) return
+    strokes = [...strokes, draft]
+    draft = null
+    redos = []
+    saveProgress()
+    renderInk()
+    showControls()
+  },
+  drawCancel: () => {
+    draft = null
+    renderInk()
+  },
+})
+
+stage.addEventListener('wheel', (event) => {
+  if (!paperMode || !drawing) return
+  event.preventDefault()
+  const rect = stage.getBoundingClientRect()
+  const center = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  const scale = Math.min(4, Math.max(0.4, pose.scale * Math.exp(-event.deltaY * 0.002)))
+  transformAround(center, scale, pose.angle)
+}, { passive: false })
+
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !drawing) return
+  if ($('color-panel').hidden) closeDrawing()
+  else setColorPanel(false)
+})
+
+showBrush()
+renderLibrary()
+
+</script>
+</body>
+</html>

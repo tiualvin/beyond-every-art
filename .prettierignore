@@ -17,3 +17,6 @@ AGENTS.md
 # whitespace handling is part of what they test, so reflowing them would test
 # Prettier's output instead of Ghost's.
 /tests/fixtures/legacy-convert/
+
+# The approved browser mockup is kept as an exact design reference.
+apps/dapple/reference/library-paper.html
