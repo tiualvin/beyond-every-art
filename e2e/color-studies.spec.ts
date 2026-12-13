@@ -71,6 +71,29 @@ for (const width of [360, 1440]) {
   )
 }
 
+test('a palette row label does not cover the code at 200% text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/' + fixtures.readingGuide.slug + '/')
+  const palette = page.locator('table[data-palette]')
+  const button = palette.getByRole('button', { name: 'Copy hex #E4002B' })
+  await expect(button).toBeEnabled()
+  const header = palette.getByRole('rowheader').first()
+  await expect(header).toHaveCSS('position', 'sticky')
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await expect(header).toHaveCSS('position', 'static')
+  await button.evaluate((el) =>
+    el.scrollIntoView({ behavior: 'instant', inline: 'center' }),
+  )
+  const name = (await header.boundingBox())!
+  const code = (await palette.locator('code').first().boundingBox())!
+  expect(name.x + name.width).toBeLessThanOrEqual(code.x)
+  expect(code.x + code.width).toBeLessThanOrEqual(320)
+})
+
 test('the diagrams work and values remain selectable with scripting off', async ({
   browser,
   baseURL,
