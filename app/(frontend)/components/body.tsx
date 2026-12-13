@@ -1,6 +1,10 @@
 import { RichText } from '@payloadcms/richtext-lexical/react'
 
-import { splitHtmlForAds, splitLexicalForAds } from '@/lib/ads/inline'
+import {
+  splitHtmlForAds,
+  splitLexicalForAds,
+  type InlinePlan,
+} from '@/lib/ads/inline'
 import type { Placement } from '@/lib/ads/placements'
 import type { ArticleBody as ArticleBodyValue } from '@/lib/content/body'
 import { createAnchorAllocator, keptAnchors } from '@/lib/content/headings'
@@ -56,6 +60,7 @@ export function ArticleBody({
   adClient = null,
   inlinePromos = [],
   earlierFirstInline = false,
+  inlinePlan = 'control',
   locale = DEFAULT_LOCALE,
 }: {
   /** The page's language, for the words modules supply themselves. */
@@ -74,13 +79,16 @@ export function ArticleBody({
    */
   inlinePromos?: PostCard[]
   earlierFirstInline?: boolean
+  inlinePlan?: InlinePlan
 }) {
   if (body.kind === 'empty') {
     return emptyMessage ? <p className="muted">{emptyMessage}</p> : null
   }
 
   if (body.kind === 'html') {
-    const chunks = adClient ? splitHtmlForAds(body.html) : [body.html]
+    const chunks = adClient
+      ? splitHtmlForAds(body.html, inlinePlan)
+      : [body.html]
 
     return (
       <>
@@ -108,7 +116,7 @@ export function ArticleBody({
   }
 
   const parts = adClient
-    ? splitLexicalForAds(body.content, earlierFirstInline)
+    ? splitLexicalForAds(body.content, earlierFirstInline, inlinePlan)
     : [body.content]
   // One allocator across every part, so ids stay unique over the whole body
   // and agree with the contents list — see `buildConverters`. Seeded with the

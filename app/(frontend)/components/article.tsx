@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 import { adClientFor } from '@/lib/ads/eligibility'
+import type { InlinePlan } from '@/lib/ads/inline'
 import { attributionHref } from '@/lib/content/attribution'
 import { thumbnailSrc, type MediaImage } from '@/lib/content/media'
 import { bodyToPlainText } from '@/lib/content/plain-text'
@@ -61,6 +62,7 @@ export function Article({
   railFallback = null,
   inlinePromos = [],
   earlierFirstInline = false,
+  inlinePlan = 'control',
   preview = false,
 }: {
   post: PostDetail
@@ -78,6 +80,7 @@ export function Article({
    */
   inlinePromos?: PostCard[]
   earlierFirstInline?: boolean
+  inlinePlan?: InlinePlan
   preview?: boolean
 }) {
   const locale: Locale = post.locale ?? DEFAULT_LOCALE
@@ -157,6 +160,7 @@ export function Article({
                 adClient={adClient}
                 inlinePromos={inlinePromos}
                 earlierFirstInline={earlierFirstInline}
+                inlinePlan={inlinePlan}
                 locale={locale}
                 emptyMessage={post.restricted ? undefined : t.article.emptyBody}
               />

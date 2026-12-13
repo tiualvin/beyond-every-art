@@ -11,11 +11,12 @@
 // language extras appear only where there is a second language to point at.
 
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import Link from 'next/link'
 import { userAgent } from 'next/server'
 
 import { adClientFor } from '@/lib/ads/eligibility'
+import { ARM_COOKIE, articlePlan, configuredTest } from '@/lib/ads/inline-test'
 import { isEarlierInlineGuide } from '@/lib/ads/mobile-inline-pilot'
 import { shareImageSrc } from '@/lib/content/media'
 import {
@@ -166,6 +167,15 @@ export async function PostView({
     post.body.kind === 'lexical' &&
     isEarlierInlineGuide(locale, post.slug) &&
     userAgent({ headers: await headers() }).device.type === 'mobile'
+  const test =
+    adClient && !draft && !isEarlierInlineGuide(locale, post.slug)
+      ? configuredTest(process.env.BEA_INLINE_TEST)
+      : undefined
+  const assignment = test ? (await cookies()).get(ARM_COOKIE)?.value : undefined
+  const experiment =
+    !draft && !post.restricted && post.body.kind !== 'empty'
+      ? articlePlan(post.body, locale, post.slug, test, assignment)
+      : null
   const siteUrl = getSiteUrl()
   const url = postCanonical(post, siteUrl)
   // Only a page in two or more languages says which one it is in: an English
@@ -224,6 +234,7 @@ export async function PostView({
         railFallback={settings.railFallback}
         inlinePromos={inlinePromos}
         earlierFirstInline={earlierFirstInline}
+        inlinePlan={experiment?.plan}
         preview={draft}
       />
       {/* `article-end`: below the author card the article renders, above

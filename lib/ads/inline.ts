@@ -13,7 +13,7 @@
 // Pure, and separate from anything that renders, because the thing that is
 // easy to get wrong here is arithmetic about where a boundary falls — not JSX.
 
-import type { BodyNode, BodyRoot } from '@/lib/content/body'
+import type { ArticleBody, BodyNode, BodyRoot } from '@/lib/content/body'
 
 import { LIFE_SIZE_COMPARISON_ID } from './mobile-inline-pilot'
 
@@ -61,6 +61,18 @@ export type InlineBlock = {
   /** Words this block contributes to the running total. */
   words: number
   kind: InlineBlockKind
+  paragraph?: boolean
+  sectionStart?: boolean
+}
+
+export type InlineTest = 'short' | 'sections' | 'cap'
+export type InlinePlan = InlineTest | 'control'
+
+export const SHORT_WORDS = 600
+const CLOSING_WORDS = 150
+
+function totalWords(blocks: InlineBlock[]) {
+  return blocks.reduce((total, block) => total + block.words, 0)
 }
 
 /**
@@ -84,7 +96,14 @@ export type InlineBlock = {
  * The last block never takes one either. A unit at the very end of the body is
  * `article-end` with extra steps, and that placement already exists.
  */
-export function planInlineBreaks(blocks: InlineBlock[]): number[] {
+export function planInlineBreaks(
+  blocks: InlineBlock[],
+  plan: InlinePlan = 'control',
+): number[] {
+  const total = totalWords(blocks)
+  if (plan === 'short' && total < SHORT_WORDS) return []
+  const sections = plan === 'sections' && total >= SHORT_WORDS
+  const cap = plan === 'cap' ? 4 : INLINE_MAX
   const breaks: number[] = []
   let words = 0
   let due = INLINE_FIRST_WORDS
@@ -92,11 +111,19 @@ export function planInlineBreaks(blocks: InlineBlock[]): number[] {
   for (const [index, block] of blocks.entries()) {
     words += block.words
 
-    if (breaks.length >= INLINE_MAX) break
+    if (breaks.length >= cap) break
     if (words < due) continue
     // Nothing after the last block; that is `article-end`'s job.
     if (index === blocks.length - 1) break
     if (block.kind === 'heading' || block.kind === 'figure') continue
+
+    // Only a completed paragraph immediately before a new top-level H2.
+    // No cuts inside subsections, examples, captions or structured modules.
+    if (sections) {
+      if (total - words < CLOSING_WORDS) break
+      if (!block.paragraph || !block.words || !blocks[index + 1].sectionStart)
+        continue
+    }
 
     breaks.push(index)
     // From the words read so far, not from the threshold: a unit deferred past
@@ -136,7 +163,7 @@ const VOID_TAGS = new Set([
   'wbr',
 ])
 
-export type HtmlBlock = InlineBlock & { html: string }
+export type HtmlBlock = InlineBlock & { html: string; end?: number }
 
 export function classifyTag(tag: string): InlineBlockKind {
   if (HEADING_TAGS.has(tag)) return 'heading'
@@ -235,8 +262,11 @@ export function topLevelBlocks(html: string): HtmlBlock[] {
     const markup = lead + html.slice(next, end)
     blocks.push({
       html: markup,
+      end,
       words: countWords(markup),
       kind: classifyTag(tag),
+      paragraph: tag === 'p',
+      sectionStart: tag === 'h2' && !lead.trim(),
     })
     i = end
   }
@@ -251,28 +281,23 @@ export function topLevelBlocks(html: string): HtmlBlock[] {
  * boundary was refused. Callers render chunk zero and then a unit before each
  * chunk after it.
  */
-export function splitHtmlForAds(html: string): string[] {
+export function splitHtmlForAds(
+  html: string,
+  plan: InlinePlan = 'control',
+): string[] {
   const blocks = topLevelBlocks(html)
-  const breaks = planInlineBreaks(blocks)
+  const breaks = planInlineBreaks(blocks, plan)
   if (breaks.length === 0) return [html]
 
   const chunks: string[] = []
   let from = 0
   for (const at of breaks) {
-    chunks.push(
-      blocks
-        .slice(from, at + 1)
-        .map((block) => block.html)
-        .join(''),
-    )
-    from = at + 1
+    const end = blocks[at].end
+    if (end === undefined) return [html]
+    chunks.push(html.slice(from, end))
+    from = end
   }
-  chunks.push(
-    blocks
-      .slice(from)
-      .map((block) => block.html)
-      .join(''),
-  )
+  chunks.push(html.slice(from))
 
   return chunks
 }
@@ -319,6 +344,37 @@ function nodeKind(node: BodyNode): InlineBlockKind {
   return 'text'
 }
 
+function lexicalBlocks(nodes: BodyNode[]): InlineBlock[] {
+  return nodes.map((node) => ({
+    words: nodeWords(node),
+    kind: nodeKind(node),
+    paragraph: node.type === 'paragraph',
+    sectionStart: node.type === 'heading' && node.tag === 'h2',
+  }))
+}
+
+/** Use the same word counter and boundaries for both arms, before assignment. */
+export function inlineProfile(body: ArticleBody, test?: InlineTest) {
+  const blocks =
+    body.kind === 'lexical'
+      ? lexicalBlocks(body.content.root?.children ?? [])
+      : body.kind === 'html'
+        ? topLevelBlocks(body.html)
+        : []
+  const words = totalWords(blocks)
+  const control = planInlineBreaks(blocks)
+  const variant = test ? planInlineBreaks(blocks, test) : control
+  const eligible =
+    variant.length !== control.length ||
+    variant.some((cut, i) => cut !== control[i])
+  return {
+    words,
+    eligible,
+    controlCount: control.length,
+    variantCount: variant.length,
+  }
+}
+
 /** End of the life-size guide's first answer, before the comparison section. */
 function earlierAnswerBreak(nodes: BodyNode[]): number | null {
   const sections = nodes.flatMap((node, index) =>
@@ -357,10 +413,12 @@ function earlierAnswerBreak(nodes: BodyNode[]): number | null {
 export function splitLexicalForAds(
   body: BodyRoot,
   earlierFirst = false,
+  plan: InlinePlan = 'control',
 ): BodyRoot[] {
   const nodes = body.root.children ?? []
   const breaks = planInlineBreaks(
-    nodes.map((node) => ({ words: nodeWords(node), kind: nodeKind(node) })),
+    lexicalBlocks(nodes),
+    earlierFirst ? 'control' : plan,
   )
   if (breaks.length === 0) return [body]
 
