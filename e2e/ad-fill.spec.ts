@@ -33,7 +33,9 @@ for (const [placement, width] of [
       const label = page.getByText('Advertisement')
       const ins = page.locator('ins')
       const reservation = () =>
-        page.locator('body > div').evaluate((el) => el.offsetHeight)
+        page
+          .locator('body > div')
+          .evaluate((el) => el.getBoundingClientRect().height)
       const before = await reservation()
       await ins.evaluate((el) => el.setAttribute('data-ad-status', 'unfilled'))
       await page.addScriptTag({

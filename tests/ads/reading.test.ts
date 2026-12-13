@@ -20,14 +20,14 @@ describe('default article inventory', () => {
     expect(read(html)).toEqual([p(410) + h2 + p(80), p(230)])
   })
   it('protects the closing words, avoids modules and preserves the exact original markup', () => {
-    for (const module of [
+    for (const markup of [
       '<figure>Blue</figure>',
       '<table><tr><td>Ink</td></tr></table>',
       '<ul><li>Red</li></ul>',
       '<p></p>',
       '<h3>Light</h3>',
     ]) {
-      const opening = p(150) + p(130) + module + p(140)
+      const opening = p(150) + p(130) + markup + p(140)
       const rest = p(250) + p(100) + '  '
       expect(read(opening + rest)).toEqual([opening, rest])
     }
