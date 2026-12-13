@@ -247,3 +247,76 @@ The honest summary: a container and a strict CSP both want to be the thing that
 decides what runs on the page. Keeping the policy in report-only while you build
 out the container, then enforcing once the origin list has stopped growing, is
 the order that works.
+
+## Article experiments
+
+Ship with assignment off. Before testing, verify that HTML and RSC responses
+are private per request, the CMP communicates grant and revocation, the
+events below reach the test property, and publisher revenue can be attributed
+to eligible sessions. Keep production on baseline if any prerequisite fails.
+
+For one test at a time, set the server runtime variable `BEA_INLINE_TEST`
+to the chosen [placement rule](ADVERTISING.md#optional-article-experiments).
+The application reads only a matching session arm. It never writes a cookie.
+Use this assignment in a first-party tag on explicit consent for analytics
+and ad storage, including repeat page loads with consent. Run the clearing
+branch separately on withdrawal. Do not infer consent from tag presence.
+The following example selects the short-article test.
+
+```js
+function assignInlineTest(granted) {
+  const name = '__Host-bea-inline='
+  const flags = '; Path=/; SameSite=Lax; Secure'
+  if (!granted) {
+    document.cookie = name + flags + '; Max-Age=0'
+    return
+  }
+  const test = 'short'
+  const existing = document.cookie
+    .split('; ')
+    .find((part) => part.startsWith(name))
+  if ([name + test + '.control', name + test + '.variant'].includes(existing))
+    return
+  const arm =
+    crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? 'variant' : 'control'
+  document.cookie = name + test + '.' + arm + flags
+}
+```
+
+Call with a boolean from the CMP. This is a browser-session split, with no
+unique identifier. The first request before assignment stays baseline, as
+do prefetched pages without the cookie. Count only subsequent eligible
+exposures. Browser sessions can span multiple analytics sessions. Exclude
+mixed-arm sessions and investigate imbalances. Check both arms with separate
+browser contexts before rollout. To stop, clear the server variable, stop the
+assignment tag and clear its cookie. No CMS or ad-unit changes are required.
+
+### Events and readout
+
+The same GA4 or GTM route as `ad_slot` carries these signals. In GTM, add
+Custom Event triggers and map only each event's own keys to GA4 to avoid
+stale data-layer values. Use the existing consent settings. Page dimensions
+are `edition`, `length_band` (under 600, 600–1999, 2000+), `inline_test`,
+`test_arm` and `inline_count`. A page with identical placements in both
+arms stays baseline. Exclude previews, gated teasers, baseline and sculpture
+traffic from comparisons. No text, URL or visitor ID is added by these events.
+
+| Signal               | Meaning                                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `article_exposure`   | First visible article view                                                                                        |
+| `article_complete`   | End of body reached in a visible tab, once per view. A jump can also reach it.                                    |
+| `article_next_click` | Next-story activation with one-based `next_position`                                                              |
+| `ad_slot`            | Existing first settlement plus `fill_source` (provider or timeout) and one-based `inline_position` for body slots |
+| `ad_slot_visible`    | A filled slot at least half in view for one continuous second in a visible tab. Diagnostic only.                  |
+
+Compare arms over the same dates, split by device, country, edition and length.
+Use linked publisher earnings from the first qualifying exposure onwards per
+1,000 distinct exposed analytics sessions, including sessions earning zero.
+Use observed completions divided by exposures, views with a next click divided
+by exposures, and provider fills divided by explicit provider responses.
+Inspect timeout share separately. Verify viewability with AdSense Active View
+on measurable impressions. Where the provider lacks an arm breakdown, report
+that limitation and keep aggregate provider metrics separate. Browser
+visibility cannot establish billable impressions or revenue. Predefine the
+sample window, minimum detectable effect and tolerable completion and layout
+shift regressions before switching any default.

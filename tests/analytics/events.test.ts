@@ -7,6 +7,7 @@ import {
   AD_SLOT_EVENT,
   adSlotParams,
   sendAdSlot,
+  sendEvent,
   type TagTarget,
 } from '@/lib/analytics/events'
 
@@ -78,5 +79,49 @@ describe('the tag the server rendered', () => {
   it('is written onto <html> from resolveAnalyticsTag()', () => {
     expect(layout).toContain('const analyticsTag = resolveAnalyticsTag()')
     expect(layout).toContain('data-analytics-tag={analyticsTag?.kind}')
+  })
+})
+
+describe('reading and ad test signals', () => {
+  it('keeps the true ordinal of tail slots and distinguishes timeout guesses', () => {
+    const dataLayer: unknown[] = []
+    const details = {
+      inline_test: 'cap',
+      test_arm: 'control',
+      inline_position: 6,
+      fill_source: 'timeout',
+    } as const
+    sendAdSlot(
+      { tag: 'gtm', dataLayer },
+      'article-inline-3',
+      'unfilled',
+      details,
+    )
+    expect(dataLayer).toEqual([
+      {
+        event: 'ad_slot',
+        placement: 'article-inline-3',
+        fill: 'unfilled',
+        ...details,
+      },
+    ])
+  })
+
+  it('routes reading events once and stays quiet with no analytics tag', () => {
+    const gtag = vi.fn()
+    const dataLayer: unknown[] = []
+    const metrics = {
+      edition: 'es',
+      length_band: 'under_600',
+      inline_test: 'short',
+      test_arm: 'variant',
+      inline_count: 0,
+    }
+    sendEvent({ tag: 'gtm', dataLayer, gtag }, 'article_exposure', metrics)
+    sendEvent({ tag: 'ga4', dataLayer, gtag }, 'article_complete', metrics)
+    sendEvent({ dataLayer, gtag }, 'article_next_click', metrics)
+    expect(dataLayer).toEqual([{ event: 'article_exposure', ...metrics }])
+    expect(gtag).toHaveBeenCalledTimes(1)
+    expect(gtag).toHaveBeenCalledWith('event', 'article_complete', metrics)
   })
 })

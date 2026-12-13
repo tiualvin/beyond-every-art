@@ -25,6 +25,7 @@ import { localeAuthorPath, localeTagPath } from '@/lib/seo/site'
 
 import { ArticleRail } from './article-rail'
 import { ArticleSections } from './article-sections'
+import { ArticleEnd } from './article-tracking'
 import { ArticleBody } from './body'
 import { MembershipGate } from './membership-gate'
 import { ShareRow } from './share-row'
@@ -164,6 +165,9 @@ export function Article({
                 locale={locale}
                 emptyMessage={post.restricted ? undefined : t.article.emptyBody}
               />
+              {!post.restricted && !preview && post.body.kind !== 'empty' && (
+                <ArticleEnd />
+              )}
             </div>
 
             {post.restricted && (

@@ -186,7 +186,11 @@ function InlineSlot({
   preview: boolean
 }) {
   return (
-    <AdUnit placement={inlinePlacement(position)} client={client}>
+    <AdUnit
+      placement={inlinePlacement(position)}
+      client={client}
+      inlinePosition={position + 1}
+    >
       <InlinePromo post={promo} locale={locale} preview={preview} />
     </AdUnit>
   )

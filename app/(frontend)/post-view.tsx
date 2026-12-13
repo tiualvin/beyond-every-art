@@ -44,6 +44,7 @@ import {
 } from '@/lib/seo/site'
 
 import { AdUnit } from './components/ad-unit'
+import { ArticleTracking } from './components/article-tracking'
 import { Article } from './components/article'
 import { HouseBand } from './components/house-band'
 import { ReadNext } from './components/read-next'
@@ -253,35 +254,47 @@ export async function PostView({
         <BlockJsonLd key={index} node={node} />
       ))}
       {showBanner && <DraftBanner />}
-      <Article
-        post={post}
-        newsletterImage={settings.newsletterImage}
-        railFallback={picks.rail}
-        inlinePromos={inlinePromos}
-        earlierFirstInline={earlierFirstInline}
-        inlinePlan={experiment?.plan}
-        preview={draft}
-      />
-      {/* `article-end`: below the author card the article renders, above
+      <ArticleTracking
+        key={localePostPath(post.slug, locale)}
+        metrics={
+          experiment
+            ? {
+                ...experiment.metrics,
+                inline_count: adClient ? experiment.metrics.inline_count : 0,
+              }
+            : null
+        }
+      >
+        <Article
+          post={post}
+          newsletterImage={settings.newsletterImage}
+          railFallback={picks.rail}
+          inlinePromos={inlinePromos}
+          earlierFirstInline={earlierFirstInline}
+          inlinePlan={experiment?.plan}
+          preview={draft}
+        />
+        {/* `article-end`: below the author card the article renders, above
           "Read next". The block and the container are the same width the
           billboard is sized against — docs/ADVERTISING.md §8. */}
-      {adClient && (
-        <div className="container">
-          <AdUnit placement="article-end" client={adClient}>
-            {picks.end ? (
-              <HouseBand
-                fallback={picks.end}
-                {...(locale === DEFAULT_LOCALE ? {} : { locale })}
-              />
-            ) : undefined}
-          </AdUnit>
-        </div>
-      )}
-      <ReadNext
-        posts={readNext}
-        topic={sharedTopic ? primary.name : undefined}
-        {...(locale === DEFAULT_LOCALE ? {} : { locale })}
-      />
+        {adClient && (
+          <div className="container">
+            <AdUnit placement="article-end" client={adClient}>
+              {picks.end ? (
+                <HouseBand
+                  fallback={picks.end}
+                  {...(locale === DEFAULT_LOCALE ? {} : { locale })}
+                />
+              ) : undefined}
+            </AdUnit>
+          </div>
+        )}
+        <ReadNext
+          posts={readNext}
+          topic={sharedTopic ? primary.name : undefined}
+          {...(locale === DEFAULT_LOCALE ? {} : { locale })}
+        />
+      </ArticleTracking>
     </>
   )
 }
