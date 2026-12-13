@@ -18,6 +18,9 @@ import { userAgent } from 'next/server'
 import { adClientFor } from '@/lib/ads/eligibility'
 import { ARM_COOKIE, articlePlan, configuredTest } from '@/lib/ads/inline-test'
 import { isEarlierInlineGuide } from '@/lib/ads/mobile-inline-pilot'
+import { bodyDestinations } from '@/lib/content/body-destinations'
+import { articlePicks, cardPath, distinctCards } from '@/lib/content/promos'
+import { dictionaryFor } from '@/lib/i18n/dictionaries'
 import { shareImageSrc } from '@/lib/content/media'
 import {
   getRelatedPosts,
@@ -36,6 +39,7 @@ import {
   absoluteUrl,
   getSiteUrl,
   localeAuthorPath,
+  localeTagPath,
   localePostPath,
 } from '@/lib/seo/site'
 
@@ -129,7 +133,7 @@ export async function PostView({
   draft: boolean
 }) {
   const locale = post.locale ?? DEFAULT_LOCALE
-  const [settings, related] = await Promise.all([
+  const [settings, candidates] = await Promise.all([
     locale === DEFAULT_LOCALE ? getSiteSettings() : getSiteSettings(locale),
     // Nine: three for "Read next" and up to six for the house boxes in the
     // in-body ad slots. One query for both, divided below, so the two surfaces
@@ -143,6 +147,13 @@ export async function PostView({
         )
       : getRelatedPosts(post.slug, post.tagIds, RELATED_QUERY_LIMIT, locale),
   ])
+  const siteUrl = getSiteUrl()
+  const excluded = bodyDestinations(
+    post.body,
+    siteUrl,
+    localePostPath(post.slug, locale),
+  )
+  const related = distinctCards(candidates, excluded)
   const { readNext, inline } = splitRelated(related)
   const subject = {
     slug: post.slug,
@@ -155,6 +166,21 @@ export async function PostView({
       title: candidate.title,
       tags: candidate.tags.map((tag) => tag.slug),
     }),
+  )
+  for (const card of [...readNext, ...inlinePromos])
+    excluded.add(cardPath(card))
+  const primary = post.tags[0]
+  const sharedTopic =
+    primary &&
+    readNext.every((card) => card.tags.some((tag) => tag.slug === primary.slug))
+  const picks = articlePicks(
+    settings.railFallback,
+    excluded,
+    locale,
+    dictionaryFor(locale).common.journal,
+    primary
+      ? { name: primary.name, href: localeTagPath(primary.slug, locale) }
+      : undefined,
   )
   // The end-of-article unit's publisher. Same answer the body and rail take,
   // from the same predicate, so a restricted teaser carries none of the three.
@@ -176,7 +202,6 @@ export async function PostView({
     !draft && !post.restricted && post.body.kind !== 'empty'
       ? articlePlan(post.body, locale, post.slug, test, assignment)
       : null
-  const siteUrl = getSiteUrl()
   const url = postCanonical(post, siteUrl)
   // Only a page in two or more languages says which one it is in: an English
   // article with no translation keeps the structured data it always had.
@@ -231,7 +256,7 @@ export async function PostView({
       <Article
         post={post}
         newsletterImage={settings.newsletterImage}
-        railFallback={settings.railFallback}
+        railFallback={picks.rail}
         inlinePromos={inlinePromos}
         earlierFirstInline={earlierFirstInline}
         inlinePlan={experiment?.plan}
@@ -243,9 +268,9 @@ export async function PostView({
       {adClient && (
         <div className="container">
           <AdUnit placement="article-end" client={adClient}>
-            {settings.railFallback ? (
+            {picks.end ? (
               <HouseBand
-                fallback={settings.railFallback}
+                fallback={picks.end}
                 {...(locale === DEFAULT_LOCALE ? {} : { locale })}
               />
             ) : undefined}
@@ -254,7 +279,7 @@ export async function PostView({
       )}
       <ReadNext
         posts={readNext}
-        topic={post.tags[0]?.name}
+        topic={sharedTopic ? primary.name : undefined}
         {...(locale === DEFAULT_LOCALE ? {} : { locale })}
       />
     </>

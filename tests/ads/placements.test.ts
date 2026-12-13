@@ -136,9 +136,9 @@ describe('an unfilled slot', () => {
   it('gives every billboard something to hold', () => {
     // In the article template, with the page's language spread in for a
     // translation (nothing for English).
-    expect(slugPage).toMatch(/<HouseBand\s+fallback=\{settings\.railFallback\}/)
-    expect(homePage).toContain('<HouseBand fallback={settings.railFallback} />')
-    expect(archiveGroups).toContain('<HouseBand fallback={fallback} />')
+    expect(slugPage).toMatch(/<HouseBand\s+fallback=\{picks\.end\}/)
+    expect(homePage).toContain('<HouseBand fallback={homePick} />')
+    expect(archiveGroups).toContain('<HouseBand fallback={pick} />')
   })
 
   // House content is not the ad and is never handed to the network as though

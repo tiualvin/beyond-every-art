@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 
+import { archivePicks } from '@/lib/content/promos'
 import type { PostCard, RailFallback } from '@/lib/content/queries'
 
 import { AdUnit } from './ad-unit'
@@ -59,6 +60,7 @@ export function ArchiveGroups({
   posts,
   adClient = null,
   fallback = null,
+  currentTag,
 }: {
   posts: PostCard[]
   /**
@@ -72,26 +74,47 @@ export function ArchiveGroups({
   adClient?: string | null
   /** What an unfilled listing unit holds, from `SiteSettings`. */
   fallback?: RailFallback
+  currentTag?: string
 }) {
   // One running count across the whole list, not one per month group: the
   // unit's job is to break the reading of the list, and a piece low in a short
   // month should not go unbroken because the group restarted the count.
   let seen = 0
+  const picks = adClient ? archivePicks(fallback, posts, currentTag) : []
 
   return (
     <>
-      {groupByMonth(posts).map((group) => (
+      {groupByMonth(posts).map((group, index) => (
         <section className="group" key={group.label}>
-          <h2 className="group__label">{group.label}</h2>
+          <h2
+            className="group__label"
+            id={index === 0 ? 'archive-start' : undefined}
+          >
+            {group.label}
+          </h2>
           <div className="group__items">
             {group.posts.map((post) => {
               seen += 1
+              const pick = picks[seen / INLINE_EVERY - 1]
               return (
                 <Fragment key={post.id}>
                   <EntryRow post={post} />
                   {adClient && seen % INLINE_EVERY === 0 && (
                     <AdUnit placement="archive-inline" client={adClient}>
-                      {fallback ? <HouseBand fallback={fallback} /> : undefined}
+                      {pick ? (
+                        <HouseBand fallback={pick} />
+                      ) : fallback ? (
+                        <div className="house-band">
+                          <p className="house-band__label eyebrow">
+                            {seen} of {posts.length} pieces
+                          </p>
+                          <a className="house-band__app" href="#archive-start">
+                            <span className="house-band__title">
+                              Back to the start of the list ↑
+                            </span>
+                          </a>
+                        </div>
+                      ) : undefined}
                     </AdUnit>
                   )}
                 </Fragment>
