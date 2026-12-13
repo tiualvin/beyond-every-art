@@ -7,11 +7,13 @@ import {
 } from '@/lib/ads/inline'
 import type { Placement } from '@/lib/ads/placements'
 import type { ArticleBody as ArticleBodyValue } from '@/lib/content/body'
+import { studyPlacements, studySegments } from '@/lib/content/color-studies'
 import { createAnchorAllocator, keptAnchors } from '@/lib/content/headings'
 import type { PostCard } from '@/lib/content/queries'
 import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n/locales'
 
 import { AdUnit } from './ad-unit'
+import { ColorStudy } from './color-study'
 import { InlinePromo } from './inline-promo'
 import { buildConverters } from './blocks/registry'
 
@@ -60,6 +62,7 @@ export function ArticleBody({
   adClient = null,
   inlinePromos = [],
   earlierFirstInline = false,
+  allowStudies = false,
   inlinePlan = 'control',
   locale = DEFAULT_LOCALE,
 }: {
@@ -79,6 +82,7 @@ export function ArticleBody({
    */
   inlinePromos?: PostCard[]
   earlierFirstInline?: boolean
+  allowStudies?: boolean
   inlinePlan?: InlinePlan
 }) {
   if (body.kind === 'empty') {
@@ -118,6 +122,7 @@ export function ArticleBody({
   const parts = adClient
     ? splitLexicalForAds(body.content, earlierFirstInline, inlinePlan)
     : [body.content]
+  const studies = allowStudies ? studyPlacements(body.content) : new Map()
   // One allocator across every part, so ids stay unique over the whole body
   // and agree with the contents list — see `buildConverters`. Seeded with the
   // anchors headings keep, so nothing derived from text can take one.
@@ -140,11 +145,23 @@ export function ArticleBody({
               preview={preview}
             />
           )}
-          <RichText
-            data={part as never}
-            converters={converters}
-            disableContainer
-          />
+          {studySegments(part, studies).map((segment, i) =>
+            segment.study ? (
+              <ColorStudy
+                key={segment.study}
+                study={segment.study}
+                original={segment.original}
+                locale={locale}
+              />
+            ) : (
+              <RichText
+                key={i}
+                data={segment.body as never}
+                converters={converters}
+                disableContainer
+              />
+            ),
+          )}
         </ArticleBodyChunk>
       ))}
     </div>
