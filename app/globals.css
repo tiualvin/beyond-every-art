@@ -2358,9 +2358,9 @@ img {
    be the target of a deep link — from a shared URL or a search result's "jump
    to section". Without this the browser scrolls the heading to y=0, which is
    underneath the fixed masthead, and the reader arrives at a section whose
-   title they cannot see. Same 5.25rem clearance `.group__label` uses. */
+   title they cannot see. Allow a small gap below the measured bar. */
 .prose :is(h2, h3, h4, h5, h6) {
-  scroll-margin-top: 5.25rem;
+  scroll-margin-top: calc(var(--masthead-h) + 0.5rem);
 }
 
 .prose h2 {
