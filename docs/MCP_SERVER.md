@@ -189,6 +189,33 @@ Written for this project, because the generated ones cannot do the job:
 | `translationStatus`        | Read-only. For each article, newest first: whether each language's translation is published, scheduled, a draft or missing, its address, and whether English was republished since the translation was made.                                                                                           |
 | `localeWorkQueue`          | Read-only. The Payload Locale Work Queue, including draft and publication state, English revision comparisons, shared cover changes, and missing localized cover alt text. Filter by locale, status, and review reason.                                                                                |
 
+### Review a draft change before writing
+
+Check the connected server's `tools/list` for a boolean `dryRun` parameter
+on the specific tool before sending a preview. Older servers can ignore
+unrecognized arguments and save the draft. Omitting the flag preserves
+the original write behavior. A review response has `dryRun: true`.
+
+- `updateArticleMarkdown` with `dryRun: true` parses the replacement and
+  compares its block markers, kept heading anchors and body media IDs
+  with the current draft. `rendersFromLegacyHTML` identifies a migrated
+  body. Use `editLegacyHtml` for a small change to one of those articles.
+- `saveTranslation` with `dryRun: true` also checks localized image text
+  after applying proposed values in memory. It lists shared media fields
+  that would be updated, modules still in English, omitted English modules
+  and removals from the translation. Shared media text affects every use
+  of that image in the target language, even if the article stays a draft.
+
+Both report whether the plain text changed and its length before and after.
+A formatting-only or link-only change may leave that text identical. The
+translation report also names changed metadata fields supplied by the caller.
+
+Neither review writes a version, updates an image or generates a preview
+URL for an unsaved draft. These are content checks. Save-time permissions,
+hooks and concurrent edits can still change the result. Read the latest
+draft before submitting a write. Use `publishArticle` with `dryRun: true`
+separately to check a saved draft for release.
+
 ### Translations
 
 Twelve article tools take an optional `locale` — `draftArticle`,

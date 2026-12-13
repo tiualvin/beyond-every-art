@@ -148,6 +148,63 @@ describe('HTML comments in Markdown', () => {
   })
 })
 
+describe('reviewing a Markdown replacement', () => {
+  it('reports omitted anchors, modules and images before writing', async () => {
+    const { req, payload, current } = await mcpRequest({
+      id: 1,
+      _status: 'published',
+      publishedAt: '2099-01-01T16:00:00.000Z',
+      content: body(
+        { ...heading('Old'), $: { anchor: 'old' } },
+        block('keyFacts', facts, 'abc'),
+        upload(7),
+      ),
+    })
+    const before = structuredClone(current())
+    const result = await call(
+      'updateArticleMarkdown',
+      {
+        id: '1',
+        dryRun: true,
+        markdown: '## New {#new}\n\nNew text.',
+      },
+      req,
+    )
+    expect(result).toMatchObject({
+      dryRun: true,
+      locale: 'en',
+      readers: 'scheduled',
+      anchors: { added: ['new'], removed: ['old'] },
+      blocks: { removed: [{ key: 'abc', blockType: 'keyFacts' }] },
+      bodyMediaIds: { removed: ['7'] },
+    })
+    expect(result).not.toHaveProperty('preview')
+    expect(payload.update).not.toHaveBeenCalled()
+    expect(current()).toEqual(before)
+  })
+
+  it('warns about replacing a migrated body and refuses invalid markers', async () => {
+    const { req, payload } = await mcpRequest({
+      id: 1,
+      legacyHTML: '<p>A migrated post.</p>',
+    })
+    const args = { id: '1', dryRun: true, markdown: 'A replacement.' }
+    expect(await call('updateArticleMarkdown', args, req)).toMatchObject({
+      rendersFromLegacyHTML: true,
+      plainText: { changed: true, beforeLength: 16, afterLength: 14 },
+      warning: expect.stringContaining('editLegacyHtml'),
+    })
+    await expect(
+      call(
+        'updateArticleMarkdown',
+        { ...args, markdown: '<!-- block:faq:missing -->' },
+        req,
+      ),
+    ).rejects.toThrow(/names no module/)
+    expect(payload.update).not.toHaveBeenCalled()
+  })
+})
+
 describe('what a draft-only write says about readers', () => {
   // On 7 Oct 2026 an agent revised twenty live articles, was told
   // `status: 'draft'` each time, and stopped there. The reply now says whether

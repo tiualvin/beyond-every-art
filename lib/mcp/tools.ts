@@ -21,7 +21,7 @@ import type { PayloadRequest, TypedUser, Where } from 'payload'
 import { z } from 'zod'
 
 import { FAQ_BLOCK, KEY_FACTS_MAX_ITEMS } from '../../blocks/schema'
-import { toArticleBody } from '../content/body'
+import { rendersFromLegacyHTML, reviewBody } from './body-review'
 import {
   findTranslationWork,
   findUnpublishedWork,
@@ -223,28 +223,6 @@ async function findArticle(
     }
   }
   throw new Error(`No ${collection} document with slug \`${args.slug}\`.`)
-}
-
-/**
- * Whether the page renders this article from its migrated Ghost HTML.
- *
- * Asked of the renderer rather than decided here. `legacyHTML` being set is not
- * the question: the rich-text body wins whenever it holds anything, so a
- * migrated article that has since been rewritten in the editor renders from
- * `content` — and a check on `legacyHTML` alone told the agent its edits would
- * not reach the page when they were the only thing that would.
- */
-function rendersFromLegacyHTML(doc: Record<string, unknown>): boolean {
-  return (
-    toArticleBody(
-      {
-        content: doc.content,
-        legacyHTML: doc.legacyHTML as string | null | undefined,
-        title: doc.title as string | null | undefined,
-      },
-      { preview: true },
-    ).kind === 'html'
-  )
 }
 
 /**
@@ -1282,6 +1260,7 @@ const articleTools: McpTool[] = [
   {
     description:
       'Replace the body of an existing article with Markdown, saved as a draft. ' +
+      'Pass dryRun: true first to review block, anchor and media changes without saving. ' +
       'Does not publish, and does not touch the published version of the document. ' +
       'Keep each `<!-- block:... -->` line from readArticleMarkdown where its ' +
       'module should sit, on a line of its own: the module is put back exactly ' +
@@ -1290,7 +1269,12 @@ const articleTools: McpTool[] = [
       'of its heading line, even when rewording the heading: it is the ' +
       "section's address. The response lists any anchor removed.",
     handler: async (args: Record<string, unknown>, req: PayloadRequest) => {
-      const { markdown, ...target } = args as {
+      const {
+        dryRun = false,
+        markdown,
+        ...target
+      } = args as {
+        dryRun?: boolean
         id?: string
         markdown: string
         slug?: string
@@ -1310,6 +1294,26 @@ const articleTools: McpTool[] = [
       )
       const { kept, removed } = restored
       const state = restoreAnchors(restored.state)
+      if (dryRun) {
+        const review = reviewBody(
+          doc as unknown as Record<string, unknown>,
+          state,
+        )
+        return text({
+          dryRun: true,
+          id: doc.id,
+          locale: requestLocale(req),
+          readers: (await whatReadersSee(req, doc.id)).readers,
+          blocks: { kept, removed },
+          ...review,
+          ...(review.rendersFromLegacyHTML
+            ? {
+                warning:
+                  'A Markdown replacement can displace the entire legacy HTML body. Use editLegacyHtml for exact edits.',
+              }
+            : {}),
+        })
+      }
       const anchors = compareAnchors(current, state)
 
       const updated = await req.payload.update({
@@ -1354,6 +1358,12 @@ const articleTools: McpTool[] = [
     },
     name: 'updateArticleMarkdown',
     parameters: {
+      dryRun: z
+        .boolean()
+        .optional()
+        .describe(
+          'Review the replacement without saving a draft. Defaults to false.',
+        ),
       markdown: z.string().describe('The replacement body, in Markdown.'),
       ...targetShape,
     },

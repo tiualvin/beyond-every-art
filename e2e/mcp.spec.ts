@@ -137,13 +137,43 @@ test.describe('MCP endpoint', () => {
         expect(post.featuredImage).toBeTruthy()
         const { locale, title, body, alt } = sample
 
-        const saved = await callToolJson(request, key, 'saveTranslation', {
+        const input = {
           englishSlug,
           locale,
           title,
           markdown: body,
           imageAlt: [{ mediaId: post.featuredImage, alt }],
+        }
+        const history = () =>
+          callToolJson(request, key, 'listArticleVersions', {
+            id: String(post.id),
+            limit: 1,
+          })
+        const mediaAlt = async () => {
+          const response = await request.get(
+            `/api/media/${post.featuredImage}/?locale=${locale}&fallback-locale=none`,
+          )
+          expect(response.ok()).toBe(true)
+          return (await response.json()).alt
+        }
+        const before = await history()
+        const previousAlt = await mediaAlt()
+        const review = await callToolJson(request, key, 'saveTranslation', {
+          ...input,
+          dryRun: true,
         })
+        expect(review).toMatchObject({
+          dryRun: true,
+          locale,
+          imagesMissingAlt: [],
+          sharedMediaUpdates: [
+            { mediaId: post.featuredImage, fields: ['alt'] },
+          ],
+        })
+        expect(await history()).toEqual(before)
+        expect(await mediaAlt()).toEqual(previousAlt)
+
+        const saved = await callToolJson(request, key, 'saveTranslation', input)
         expect(saved).toMatchObject({
           englishUnchanged: true,
           locale,
@@ -167,15 +197,20 @@ test.describe('MCP endpoint', () => {
         )
         expect(translation.title).toBe(title)
         expect(saved.preview).toContain(`locale=${locale}`)
+        const edit = { id: String(post.id), locale, markdown: body + ' …' }
+        const savedHistory = await history()
+        expect(
+          await callToolJson(request, key, 'updateArticleMarkdown', {
+            ...edit,
+            dryRun: true,
+          }),
+        ).toMatchObject({ dryRun: true, locale })
+        expect(await history()).toEqual(savedHistory)
         const revision = await callToolJson(
           request,
           key,
           'updateArticleMarkdown',
-          {
-            id: String(post.id),
-            locale,
-            markdown: body + ' …',
-          },
+          edit,
         )
         expect(revision.preview).toContain(`locale=${locale}`)
         expect(revision.status).toBe('draft')
@@ -203,11 +238,7 @@ test.describe('MCP endpoint', () => {
           _status: 'published',
           title: english.title,
         })
-        const media = await request.get(
-          `/api/media/${post.featuredImage}/?locale=${locale}&fallback-locale=none`,
-        )
-        expect(media.ok()).toBe(true)
-        expect(await media.json()).toMatchObject({ alt })
+        expect(await mediaAlt()).toEqual(alt)
       })
   })
   // The refusals, first. Each one runs before the MCP handler is entered, so
