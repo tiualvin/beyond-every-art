@@ -167,7 +167,7 @@ a:hover {
 
   /* The entrance `FadeIn` renders: rise and fade, once, on first paint.
 
-     It wraps the hero of every template, which is the LCP element, so it must
+     It wraps the hero of several templates, which is the LCP element, so it must
      not wait for script — this used to be framer-motion, which server-rendered
      the hero at `opacity: 0` and revealed it on hydration. The hidden state now
      exists only as this `from` frame, inside the motion query, so nothing can
@@ -320,6 +320,7 @@ img {
   transform: translateY(-100%);
 }
 
+.site-header--hidden:has(:focus-visible),
 .site-header--hidden:has(.lang-switch--header details[open]) {
   /* Keep the trigger in view while its options are open. */
   transform: none;
@@ -2165,53 +2166,119 @@ img {
   margin: 0.75rem 0 1.25rem;
 }
 
-.article__byline {
-  font-size: 0.85rem;
-  color: var(--color-muted);
-  padding-top: 1rem;
-  border-top: 1px solid var(--color-line);
+/* The headline and opening text are visible from first paint. */
+.article__hero .article__header {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-/* Share row — sits under the byline, above the piece itself, where a reader
-   decides whether to send it on. */
+.article__hero h1 {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .article__hero .article__figure-frame img {
+    animation: article-image 180ms ease-out;
+  }
+}
+
+@keyframes article-image {
+  from {
+    opacity: 0.75;
+  }
+}
+
+.article__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 0.4rem;
+}
+
+.article__byline {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+  margin: 0;
+}
 
 .share {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  color: var(--color-burgundy);
+  font-size: 0.875rem;
+}
+
+.share summary,
+.share button,
+.share__link {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin: 1.25rem 0 2rem;
+  font-weight: 600;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.share summary::-webkit-details-marker {
+  display: none;
+}
+
+.share__panel {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  right: 0;
+  width: min(14rem, 100vw - 3rem);
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  box-shadow: 0 0.5rem 1rem rgb(27 23 20 / 9%);
+  padding: 0.25rem 1rem;
 }
 
 .share button,
 .share__link {
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  font-weight: 600;
-  color: var(--color-muted);
+  font: inherit;
+  color: var(--color-ink);
   background: none;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius);
-  padding: 0.4rem 0.7rem;
-  cursor: pointer;
-  text-decoration: none;
+  border: 0;
+  padding: 0;
+  width: 100%;
 }
 
-.share button:hover,
-.share__link:hover {
-  color: var(--color-ink);
-  border-color: var(--color-ink);
-  text-decoration: none;
+.share :is(summary, button, a):hover,
+.share[open] summary {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .share__said {
   margin: 0;
-  font-size: 0.72rem;
-  color: var(--color-burgundy);
-  /* Reserves its line so confirming a copy does not shift the article down. */
-  min-height: 1.2em;
+  font-size: 0.8rem;
+}
+
+.share__said:not(:empty) {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--color-line);
+}
+
+@media (max-width: 79.99rem) {
+  .article:has(.article__hero) {
+    padding-top: 1.5rem;
+  }
+
+  .article__hero .article__header,
+  .article__hero .article__figure {
+    margin-bottom: 1.25rem;
+  }
+
+  .article__hero .article__dek {
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    margin-bottom: 1rem;
+  }
 }
 
 .article__figure {
@@ -2321,7 +2388,135 @@ img {
   color: var(--color-muted);
 }
 
-/* Rendered body (preserved legacy HTML). */
+/* Only the body owns the pinned control. It leaves with the last paragraph,
+   before the author card, related stories and newsletter. */
+.article__text:has(.sections:not([hidden]), .sections[data-reserve]) {
+  --sections-h: 3rem;
+}
+
+.sections {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  margin-bottom: 1rem;
+  background: var(--color-paper);
+  color: var(--color-burgundy);
+}
+
+body:has(
+    .site-header--fixed:not(.site-header--hidden),
+    .site-header--hidden :focus-visible,
+    .site-header--hidden .lang-switch--header details[open]
+  )
+  .sections {
+  top: var(--masthead-h);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sections {
+    transition: top 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+}
+
+.sections[hidden][data-reserve] {
+  display: block;
+  height: var(--sections-h);
+  visibility: hidden;
+}
+
+.sections details {
+  scroll-margin-top: var(--masthead-h);
+}
+
+.sections summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.7rem;
+  height: var(--sections-h);
+  border-block: 1px solid var(--color-rule);
+  cursor: pointer;
+}
+
+.sections summary::-webkit-details-marker {
+  display: none;
+}
+
+.sections summary::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: 0 0.3rem 0.2rem 0;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(45deg);
+}
+
+.sections details[open] summary::after {
+  transform: rotate(225deg);
+  margin-bottom: -0.2rem;
+}
+
+.sections__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+
+.sections__count,
+.sections a span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.sections ol {
+  position: absolute;
+  inset: 100% 0 auto;
+  margin: 0;
+  padding: 0 1rem;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 50vh;
+  max-height: min(
+    55dvh,
+    25rem,
+    100dvh - var(--masthead-h) - var(--sections-h) - 1rem
+  );
+  background: var(--color-surface);
+  box-shadow: 0 0.65rem 1.25rem rgb(27 23 20 / 12%);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.sections li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.sections a {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  padding: 0.75rem 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+  outline-offset: -2px;
+}
+
+.sections a[aria-current] {
+  font-weight: 700;
+  color: var(--color-burgundy);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.article__text .prose :is(a, summary, button, [tabindex]) {
+  scroll-margin-top: calc(var(--masthead-h) + var(--sections-h, 0px) + 0.5rem);
+}
+
 .prose {
   font-size: 1.1rem;
   line-height: 1.75;
@@ -2360,7 +2555,7 @@ img {
    underneath the fixed masthead, and the reader arrives at a section whose
    title they cannot see. Allow a small gap below the measured bar. */
 .prose :is(h2, h3, h4, h5, h6) {
-  scroll-margin-top: calc(var(--masthead-h) + 0.5rem);
+  scroll-margin-top: calc(var(--masthead-h) + var(--sections-h, 0px) + 0.5rem);
 }
 
 .prose h2 {
@@ -3446,6 +3641,74 @@ ol.feature-list__items .feature-list__title::before {
   border-bottom: 2px solid var(--color-line);
 }
 
+/* At phone widths the gaps needed to justify a line are wider than the
+   spaces between words. Leave the right edge free and wrap long terms. */
+.article__text :is(h2, h3, h4, h5, h6, figcaption, .faq__answer),
+.article__hero figcaption {
+  overflow-wrap: anywhere;
+}
+
+.article__text .faq__summary {
+  min-height: 2.75rem;
+}
+
+.article__text .faq__question {
+  min-width: 0;
+}
+
+/* Imported tables have no comparison wrapper. Keep the overflow inside
+   the reading measure, including when their cells declare fixed widths. */
+.article__text .prose table:not(.comparison__table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.article__text .comparison__scroll {
+  overscroll-behavior-x: contain;
+}
+
+.article__text .comparison__table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 14rem;
+}
+
+@media (max-width: 39.99rem) {
+  .article__text .prose > p {
+    text-align: start;
+    hyphens: manual;
+    overflow-wrap: anywhere;
+  }
+
+  .article__text .prose > p + p {
+    margin-top: 1.1rem;
+  }
+
+  .article__text .prose > h2 {
+    font-size: 1.5rem;
+    line-height: 1.22;
+    margin-top: 2rem;
+  }
+
+  .article__text .prose > h3 {
+    font-size: 1.2rem;
+    line-height: 1.3;
+  }
+
+  /* Never let a long translated row label pin the whole table in place. */
+  .article__text .comparison__table :is(th, td) {
+    padding: 0.65rem;
+    max-width: 12rem;
+  }
+
+  .article__text .comparison__table tr > :first-child {
+    min-width: min(7rem, 34vw);
+    max-width: 34vw;
+  }
+}
+
 /* --- Pull quote source ---------------------------------------------------- */
 
 .pull-quote__source {
@@ -3853,6 +4116,16 @@ ol.feature-list__items .feature-list__title::before {
     display: block;
   }
 
+  /* The rail already supplies the opening contents list. The compact
+     control can take over on scroll without moving the first paragraph. */
+  .article__shell:has(.rail__toc) .sections {
+    margin-bottom: calc(-1 * var(--sections-h));
+  }
+
+  .article__shell:has(.rail__toc) .sections:not([data-past-start]) {
+    visibility: hidden;
+  }
+
   /* The split hero spans both tracks, so the rail starts level with the body
      rather than with the title — which is also where docs/ADVERTISING.md wants
      the first rail slot to begin, below the hero and clear of the LCP element.
@@ -3873,7 +4146,7 @@ ol.feature-list__items .feature-list__title::before {
        Aligned to the top, the image and its credit both sit clear above that
        rule and the two columns start together. */
     align-items: start;
-    margin-bottom: 3rem;
+    margin-bottom: 2rem;
   }
 
   .article__hero .article__header {

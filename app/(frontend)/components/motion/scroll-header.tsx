@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 
 export function ScrollHeader({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<'static' | 'hidden' | 'visible'>('static')
-  const lastY = useRef(0)
   const headerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -18,18 +17,22 @@ export function ScrollHeader({ children }: { children: React.ReactNode }) {
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(header)
-    const threshold = 80
-
-    function onScroll() {
-      const y = window.scrollY
-      if (y < threshold) {
+    // A small correction while reading should not bring the masthead back.
+    // Measure from the last turning point so gentle swipes still count.
+    let lastY = window.scrollY
+    let travel = 0
+    const onScroll = () => {
+      const y = Math.max(0, window.scrollY)
+      const delta = y - lastY
+      lastY = y
+      if (y < Math.max(80, header.offsetHeight)) {
+        travel = 0
         setMode('static')
-      } else if (y > lastY.current) {
-        setMode('hidden')
-      } else {
-        setMode('visible')
+        return
       }
-      lastY.current = y
+      travel = travel * delta < 0 ? delta : travel + delta
+      if (travel >= 12) setMode('hidden')
+      if (travel <= -32) setMode('visible')
     }
 
     window.addEventListener('scroll', onScroll, { passive: true })

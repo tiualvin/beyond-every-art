@@ -12,6 +12,11 @@ test('an article offers copy, email, and the native share sheet where it exists'
   const share = page.locator('.share')
   await expect(share).toBeVisible()
 
+  const toggle = share.locator('summary')
+  await expect(toggle).toHaveText('Share')
+  await expect(share.getByText('Copy link')).toBeHidden()
+  await toggle.press('Enter')
+
   // Email is a real mailto carrying the title, not a button that does nothing.
   const email = share.getByRole('link', { name: 'Email' })
   await expect(email).toHaveAttribute(
@@ -33,6 +38,11 @@ test('an article offers copy, email, and the native share sheet where it exists'
   // rendered where the browser can actually open a sheet.
   const supported = await page.evaluate(() => 'share' in navigator)
   await expect(
-    share.getByRole('button', { name: 'Share', exact: true }),
+    share
+      .locator('.share__panel')
+      .getByRole('button', { name: 'Share', exact: true }),
   ).toHaveCount(supported ? 1 : 0)
+  await page.keyboard.press('Escape')
+  await expect(toggle).toBeFocused()
+  await expect(email).toBeHidden()
 })

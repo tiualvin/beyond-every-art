@@ -72,10 +72,22 @@ see "What the empty space is for" below.
 comparison tables fill the column and stop there, because the column is the
 whole track.
 
-Paragraphs are justified, with `hyphens: auto` doing the work that keeps
+On phones below 40rem, paragraphs in posts align to the start with manual
+hyphens. Long words can wrap, and a comparison table keeps its first
+column within 34vw. At wider sizes, paragraphs are justified, with `hyphens: auto` doing the work that keeps
 justification from rivering. `<html lang="en">` in the frontend layout is what
 gives the browser a language to hyphenate against; without it the property is
 inert, which is the one way this can silently stop working.
+
+**Article sections.** The compact contents control sticks within the body
+and leaves before the author card. Three addressable sections are enough
+to show it. It uses the server list initially, then reads actual rendered
+heading IDs so a block can allocate its own anchors without breaking later
+links. The counter shows the current section, not time spent reading.
+The desktop rail keeps its original list and ad positions. Where that list
+is present, the compact control waits until the reader scrolls past the
+opening of the body, leaving the first paragraph in place. Neither the
+reading time nor the interactive section list appears on restricted teasers.
 
 **Rail — 300px, from 1280.** A contents list in flow at the top, then a sticky
 pair: the square ad unit, and the newsletter card. The pair travels with the
@@ -340,7 +352,7 @@ first.
   which render entry rows; the author archive renders a card grid, and a
   billboard between cards is a different rule from one between rows, so it is
   left out rather than approximated.
-- **A contents list on every article.** `extractHeadings` stops at the first
+- **A complete server-rendered contents list on every article.** `extractHeadings` stops at the first
   block node. Anchors come from a stateful allocator the renderer shares
   between the body's headings and any block that emits one, so past a block
   this list could hand back an anchor that is off by a suffix. What it returns
