@@ -15,7 +15,7 @@
       "package": "com.beyondeveryart.dapple",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#29232F"
+        "backgroundColor": "#987DA1"
       }
     }
   }
