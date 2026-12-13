@@ -3,8 +3,13 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 
 import { ArticleContext } from './article-tracking'
+import { observeFill, type AdOutcome } from '@/lib/ads/observe-fill'
 import { observeSlot } from '@/lib/analytics/visibility'
-import { reportArticle, reportAdSlot } from '@/lib/analytics/events'
+import {
+  reportArticle,
+  reportAdSlot,
+  reportAdResolution,
+} from '@/lib/analytics/events'
 import {
   AD_SLOTS,
   minViewportWidth,
@@ -64,31 +69,10 @@ declare global {
  * unless something else goes in it. `children` is that something, rendered by
  * the server and revealed only once the slot is known to be empty.
  *
- * Two signals, because one of them is missing in the case that matters most.
- * Google sets `data-ad-status` on the `<ins>`, which settles it when the tag
- * ran. When a blocker stopped the loader the attribute never arrives at all,
- * and that is the single most common reason a slot is blank — so a timeout
- * inspects the iframe. Inline slots look for a visible creative because
- * the provider can insert a hidden or zero-size frame before it fills.
+ * A retained iframe on an explicitly unfilled unit can be empty even at
+ * full size. Only a confirmed fill qualifies for the visibility event.
  */
-/** What the slot turned out to hold, once anything is known about it. */
-type Fill = 'pending' | 'filled' | 'unfilled'
-
-/** How long to wait for a tag that may never answer, after asking it to fill. */
-const SETTLE_MS = 3000
-
-/** An iframe with no visible viewport is still a placeholder. */
-function hasVisibleFrame(unit: HTMLModElement): boolean {
-  return [...unit.querySelectorAll('iframe')].some((frame) => {
-    if (frame.clientWidth === 0 || frame.clientHeight === 0) return false
-    const { width, height } = frame.getBoundingClientRect()
-    return (
-      width > 0 &&
-      height > 0 &&
-      getComputedStyle(frame).visibility === 'visible'
-    )
-  })
-}
+type Fill = 'pending' | AdOutcome
 
 export function AdUnit({
   placement,
@@ -107,6 +91,8 @@ export function AdUnit({
   const ref = useRef<HTMLModElement>(null)
   const pushed = useRef(false)
   const reported = useRef(false)
+  const pushFailed = useRef(false)
+  const resolved = useRef(false)
   const [fill, setFill] = useState<Fill>('pending')
   // Whether Google has been asked to fill this slot. Nothing is known about a
   // slot before then, so nothing is settled or reported: `rail-1` below its
@@ -133,8 +119,8 @@ export function AdUnit({
       try {
         ;(window.adsbygoogle = window.adsbygoogle ?? []).push({})
       } catch {
-        // A blocked or absent loader is the normal case here, not a failure:
-        // the reservation below is what keeps the rail whole without one.
+        // No retries on a claimed unit. Keep errors out of demand reports.
+        pushFailed.current = true
       }
       // Asked either way. A push that threw is the blocked loader, which is
       // the slot most in need of settling to its fallback.
@@ -193,95 +179,27 @@ export function AdUnit({
   useEffect(() => {
     const unit = ref.current
     if (!unit || !requested) return
-    const observedSlot =
-      SLOT_SIZES[placement].kind !== 'fixed' ? unit.parentElement : null
-    let timedOut = false
-
-    const settle = (
-      next: Exclude<Fill, 'pending'>,
-      source: 'provider' | 'timeout' = 'provider',
-    ) => {
-      setFill(next)
-      if (reported.current) return
-      reported.current = true
-      reportAdSlot(placement, next, {
-        ...metrics,
-        ...(inlinePosition ? { inline_position: inlinePosition } : {}),
-        fill_source: source,
-      })
-    }
-
-    // Deliberately not latched. The timeout below guesses `unfilled` when the
-    // tag has said nothing, and a tag that was merely slow can still answer
-    // afterwards — at which point the fallback is sitting over a real ad,
-    // which is both a wasted impression and something an ad network would
-    // rightly object to. So Google's word always wins, whenever it arrives.
-    const updateHouse = (status: string | null) => {
-      if (!observedSlot) return
-      const empty =
-        (status === 'unfilled' || (!status && timedOut)) &&
-        !hasVisibleFrame(unit)
-      // Write to our wrapper in the observer, before the browser paints a
-      // newly inserted ad frame. React's fill state still drives reporting.
-      observedSlot.toggleAttribute('data-inline-house', empty)
-    }
-
-    const read = () => {
-      const status = unit.getAttribute('data-ad-status')
-      updateHouse(status)
-      if (status === 'filled' || status === 'unfilled') {
-        settle(status)
-        return true
-      }
-      return false
-    }
-
-    const resize =
-      observedSlot && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() =>
-            updateHouse(unit.getAttribute('data-ad-status')),
-          )
-        : null
-    const watchFrames = () => {
-      if (!resize) return
-      resize.disconnect()
-      for (const frame of unit.querySelectorAll('iframe')) resize.observe(frame)
-    }
-    const observer = new MutationObserver((records) => {
-      if (records.some((record) => record.type === 'childList')) watchFrames()
-      read()
-    })
-    observer.observe(unit, {
-      attributes: true,
-      attributeFilter: observedSlot
-        ? ['data-ad-status', 'style', 'class', 'hidden']
-        : ['data-ad-status'],
-      childList: Boolean(observedSlot),
-      subtree: Boolean(observedSlot),
-    })
-    watchFrames()
-    // An `<ins>` claimed on an earlier mount may have answered already, and
-    // the observer only hears changes.
-    read()
-
-    // If an observed slot still has no status, settle using the same visibility
-    // check as the house band. Keep the existing inference for other slots
-    // and for provider-owned states such as unfill-optimized.
-    const timer = window.setTimeout(() => {
-      timedOut = true
-      if (read()) return
-      const hasCreative =
-        observedSlot && !unit.getAttribute('data-ad-status')
-          ? hasVisibleFrame(unit)
-          : Boolean(unit.querySelector('iframe'))
-      settle(hasCreative ? 'filled' : 'unfilled', 'timeout')
-    }, SETTLE_MS)
-    return () => {
-      observer.disconnect()
-      resize?.disconnect()
-      window.clearTimeout(timer)
-      observedSlot?.removeAttribute('data-inline-house')
-    }
+    return observeFill(
+      unit,
+      (next, source) => {
+        setFill(next)
+        const details = {
+          ...metrics,
+          ...(inlinePosition ? { inline_position: inlinePosition } : {}),
+          fill_source: source,
+        }
+        if (!reported.current) {
+          reported.current = true
+          resolved.current = source === 'provider'
+          reportAdSlot(placement, next, { ...details })
+        } else if (!resolved.current && source === 'provider') {
+          // One separate correction after a timeout, never another request.
+          resolved.current = true
+          reportAdResolution(placement, next, details)
+        }
+      },
+      pushFailed.current,
+    )
   }, [placement, requested, metrics, inlinePosition])
 
   useEffect(() => {

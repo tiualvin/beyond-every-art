@@ -72,7 +72,7 @@ async function settledRequests(page: Page) {
   const count = await visible.count()
   expect(count).toBeGreaterThan(0)
   await expect(
-    page.locator('.ad-slot[data-fill="unfilled"]:visible'),
+    page.locator('.ad-slot[data-fill="unknown"]:visible'),
   ).toHaveCount(count)
   const pushes = await page.evaluate(() => window.adsbygoogle?.length ?? 0)
   expect(pushes).toBe(count)

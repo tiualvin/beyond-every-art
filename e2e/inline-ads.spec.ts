@@ -104,10 +104,18 @@ test('a rich text slot on mobile shows its fallback and yields to a late ad', as
   await expect(slot.getByText('Advertisement', { exact: true })).toBeHidden()
   expect(await layout(slot)).toEqual(initial)
 
-  // AdSense can reveal the existing iframe before updating its status.
+  // A no-fill can retain a full-size blank iframe, even with display:block.
   await slot.locator('ins').evaluate((unit) => {
     unit.style.display = 'block'
   })
+  await expect(slot.getByTitle('Simulated advertisement')).toBeHidden()
+  await expect(promoted).toBeVisible()
+  expect(await layout(slot)).toEqual(initial)
+
+  // If the provider clears that answer a live frame has priority again.
+  await slot
+    .locator('ins')
+    .evaluate((unit) => unit.removeAttribute('data-ad-status'))
   await expect(slot.getByTitle('Simulated advertisement')).toBeVisible()
   await expect(fallback).toBeHidden()
   expect(await layout(slot)).toEqual(initial)
@@ -178,13 +186,13 @@ test('a localized slot with no related articles settles when the loader is block
   const first = slots.first()
   const second = slots.nth(1)
 
-  // A zero-height iframe already present at the deadline is still unfilled.
+  // A zero-height iframe already present at the deadline is still an unknown response.
   await expect(second).toHaveAttribute('data-fill', 'pending')
   await providerUpdate(second, null, 0)
   await expectBorderOnlyFrame(second.getByTitle('Simulated advertisement'))
 
   for (const slot of reservations) {
-    await expect(slot).toHaveAttribute('data-fill', 'unfilled')
+    await expect(slot).toHaveAttribute('data-fill', 'unknown')
     await expect(slot.locator('ins')).not.toHaveAttribute('data-ad-status')
     const fallback = slot.locator('.ad-slot__fallback')
     await expect(fallback.getByRole('link')).toBeVisible()

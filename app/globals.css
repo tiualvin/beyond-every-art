@@ -4442,7 +4442,7 @@ ol.feature-list__items .feature-list__title::before {
 
    `min-height` is no longer a reservation for an empty box; it is the defence
    against a *mid-view* collapse. Google marks an unsold impression
-   `data-adsbygoogle-status="unfilled"` and hides the `<ins>`, and a slot that
+   `data-ad-status="unfilled"` and may hide the `<ins>`, and a slot that
    vanished under the reader's cursor would drag the whole sticky group up by
    the 250px it was holding. §8 is explicit that an unfilled slot may collapse only on a
    subsequent navigation, never mid-view, and this is what holds it.
@@ -4469,6 +4469,7 @@ ol.feature-list__items .feature-list__title::before {
    fills this one, whatever has or has not been done to the unit. */
 .rail__slot > .ad-slot {
   flex-grow: 1;
+  min-height: calc(250px + 0.98rem);
 }
 
 /* Google's snippet styles the unit `display: inline-block`, which puts it on a
@@ -4525,11 +4526,9 @@ ol.feature-list__items .feature-list__title::before {
 }
 
 .billboard > [data-inline-house] + .billboard__promo {
+  /* Match the positioned slot so the visible story receives the tap. */
+  position: relative;
   display: grid;
-}
-
-.billboard > [data-inline-house][data-has-fallback='true'] .ad-slot__label {
-  visibility: hidden;
 }
 
 /* The billboards' house content, when no ad is served. The same idea as the
@@ -4652,60 +4651,32 @@ ol.feature-list__items .feature-list__title::before {
   display: none;
 }
 
-/* The fallback is laid over the slot rather than swapped into it, and that is
-   the whole trick. Google's snippet puts `display: inline-block` in the `<ins>`
-   element's own `style` attribute, which beats any rule here — so hiding the
-   empty unit takes `!important`, and a stylesheet arguing with a third party's
-   inline styles is a fight that gets lost the next time they change it. The
-   first version of this did exactly that, silently failed to hide anything, and
-   made the group 893px against an 800px cap: the newsletter button scrolled out
-   of reach, which is the one thing the ladder above exists to prevent.
+/* Google's explicit no-fill may still be a full-size blank iframe.
+   Only suppress that state, and only when we have a replacement.
+   See https://support.google.com/adsense/answer/10762946. The outer
+   reservation keeps its height. A status change restores Google immediately. */
+.ad-slot[data-has-fallback='true']
+  > ins.adsbygoogle[data-ad-status='unfilled'] {
+  display: none !important;
+}
 
-   Absolutely positioned over the unit instead, the box is the same height in
-   both states, so nothing moves whether an ad arrives or not. There is nothing
-   underneath to obscure: an unfilled `<ins>` renders nothing at all. */
-.ad-slot[data-inline-house] .ad-slot__fallback,
-.ad-slot[data-fill='unfilled'] .ad-slot__fallback {
+.ad-slot[data-inline-house] > .ad-slot__fallback {
   display: flex;
   position: absolute;
   inset: 0;
 }
 
-/* `visibility`, not `display`. "Advertisement" over the house promo would be a
-   claim about our own content that is not true, and the sort of thing an ad
-   network is entitled to take a dim view of — but removing the label from the
-   flow would shorten the box by 22px at the moment the fallback appears, which
-   is a layout shift under the reader for the sake of a word.
-
-   Gated on `data-has-fallback`, because the label goes only where house
-   content replaced it. A slot with nothing to show keeps its cap: an empty box
-   that says it is an advertisement is the honest minimum, and the alternative
-   is an unlabelled blank. `AdUnit` observes every slot for coverage now, so
-   `data-fill` can be `unfilled` on one with no children. */
-.ad-slot[data-inline-house][data-has-fallback='true'] .ad-slot__label,
-.ad-slot[data-fill='unfilled'][data-has-fallback='true'] .ad-slot__label {
+.ad-slot[data-inline-house][data-has-fallback='true'] > .ad-slot__label {
   visibility: hidden;
 }
 
-/* Inline presentation follows the live provider DOM. Coverage can already
-   have settled while a late iframe or an AdSense optimization is arriving. */
-.ad-slot[data-placement^='article-inline']:not([data-inline-house])
-  .ad-slot__fallback {
+/* Guard the paint in which a late answer arrives, even before the
+   mutation observer clears the empty presentation. */
+.ad-slot:has(> ins[data-ad-status]:not([data-ad-status='unfilled']))
+  > .ad-slot__fallback,
+.ad-slot:has(> ins[data-ad-status]:not([data-ad-status='unfilled']))
+  + .billboard__promo {
   display: none;
-}
-
-.ad-slot[data-placement^='article-inline']:not([data-inline-house])
-  .ad-slot__label {
-  visibility: visible;
-}
-
-.ad-slot[data-placement^='article-inline']
-  > .adsbygoogle:is(
-    [data-ad-status='filled'],
-    [data-ad-status='unfill-optimized']
-  )
-  + .ad-slot__fallback {
-  visibility: hidden;
 }
 
 /* Quieter than the newsletter card directly beneath it, on purpose: that one

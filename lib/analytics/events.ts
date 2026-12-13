@@ -19,11 +19,12 @@
 // signal — which placement fills better, and in which country — not an
 // absolute fill rate.
 
+import type { AdOutcome, AdSource } from '@/lib/ads/observe-fill'
 import type { ArticleMetrics } from '@/lib/ads/inline-test'
 import type { AnalyticsTag } from './tag'
 
 /** What a slot turned out to hold, once anything is known about it. */
-export type AdSlotFill = 'filled' | 'unfilled'
+export type AdSlotFill = AdOutcome
 
 /** The GA4 event name. One name, two parameters, so no report is a lookup. */
 export const AD_SLOT_EVENT = 'ad_slot'
@@ -85,7 +86,7 @@ export function sendAdSlot(
 
 export type SlotDetails = Partial<ArticleMetrics> & {
   inline_position?: number
-  fill_source?: 'provider' | 'timeout'
+  fill_source?: AdSource
 }
 
 export type ArticleEvent =
@@ -96,7 +97,7 @@ export type ArticleEvent =
 
 export function sendEvent(
   target: TagTarget,
-  name: ArticleEvent | typeof AD_SLOT_EVENT,
+  name: ArticleEvent | typeof AD_SLOT_EVENT | 'ad_slot_resolution',
   params: Record<string, string | number>,
 ) {
   if (target.tag === ('gtm' satisfies AnalyticsTag['kind'])) {
@@ -126,6 +127,14 @@ export function reportAdSlot(
   details: SlotDetails,
 ) {
   sendAdSlot(pageTarget(), placement, fill, details)
+}
+
+export function reportAdResolution(
+  placement: string,
+  fill: AdSlotFill,
+  details: SlotDetails,
+) {
+  sendEvent(pageTarget(), 'ad_slot_resolution', { placement, fill, ...details })
 }
 
 export function reportArticle(
