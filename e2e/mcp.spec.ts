@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
+import { LOCALE_CODES, PREFIXED_LOCALES } from '../lib/i18n/locales'
 import { fixtures } from './fixtures'
 
 // The MCP endpoint, over the wire.
@@ -165,6 +166,29 @@ test.describe('MCP endpoint', () => {
           },
         )
         expect(translation.title).toBe(title)
+        expect(saved.preview).toContain(`locale=${locale}`)
+        const revision = await callToolJson(
+          request,
+          key,
+          'updateArticleMarkdown',
+          {
+            id: String(post.id),
+            locale,
+            markdown: body + ' …',
+          },
+        )
+        expect(revision.preview).toContain(`locale=${locale}`)
+        expect(revision.status).toBe('draft')
+        expect(
+          await callToolJson(request, key, 'readArticleMarkdown', {
+            id: String(post.id),
+            locale,
+          }),
+        ).toMatchObject({
+          title,
+          markdown: expect.stringContaining(body + ' …'),
+        })
+
         expect(
           await callToolJson(request, key, 'readArticleMarkdown', {
             slug: englishSlug,
@@ -245,6 +269,38 @@ test.describe('MCP endpoint', () => {
         }
       )?.tools ?? []
     const tools = descriptors.map((tool) => tool.name)
+
+    // Test what a client discovers over MCP, including newly added languages.
+    for (const name of [
+      'draftArticle',
+      'readArticleMarkdown',
+      'updateArticleMarkdown',
+      'setFAQBlock',
+      'setKeyFactsBlock',
+      'setTableBlock',
+      'convertLegacyArticle',
+      'readLegacyHtml',
+      'editLegacyHtml',
+      'listArticleVersions',
+      'readArticleVersion',
+      'publishArticle',
+      'getMissingFeaturedImages',
+      'saveTranslation',
+    ]) {
+      expect(
+        descriptors.find((tool) => tool.name === name),
+        name,
+      ).toMatchObject({
+        inputSchema: {
+          properties: {
+            locale: {
+              enum:
+                name === 'saveTranslation' ? PREFIXED_LOCALES : LOCALE_CODES,
+            },
+          },
+        },
+      })
+    }
 
     expect(
       descriptors.find((tool) => tool.name === 'uploadGeneratedImage'),

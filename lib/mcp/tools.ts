@@ -325,6 +325,15 @@ async function refuseUnlessWritable(
   }
 }
 
+// Keep every post edit on the same edition when opening its preview.
+function articlePreview(req: PayloadRequest, slug: unknown) {
+  return buildPreviewUrl({
+    collection: COLLECTION,
+    slug,
+    locale: requestLocale(req),
+  })
+}
+
 const targetShape = {
   id: z.string().optional().describe('Document id. Provide this or `slug`.'),
   slug: z.string().optional().describe('Document slug. Provide this or `id`.'),
@@ -772,7 +781,9 @@ const articleTools: McpTool[] = [
     description:
       'Create a new article as a draft, with its body written in Markdown. ' +
       'The body is converted to the editor format server-side. Never publishes: ' +
-      'the result is always a draft for a person to review and publish.',
+      'the result is always a draft for a person to review and publish. ' +
+      'To translate an existing post, use `saveTranslation` with its id. ' +
+      'This tool always creates a separate post.',
     handler: async (args: Record<string, unknown>, req: PayloadRequest) => {
       const {
         authorSlugs,
@@ -1241,10 +1252,7 @@ const articleTools: McpTool[] = [
           differs(current[field], updated[field]),
         ),
         dryRun: false,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug as string,
-        }),
+        preview: articlePreview(req, updated.slug),
         status: 'draft',
         undo: replaced ? String(replaced.id) : null,
         ...(await whatReadersSee(req, id)),
@@ -1338,10 +1346,7 @@ const articleTools: McpTool[] = [
           : {}),
         blocks: { kept, removed },
         id: updated.id,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug,
-        }),
+        preview: articlePreview(req, updated.slug),
         slug: updated.slug,
         status: 'draft',
         ...(await whatReadersSee(req, updated.id)),
@@ -1442,10 +1447,7 @@ const articleTools: McpTool[] = [
       return text({
         ...described,
         dryRun: false,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug as string,
-        }),
+        preview: articlePreview(req, updated.slug),
         status: 'draft',
         ...(await whatReadersSee(req, id)),
       })
@@ -1567,10 +1569,7 @@ const articleTools: McpTool[] = [
       return text({
         ...report,
         dryRun: false,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug as string,
-        }),
+        preview: articlePreview(req, updated.slug),
         status: 'draft',
         undo: replacedVersion,
         rollback:
@@ -1647,10 +1646,7 @@ const articleTools: McpTool[] = [
           marker: result.marker,
         },
         placement: result.placement,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug,
-        }),
+        preview: articlePreview(req, updated.slug),
         removedTable: result.removedTable,
         slug: updated.slug,
         status: 'draft',
@@ -1776,10 +1772,7 @@ const articleTools: McpTool[] = [
         },
         id: updated.id,
         placement: result.placement,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug,
-        }),
+        preview: articlePreview(req, updated.slug),
         replacedSection: result.replacedSection,
         slug: updated.slug,
         status: 'draft',
@@ -1912,10 +1905,7 @@ const articleTools: McpTool[] = [
         afterHeading: result.afterHeading,
         id: updated.id,
         placement: result.placement,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug,
-        }),
+        preview: articlePreview(req, updated.slug),
         removedTable: result.removedTable,
         slug: updated.slug,
         status: 'draft',

@@ -454,7 +454,7 @@ function englishFingerprint(doc: Row): string {
 // --- saveTranslation --------------------------------------------------------
 
 const translatedLocale = z
-  .string()
+  .enum(PREFIXED_LOCALES)
   .describe(
     `The language of the translation: ${PREFIXED_LOCALES.join(', ')}. Not en — ` +
       'English is written with draftArticle and updateArticleMarkdown.',
