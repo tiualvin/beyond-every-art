@@ -173,21 +173,26 @@ addition alongside a `frame-src` entry.
 
 ## Ad-slot coverage, as a custom event
 
-The ad layer's own number is coverage: of the slots a page asks Google to fill,
-how many come back with an ad. [`../lib/analytics/events.ts`](../lib/analytics/events.ts)
-sends one GA4 event per slot when it settles.
+Use AdSense matched requests, coverage, Active View, estimated earnings and
+page RPM for commercial reporting. Compare by ad unit, country and device.
+The site sends browser diagnostics through
+[`../lib/analytics/events.ts`](../lib/analytics/events.ts). A house story,
+an optimized replacement and a timeout are never counted as confirmed fills.
 
-| Parameter   | Values                                                                        |
-| ----------- | ----------------------------------------------------------------------------- |
-| `placement` | `rail-1`, `article-inline-1/2/3`, `article-end`, `archive-inline`, `home-mid` |
-| `fill`      | `filled` or `unfilled`                                                        |
+| Parameter         | Values                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `placement`       | `rail-1`, `article-inline-1/2/3`, `article-end`, `archive-inline`, `home-mid`      |
+| `fill`            | `filled`, `unfilled`, `optimized` (Google replacement), `unknown`                  |
+| `fill_source`     | `provider`, `timeout` (no answer in three seconds), `error` (push threw)           |
+| `inline_position` | One-based body position, including separate ordinals for slots sharing the last ID |
 
-`AdUnit` already resolves both states for the fallback (`data-fill`); the event
-is that state, reported once per slot. Country, page and session come from GA4
-itself, so a report splitting `ad_slot` by `fill` and `placement`, broken down by
-country, is coverage by placement _and_ country — the two things AdSense reports
-separately and never together. GA4 shows neither parameter in a report until
-each is registered as an event-scoped custom dimension.
+Count `ad_slot` once per attempted slot. An unknown result that later receives
+an explicit provider answer can also send one `ad_slot_resolution`. Use the
+latter to break down late replies. Never add resolutions to request totals.
+For a comparable cohort, provider replies equal initial provider replies
+plus resolutions. Keep timeout and error rates separate. Tag Manager needs
+a trigger and GA4 event mapping for each event and parameter. Register the
+relevant reporting dimensions in GA4 before comparing cohorts.
 
 Three things to know before trusting it:
 
@@ -202,7 +207,7 @@ Three things to know before trusting it:
   as `data-analytics-tag`, and that decides the shape. GA4 loaded directly makes
   it a `gtag` event. Under a Tag Manager container it is a `dataLayer` push of
   `{ event: 'ad_slot', placement, fill }`, and the container needs a Custom
-  Event trigger on `ad_slot`, two Data Layer Variables, and a GA4 event tag that
+  Event trigger on `ad_slot`, matching Data Layer Variables, and a GA4 event tag that
   sends them; without that tag the push is recorded and fires nothing. The
   window is not asked which tag is present, because the consent bootstrap
   defines `gtag` on every page with a Google tag, a container included.
@@ -301,13 +306,14 @@ are `edition`, `length_band` (under 600, 600–1999, 2000+), `inline_test`,
 arms stays baseline. Exclude previews, gated teasers, baseline and sculpture
 traffic from comparisons. No text, URL or visitor ID is added by these events.
 
-| Signal               | Meaning                                                                                                           |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `article_exposure`   | First visible article view                                                                                        |
-| `article_complete`   | End of body reached in a visible tab, once per view. A jump can also reach it.                                    |
-| `article_next_click` | Next-story activation with one-based `next_position`                                                              |
-| `ad_slot`            | Existing first settlement plus `fill_source` (provider or timeout) and one-based `inline_position` for body slots |
-| `ad_slot_visible`    | A filled slot at least half in view for one continuous second in a visible tab. Diagnostic only.                  |
+| Signal               | Meaning                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| `article_exposure`   | First visible article view                                                                       |
+| `article_complete`   | End of body reached in a visible tab, once per view. A jump can also reach it.                   |
+| `article_next_click` | Next-story activation with one-based `next_position`                                             |
+| `ad_slot`            | First outcome with `fill_source` and one-based `inline_position` for body slots                  |
+| `ad_slot_resolution` | First provider reply after an unknown result, at most once per slot                              |
+| `ad_slot_visible`    | A filled slot at least half in view for one continuous second in a visible tab. Diagnostic only. |
 
 Compare arms over the same dates, split by device, country, edition and length.
 Use linked publisher earnings from the first qualifying exposure onwards per
