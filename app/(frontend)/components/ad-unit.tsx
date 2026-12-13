@@ -187,8 +187,8 @@ export function AdUnit({
   useEffect(() => {
     const unit = ref.current
     if (!unit || !requested) return
-    const inlineSlot =
-      SLOT_SIZES[placement].kind === 'fluid' ? unit.parentElement : null
+    const observedSlot =
+      SLOT_SIZES[placement].kind !== 'fixed' ? unit.parentElement : null
     let timedOut = false
 
     const settle = (next: Exclude<Fill, 'pending'>) => {
@@ -204,13 +204,13 @@ export function AdUnit({
     // which is both a wasted impression and something an ad network would
     // rightly object to. So Google's word always wins, whenever it arrives.
     const updateHouse = (status: string | null) => {
-      if (!inlineSlot) return
+      if (!observedSlot) return
       const empty =
         (status === 'unfilled' || (!status && timedOut)) &&
         !hasVisibleFrame(unit)
       // Write to our wrapper in the observer, before the browser paints a
       // newly inserted ad frame. React's fill state still drives reporting.
-      inlineSlot.toggleAttribute('data-inline-house', empty)
+      observedSlot.toggleAttribute('data-inline-house', empty)
     }
 
     const read = () => {
@@ -224,7 +224,7 @@ export function AdUnit({
     }
 
     const resize =
-      inlineSlot && typeof ResizeObserver !== 'undefined'
+      observedSlot && typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() =>
             updateHouse(unit.getAttribute('data-ad-status')),
           )
@@ -240,25 +240,25 @@ export function AdUnit({
     })
     observer.observe(unit, {
       attributes: true,
-      attributeFilter: inlineSlot
+      attributeFilter: observedSlot
         ? ['data-ad-status', 'style', 'class', 'hidden']
         : ['data-ad-status'],
-      childList: Boolean(inlineSlot),
-      subtree: Boolean(inlineSlot),
+      childList: Boolean(observedSlot),
+      subtree: Boolean(observedSlot),
     })
     watchFrames()
     // An `<ins>` claimed on an earlier mount may have answered already, and
     // the observer only hears changes.
     read()
 
-    // If an inline slot still has no status, settle using the same visibility
+    // If an observed slot still has no status, settle using the same visibility
     // check as the house band. Keep the existing inference for other slots
     // and for provider-owned states such as unfill-optimized.
     const timer = window.setTimeout(() => {
       timedOut = true
       if (read()) return
       const hasCreative =
-        inlineSlot && !unit.getAttribute('data-ad-status')
+        observedSlot && !unit.getAttribute('data-ad-status')
           ? hasVisibleFrame(unit)
           : Boolean(unit.querySelector('iframe'))
       settle(hasCreative ? 'filled' : 'unfilled')
@@ -267,7 +267,7 @@ export function AdUnit({
       observer.disconnect()
       resize?.disconnect()
       window.clearTimeout(timer)
-      inlineSlot?.removeAttribute('data-inline-house')
+      observedSlot?.removeAttribute('data-inline-house')
     }
   }, [placement, requested])
 
@@ -298,7 +298,8 @@ export function AdUnit({
             'data-full-width-responsive': 'true',
           }
 
-  return (
+  const billboard = size.kind === 'responsive'
+  const slot = (
     <div
       className="ad-slot"
       data-fill={fill}
@@ -316,7 +317,17 @@ export function AdUnit({
         data-ad-slot={AD_SLOTS[placement]}
         {...insProps}
       />
-      {children && <div className="ad-slot__fallback">{children}</div>}
+      {!billboard && children && (
+        <div className="ad-slot__fallback">{children}</div>
+      )}
+    </div>
+  )
+
+  if (!billboard) return slot
+  return (
+    <div className="billboard">
+      {slot}
+      {children && <div className="billboard__promo">{children}</div>}
     </div>
   )
 }
