@@ -240,7 +240,7 @@ test('legacy, short, and restricted articles keep their ad controls', async ({
           unit.previousElementSibling?.querySelector('p:last-of-type')
             ?.textContent,
       ),
-    ).toMatch(/^Body paragraph 4\./)
+    ).toMatch(/^Body paragraph 2\./)
 
     await page.goto(`/${fixtures.publicPost.slug}/`)
     await expect(
