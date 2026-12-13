@@ -225,7 +225,6 @@ export async function PostView({
         inlinePromos={inlinePromos}
         earlierFirstInline={earlierFirstInline}
         preview={draft}
-        alternates={alternates}
       />
       {/* `article-end`: below the author card the article renders, above
           "Read next". The block and the container are the same width the

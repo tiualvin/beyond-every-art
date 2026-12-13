@@ -1,6 +1,5 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { createElement } from 'react'
 
 import { adClientFor } from '@/lib/ads/eligibility'
 import { attributionHref } from '@/lib/content/attribution'
@@ -13,7 +12,6 @@ import type {
 } from '@/lib/content/queries'
 import { extractHeadings } from '@/lib/content/toc'
 import { formatDate } from '@/lib/format'
-import type { Alternates } from '@/lib/i18n/alternates'
 import { dictionaryFor } from '@/lib/i18n/dictionaries'
 import {
   DEFAULT_LOCALE,
@@ -25,7 +23,6 @@ import { localeAuthorPath, localeTagPath } from '@/lib/seo/site'
 
 import { ArticleRail } from './article-rail'
 import { ArticleBody } from './body'
-import { LanguageSwitcher } from './language-switcher'
 import { MembershipGate } from './membership-gate'
 import { FadeIn } from './motion/fade-in'
 import { ShareRow } from './share-row'
@@ -64,7 +61,6 @@ export function Article({
   inlinePromos = [],
   earlierFirstInline = false,
   preview = false,
-  alternates = null,
 }: {
   post: PostDetail
   /** The rail's signup picture, from `SiteSettings`. */
@@ -82,11 +78,6 @@ export function Article({
   inlinePromos?: PostCard[]
   earlierFirstInline?: boolean
   preview?: boolean
-  /**
-   * The languages this article is published in, for the switcher at the top
-   * of it. Null — every untranslated article — renders nothing.
-   */
-  alternates?: Alternates | null
 }) {
   const locale: Locale = post.locale ?? DEFAULT_LOCALE
   const t = dictionaryFor(locale)
@@ -108,62 +99,39 @@ export function Article({
   // docs/ADVERTISING.md §4.
   const adClient = adClientFor({ restricted: post.restricted })
 
-  // The header's children exactly as they were written before translations:
-  // the same values, in the same order, absent ones included. Spread into
-  // `createElement` as separate children, so they need no keys — and must not
-  // have any: a key is serialized into the RSC payload, which would change the
-  // bytes of every untranslated page.
-  /* eslint-disable react/jsx-key */
-  const headerChildren = [
-    primaryTag && (
-      <FadeIn delay={0}>
-        <Link href={localeTagPath(primaryTag.slug, locale)} className="eyebrow">
-          {primaryTag.name}
-        </Link>
-      </FadeIn>
-    ),
-    <FadeIn delay={0.08}>
-      <h1>{post.title}</h1>
-    </FadeIn>,
-    post.excerpt && (
-      <FadeIn delay={0.15}>
-        <p className="article__dek">{post.excerpt}</p>
-      </FadeIn>
-    ),
-    byline && (
-      <FadeIn delay={0.2}>
-        <p className="article__byline">{byline}</p>
-      </FadeIn>
-    ),
-    <FadeIn delay={0.26}>
-      <ShareRow title={post.title} {...localeProp(locale)} />
-    </FadeIn>,
-  ]
-  /* eslint-enable react/jsx-key */
-
   return (
     <main>
       <article className="article">
         <div className="article__shell">
           <div className="article__hero">
-            {/* `createElement` with spread children, so an article in one
-                language has exactly the header children it always had: a
-                switcher slot that rendered nothing would still leave a `null`
-                in the RSC payload, changing every untranslated page's bytes. */}
-            {createElement(
-              'header',
-              { className: 'article__header' },
-              ...(alternates
-                ? [
-                    <LanguageSwitcher
-                      key="languages"
-                      alternates={alternates}
-                      current={locale}
-                    />,
-                    ...headerChildren,
-                  ]
-                : headerChildren),
-            )}
+            <header className="article__header">
+              {primaryTag && (
+                <FadeIn delay={0}>
+                  <Link
+                    href={localeTagPath(primaryTag.slug, locale)}
+                    className="eyebrow"
+                  >
+                    {primaryTag.name}
+                  </Link>
+                </FadeIn>
+              )}
+              <FadeIn delay={0.08}>
+                <h1>{post.title}</h1>
+              </FadeIn>
+              {post.excerpt && (
+                <FadeIn delay={0.15}>
+                  <p className="article__dek">{post.excerpt}</p>
+                </FadeIn>
+              )}
+              {byline && (
+                <FadeIn delay={0.2}>
+                  <p className="article__byline">{byline}</p>
+                </FadeIn>
+              )}
+              <FadeIn delay={0.26}>
+                <ShareRow title={post.title} {...localeProp(locale)} />
+              </FadeIn>
+            </header>
 
             {/* The class is on the wrapper because that is what the grid
                 sees: `FadeIn` renders a div around the figure, and a width

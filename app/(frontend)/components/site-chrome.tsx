@@ -51,6 +51,7 @@ export function SiteChrome({
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [mounted, setMounted] = useState(false)
   const pathname = usePathname()
+  const searchRef = useRef<HTMLButtonElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => setMounted(true), [])
@@ -71,7 +72,8 @@ export function SiteChrome({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       setOverlay(null)
-      toggleRef.current?.focus()
+      const opener = overlay === 'search' ? searchRef : toggleRef
+      opener.current?.focus({ preventScroll: true })
     }
 
     document.addEventListener('keydown', onKeyDown)
@@ -96,6 +98,7 @@ export function SiteChrome({
       <div className="site-header__actions" data-ready={mounted || undefined}>
         <button
           type="button"
+          ref={searchRef}
           className="icon-button"
           // "Open search", not "Search": it opens the drawer rather than
           // running a query, and /search already has a button called Search.
@@ -153,7 +156,10 @@ export function SiteChrome({
             />
             <SearchDrawer
               open={overlay === 'search'}
-              onClose={() => setOverlay(null)}
+              onClose={() => {
+                setOverlay(null)
+                searchRef.current?.focus({ preventScroll: true })
+              }}
               t={t}
               locale={locale}
             />

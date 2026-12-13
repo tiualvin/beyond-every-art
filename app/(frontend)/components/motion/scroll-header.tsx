@@ -8,6 +8,16 @@ export function ScrollHeader({ children }: { children: React.ReactNode }) {
   const headerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    const header = headerRef.current
+    if (!header) return
+    const root = document.documentElement
+    // The mobile menu and search drawer are portalled outside the header.
+    const measure = () => {
+      root.style.setProperty('--masthead-h', header.offsetHeight + 'px')
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(header)
     const threshold = 80
 
     function onScroll() {
@@ -23,7 +33,11 @@ export function ScrollHeader({ children }: { children: React.ReactNode }) {
     }
 
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--masthead-h')
+      window.removeEventListener('scroll', onScroll)
+    }
   }, [])
 
   const isFixed = mode !== 'static'
@@ -53,7 +67,7 @@ export function ScrollHeader({ children }: { children: React.ReactNode }) {
         <div
           className="site-header__spacer"
           aria-hidden="true"
-          style={{ height: headerRef.current?.offsetHeight }}
+          style={{ height: 'var(--masthead-h)' }}
         />
       )}
     </>

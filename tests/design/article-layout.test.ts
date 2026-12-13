@@ -520,7 +520,11 @@ describe('the ad box when nothing is served', () => {
     )
     expect(unit).toContain('MutationObserver')
     expect(unit).toMatch(/attributeFilter:[\s\S]*?\['data-ad-status'/)
-    expect(unit).toContain('childList: Boolean(inlineSlot)')
+    // Both fluid and responsive placements must yield to late creatives.
+    expect(unit).toContain("SLOT_SIZES[placement].kind !== 'fixed'")
+    expect(unit).toContain('childList: Boolean(observedSlot)')
+    expect(unit).toContain('!hasVisibleFrame(unit)')
+    expect(unit).toContain('className="billboard__promo"')
     // No latch: nothing may stop the observer from reporting a later fill.
     expect(unit).not.toMatch(/settled\s*=\s*true/)
   })
