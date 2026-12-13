@@ -15,6 +15,13 @@ import type { Artwork } from './artwork'
 import { continuePage, filters, galleryPages, isStarted } from './catalog'
 import type { Gallery, Sort } from './catalog'
 import { ArtworkPreview } from './Drawing'
+import {
+  androidHeroGap,
+  androidSearchHeight,
+  columnGap,
+  coverCaption,
+  galleryLayout,
+} from './galleryLayout'
 import type { Project, Projects } from './model'
 import { android, headline } from './theme'
 import { Material, Option, rim, Sheet, useDapple } from './ui'
@@ -27,6 +34,7 @@ export type GallerySelection = {
 
 export type GalleryProps = {
   width: number
+  height: number
   tab: Gallery
   projects: Projects
   onChange: (id: string, values: Partial<Project>) => void
@@ -164,6 +172,7 @@ function Card({
   project,
   tab,
   width,
+  height,
   showCollection,
   onOpen,
   onOptions,
@@ -173,6 +182,7 @@ function Card({
   project: Project
   tab: Gallery
   width: number
+  height: number
   showCollection: boolean
   onOpen: () => void
   onOptions: () => void
@@ -182,7 +192,6 @@ function Card({
   const library = tab === 'Library'
   const favorite = tab === 'Favorites'
   const title = showCollection ? (page.collection ?? page.title) : page.title
-  const height = width * (library ? 0.91 : favorite ? 1.22 : 1.17)
   return (
     <View style={{ width }}>
       <Pressable
@@ -253,6 +262,7 @@ export function GalleryView({
   tab,
   projects,
   width,
+  height,
   initial,
   onChange,
   onOpen,
@@ -290,15 +300,14 @@ export function GalleryView({
     if (collection)
       collections.set(collection, (collections.get(collection) ?? 0) + 1)
   }
-  const columns =
-    fontScale > 1.55 && width < 420
-      ? 1
-      : width >= 700
-        ? 4
-        : width >= 540
-          ? 3
-          : 2
-  const tileWidth = (width - (columns - 1) * 12) / columns
+  const layout = galleryLayout({
+    width,
+    height,
+    fontScale,
+    android,
+    tab,
+    hasHero: !!hero,
+  })
   const grouped = tab === 'Studio' && filter === 'Collections'
   const groups = new Map<string, Artwork[]>()
   for (const page of tiles) {
@@ -373,7 +382,7 @@ export function GalleryView({
             style={({ pressed }) => [
               styles.hero,
               {
-                height: Math.min(330, width * (android ? 0.535 : 0.684)),
+                height: layout.heroHeight,
                 boxShadow: '0px 1px 3px ' + theme.shadow,
               },
               pressed && styles.pressed,
@@ -402,7 +411,7 @@ export function GalleryView({
           styles.filters,
           {
             borderColor: theme.edge,
-            minHeight: hero ? (android ? 53 : 50) : android ? 61 : 55,
+            minHeight: layout.filterHeight,
           },
         ]}
         accessibilityRole="tablist"
@@ -445,7 +454,7 @@ export function GalleryView({
         })}
       </View>
       {Array.from(groups, ([name, items]) => (
-        <View key={name} style={{ marginTop: library ? 13 : 17 }}>
+        <View key={name} style={{ marginTop: layout.gridTop }}>
           {grouped && (
             <Text
               accessibilityRole="header"
@@ -454,14 +463,15 @@ export function GalleryView({
               {name}
             </Text>
           )}
-          <View style={[styles.grid, { rowGap: library ? 17 : 21 }]}>
+          <View style={[styles.grid, { rowGap: layout.rowGap }]}>
             {items.map((page) => (
               <Card
                 key={page.id}
                 page={page}
                 project={projects[page.id]}
                 tab={tab}
-                width={tileWidth}
+                width={layout.tileWidth}
+                height={layout.tileHeight}
                 showCollection={
                   featured &&
                   !!page.collection &&
@@ -565,7 +575,7 @@ const styles = StyleSheet.create({
   pill: {
     borderRadius: 32,
     overflow: 'hidden',
-    height: android ? 50 : 44,
+    height: android ? androidSearchHeight : 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -583,7 +593,7 @@ const styles = StyleSheet.create({
     padding: 0,
     fontSize: android ? 16 : 15,
   },
-  appearance: { width: android ? 50 : 44 },
+  appearance: { width: android ? androidSearchHeight : 44 },
   sort: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -596,7 +606,7 @@ const styles = StyleSheet.create({
   hero: {
     borderRadius: android ? 21 : 24,
     overflow: 'hidden',
-    marginTop: android ? 12 : 0,
+    marginTop: android ? androidHeroGap : 0,
   },
   resume: {
     position: 'absolute',
@@ -635,7 +645,7 @@ const styles = StyleSheet.create({
     right: 0,
   },
   filterText: { fontSize: android ? 16 : 15, lineHeight: 21 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap },
   card: { borderRadius: 17, overflow: 'hidden' },
   pressed: { opacity: 0.78 },
   title: {
@@ -646,7 +656,7 @@ const styles = StyleSheet.create({
     paddingRight: 26,
   },
   collection: { marginLeft: 2, fontSize: 13, lineHeight: 18, marginTop: 2 },
-  coverTitle: { fontSize: 16, lineHeight: 21, marginTop: 6, marginLeft: 2 },
+  coverTitle: { ...coverCaption, fontSize: 16, marginLeft: 2 },
   groupTitle: { fontSize: 22, marginBottom: 10 },
   more: {
     position: 'absolute',

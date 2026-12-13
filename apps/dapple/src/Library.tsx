@@ -113,7 +113,7 @@ function TabBar({ tab, onTab }: Navigation) {
 export type LibraryPosition = GallerySelection & { offset: number }
 
 type LibraryProps = Navigation &
-  Omit<GalleryProps, 'tab' | 'width' | 'initial' | 'onOpen'> & {
+  Omit<GalleryProps, 'tab' | 'width' | 'height' | 'initial' | 'onOpen'> & {
     initial?: LibraryPosition
     onOpen: (artwork: Artwork, position: LibraryPosition) => void
   }
@@ -127,9 +127,11 @@ export function Library({
 }: LibraryProps) {
   const { theme } = useDapple()
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
   const available = Math.min(820, width - insets.left - insets.right)
-  const [barHeight, setBarHeight] = useState(94)
+  const [barHeight, setBarHeight] = useState(
+    styles.bar.minHeight + Math.max(android ? 0 : 10, insets.bottom),
+  )
   const scroll = useRef<ScrollViewInstance>(null)
   const offset = useRef(initial?.offset ?? 0)
   const restore = useRef(initial?.offset)
@@ -183,6 +185,7 @@ export function Library({
               {...gallery}
               tab={tab}
               width={available - 32}
+              height={height - top - barHeight}
               initial={initial}
               onOpen={(artwork, selection) =>
                 onOpen(artwork, { ...selection, offset: offset.current })
