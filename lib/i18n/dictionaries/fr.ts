@@ -116,6 +116,11 @@ export const fr: Dictionary = {
     moreFromJournal: 'Dans la revue',
   },
   blocks: {
+    hex: {
+      copy: 'Copier le code',
+      copied: 'Copié',
+      manual: 'Sélectionnez le code et copiez-le manuellement.',
+    },
     faqHeading: 'Questions fréquentes',
     comparisonTable: 'Tableau comparatif',
     keyTakeaways: 'À retenir',

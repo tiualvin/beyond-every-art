@@ -123,6 +123,11 @@ export const id: Dictionary = {
     moreFromJournal: 'Lainnya dari jurnal',
   },
   blocks: {
+    hex: {
+      copy: 'Salin hex',
+      copied: 'Tersalin',
+      manual: 'Pilih kode dan salin secara manual.',
+    },
     faqHeading: 'Pertanyaan yang sering diajukan',
     comparisonTable: 'Tabel perbandingan',
     keyTakeaways: 'Poin penting',

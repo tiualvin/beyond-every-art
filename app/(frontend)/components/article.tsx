@@ -156,6 +156,7 @@ export function Article({
               )}
               <ArticleBody
                 body={post.body}
+                allowStudies={!post.restricted && !preview}
                 className={post.restricted ? 'prose prose--teaser' : 'prose'}
                 preview={preview}
                 adClient={adClient}
