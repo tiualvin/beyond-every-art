@@ -4872,6 +4872,45 @@ ol.feature-list__items .feature-list__title::before {
   width: 100%;
 }
 
+.inline-promo__copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inline-promo__image {
+  display: block;
+  position: relative;
+  height: 5.25rem;
+  margin-bottom: 0.65rem;
+  overflow: hidden;
+}
+
+.inline-promo__image img {
+  margin: 0;
+}
+
+@media (min-width: 36.01rem) {
+  .inline-promo__item:has(.inline-promo__image) {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .inline-promo__image {
+    height: 10rem;
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 36rem) {
+  .inline-promo__image + .inline-promo__copy .inline-promo__excerpt {
+    display: none;
+  }
+}
+
 /* `.prose a` underlines every link in a body and paints it burgundy. On a
    promo that lands under the headline and the standfirst alike and reads as
    damage, the same way it did on `.bookmark`. */
@@ -4921,6 +4960,9 @@ ol.feature-list__items .feature-list__title::before {
 }
 
 .inline-promo__meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-top: 0.7rem;
   font-size: 0.78rem;
   line-height: 1.35;
