@@ -32,45 +32,10 @@ declare global {
  * loader would break the moment a second unit appeared. This component renders
  * the `<ins>` and asks the already-loaded tag to fill it.
  *
- * Four things about that request are deliberate:
- *
- * **It is deferred to idle.** `docs/ADVERTISING.md` §8 excludes any unit above
- * the featured image because the image is the LCP element and anything above
- * it competes for the same network. The rail unit is beside the image rather
- * than above it, which is the same network — so the fill is pushed to the
- * first idle callback, with a 2s timeout so a busy page still fills it. This
- * is one of the few places where the UX-friendly choice is also the
- * revenue-friendly one: a unit that arrives after the article is painted has
- * better viewability, not worse.
- *
- * **It is pushed once.** `adsbygoogle.push()` throws
- * "All ins elements in the DOM with class=adsbygoogle already have ads in
- * them" if it is called twice for one `<ins>`, and React's development
- * double-invoked effects are a reliable way to get there. The ref guard and
- * the `data-adsbygoogle-status` check are both needed: the ref catches a
- * second effect in the same mount, the attribute catches a remount over an
- * `<ins>` the tag has already claimed.
- *
- * **It is not asked for where it cannot be seen.** `rail-1` sits in a track
- * that is `display: none` below 1280px, which hides the box and does nothing
- * at all to this effect — so without a guard every phone that loads an article
- * requests an ad for a slot no reader will ever see. The placement carries the
- * breakpoint (`minViewportWidth`) and the push waits on a `matchMedia` that
- * keeps listening, so a window dragged wider still fills.
- *
- * **It is not refreshed.** The rail unit sits in a sticky group and is in view
- * for most of an article, which is the classic case for refresh and the
- * classic way to turn a rail into a nuisance. One impression, high
- * viewability, no reload — §8's rule, and there is no timer here to break it.
- *
- * **It knows whether it filled, and says so.** An ad network declines
- * impressions routinely — no demand, no consent, a blocker — and the slot
- * holds its reserved height either way, so a reader gets a labelled empty box
- * unless something else goes in it. `children` is that something, rendered by
- * the server and revealed only once the slot is known to be empty.
- *
- * A retained iframe on an explicitly unfilled unit can be empty even at
- * full size. Only a confirmed fill qualifies for the visibility event.
+ * Each visible placement gets one request, even across resizes and
+ * Strict Mode effects. Keep the sticky rail out of the provider queue on
+ * phones. A generic push can otherwise find its hidden tag before the next
+ * responsive unit. Never refresh a sticky unit.
  */
 type Fill = 'pending' | AdOutcome
 
@@ -104,78 +69,79 @@ export function AdUnit({
   // "Advertisement" cap, where one with house content replaces it.
   const hasFallback = Boolean(children)
 
+  const min = minViewportWidth(placement)
+  const [wide, setWide] = useState(false)
+  const enabled = min === null || wide || requested
+
+  useEffect(() => {
+    if (min === null || requested) return
+    const query = window.matchMedia(`(min-width: ${min}px)`)
+    const onChange = () => setWide(query.matches)
+    query.addEventListener('change', onChange)
+    onChange()
+    return () => query.removeEventListener('change', onChange)
+  }, [min, requested])
+
   useEffect(() => {
     const unit = ref.current
-    if (!unit || pushed.current) return
-    // Already claimed by the tag, so it was asked on an earlier mount.
+    const box = unit?.parentElement
+    if (!enabled || !unit || !box || pushed.current) return
     if (unit.dataset.adsbygoogleStatus) {
       setRequested(true)
       return
     }
 
+    let idle: number | undefined
+    let timer: number | undefined
+    let resize: ResizeObserver | undefined
+    const ready = () =>
+      box.clientWidth > 0 &&
+      (min === null || window.matchMedia(`(min-width: ${min}px)`).matches)
+
     const fill = () => {
-      if (pushed.current) return
+      idle = timer = undefined
+      if (pushed.current || !ready()) return
+      resize?.disconnect()
       pushed.current = true
       try {
         ;(window.adsbygoogle = window.adsbygoogle ?? []).push({})
       } catch {
-        // No retries on a claimed unit. Keep errors out of demand reports.
         pushFailed.current = true
       }
-      // Asked either way. A push that threw is the blocked loader, which is
-      // the slot most in need of settling to its fallback.
       setRequested(true)
     }
 
-    let idle: number | undefined
-    let timer: number | undefined
-
+    // Preserve the first paint. Bound the wait on busy pages and on
+    // browsers without requestIdleCallback, including mobile Safari.
     const schedule = () => {
+      if (
+        idle !== undefined ||
+        timer !== undefined ||
+        pushed.current ||
+        !ready()
+      )
+        return
       if (typeof window.requestIdleCallback === 'function') {
-        idle = window.requestIdleCallback(fill, { timeout: 2000 })
+        idle = window.requestIdleCallback(fill, { timeout: 750 })
       } else {
-        timer = window.setTimeout(fill, 1200)
+        timer = window.setTimeout(fill, 250)
       }
     }
-
-    // A placement its track has hidden must not ask for an ad. `display: none`
-    // stops nothing here — the component still mounts and this effect still
-    // runs — so the breakpoint the stylesheet uses is read back from
-    // `lib/ads/placements.ts` and asked directly.
-    const min = minViewportWidth(placement)
-    const query =
-      min === null ? null : window.matchMedia(`(min-width: ${min}px)`)
-
-    // Watched rather than read once: a window dragged wider, or a tablet
-    // turned landscape, brings the track back, and the unit inside it should
-    // then fill like any other. The listener is dropped on the way past so
-    // nothing can push twice.
-    const onChange = () => {
-      if (!query?.matches) return
-      query.removeEventListener('change', onChange)
-      schedule()
-    }
-
-    if (!query) schedule()
-    else if (query.matches) schedule()
-    else query.addEventListener('change', onChange)
-
+    if (typeof ResizeObserver !== 'undefined') {
+      resize = new ResizeObserver(schedule)
+      resize.observe(box)
+    } else window.addEventListener('resize', schedule)
+    schedule()
     return () => {
-      query?.removeEventListener('change', onChange)
+      resize?.disconnect()
+      window.removeEventListener('resize', schedule)
       if (idle !== undefined) window.cancelIdleCallback?.(idle)
       if (timer !== undefined) window.clearTimeout(timer)
     }
-  }, [placement])
+  }, [enabled, min, placement])
 
-  // Whether anything arrived, and what to tell analytics about it. It runs for
-  // every slot, not only the ones with a fallback, because the coverage this
-  // feeds is about all of them — a slot with nothing to show is exactly the one
-  // the ad layer most needs counted. `data-fill` still drives the label and the
-  // fallback; `reported` keeps the event to one per slot.
-  //
-  // It starts when the slot is asked for, not when it mounts. The push waits
-  // on an idle callback of up to 2s, so a clock started at mount could guess
-  // `unfilled` a second after asking — and the guess is what gets reported.
+  // Start the clock at the request. A late provider reply may resolve one
+  // unknown result without counting a second opportunity.
   useEffect(() => {
     const unit = ref.current
     if (!unit || !requested) return
@@ -261,13 +227,15 @@ export function AdUnit({
           promo below "Advertisement" would be both wrong and, since it is our
           own content, a claim we should not be making. */}
       <p className="ad-slot__label">Advertisement</p>
-      <ins
-        ref={ref}
-        className="adsbygoogle"
-        data-ad-client={client}
-        data-ad-slot={AD_SLOTS[placement]}
-        {...insProps}
-      />
+      {enabled && (
+        <ins
+          ref={ref}
+          className="adsbygoogle"
+          data-ad-client={client}
+          data-ad-slot={AD_SLOTS[placement]}
+          {...insProps}
+        />
+      )}
       {!billboard && children && (
         <div className="ad-slot__fallback">{children}</div>
       )}
