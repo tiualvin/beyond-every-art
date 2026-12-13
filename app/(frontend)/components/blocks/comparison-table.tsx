@@ -1,4 +1,6 @@
 import type { ComparisonTableData } from '@/blocks/schema'
+import { dictionaryFor, type Dictionary } from '@/lib/i18n/dictionaries'
+import { CopyHex } from './copy-hex'
 import { InlineMarkdown } from './inline-markdown'
 
 /**
@@ -37,9 +39,11 @@ export function ComparisonTable({
   data,
   id,
   fallbackLabel = 'Comparison table',
+  hexLabels = dictionaryFor('en').blocks.hex,
 }: {
   /** The table's accessible name when it has no caption, in the page's language. */
   fallbackLabel?: string
+  hexLabels?: Dictionary['blocks']['hex']
   data: ComparisonTableData
   /** Page-unique prefix for the caption's id. From the block registry. */
   id?: string
@@ -61,6 +65,14 @@ export function ComparisonTable({
   const caption = data.caption?.trim()
   if (columns.length === 0 || rows.length === 0) return null
 
+  // Require a labelled column of literal six-digit values. Keep links,
+  // Markdown and partially entered tables on the ordinary rendering path.
+  const hex = columns.findIndex(
+    (column, index) =>
+      /\b(?:hex|heks)/i.test(column.label) &&
+      rows.every((row) => /^#[0-9a-f]{6}$/i.test(row.cells[index])),
+  )
+
   const rowHeader = data.rowHeader?.trim() || ''
 
   const captionId = caption && id ? `${id}-caption` : undefined
@@ -80,7 +92,11 @@ export function ComparisonTable({
         aria-label={caption || fallbackLabel}
         tabIndex={0}
       >
-        <table className="comparison__table" aria-labelledby={captionId}>
+        <table
+          className="comparison__table"
+          aria-labelledby={captionId}
+          data-palette={hex >= 0 ? '' : undefined}
+        >
           <thead>
             <tr>
               {/* The corner cell names the row-header column when it has a
@@ -102,11 +118,28 @@ export function ComparisonTable({
             {rows.map((row, rowIndex) => (
               <tr key={row.id ?? rowIndex}>
                 <th scope="row">
-                  <InlineMarkdown source={row.label} />
+                  {hex >= 0 ? (
+                    <span className="palette-name">
+                      <span
+                        className="palette-name__chip"
+                        style={{ backgroundColor: row.cells[hex] }}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        <InlineMarkdown source={row.label} />
+                      </span>
+                    </span>
+                  ) : (
+                    <InlineMarkdown source={row.label} />
+                  )}
                 </th>
                 {row.cells.map((cell, cellIndex) => (
                   <td key={cellIndex}>
-                    <InlineMarkdown source={cell} />
+                    {cellIndex === hex ? (
+                      <CopyHex value={cell} labels={hexLabels} />
+                    ) : (
+                      <InlineMarkdown source={cell} />
+                    )}
                   </td>
                 ))}
               </tr>

@@ -3709,6 +3709,79 @@ ol.feature-list__items .feature-list__title::before {
   }
 }
 
+/* Palette rows keep the source columns, scoped headers and table scrolling.
+   The color and its exact value fit together on a narrow screen. */
+.article__text .comparison__table[data-palette] :is(th, td) {
+  vertical-align: middle;
+  padding: 0.75rem 0.55rem;
+}
+
+.palette-name {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+}
+.palette-name__chip {
+  flex: none;
+  width: 2.25rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px rgb(27 23 20 / 0.18);
+  print-color-adjust: exact;
+}
+.palette-code {
+  display: grid;
+  justify-items: start;
+  font-variant-numeric: tabular-nums;
+}
+.palette-code code {
+  font-size: 0.9rem;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.palette-code__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  color: var(--color-burgundy);
+  font: 600 0.79rem/1.3 var(--font-sans);
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 2.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+.palette-code__copy svg {
+  flex: none;
+}
+.palette-code__copy:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.palette-code__copy:disabled {
+  visibility: hidden;
+}
+.palette-code__manual {
+  font-size: 0.8rem;
+  max-width: 10rem;
+}
+@media (max-width: 39.99rem) {
+  .palette-name {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+  .article__text .comparison__table[data-palette] :is(th, td) {
+    padding-inline: 0.4rem;
+  }
+}
+@media print {
+  .palette-code__copy {
+    display: none;
+  }
+}
+
 /* --- Pull quote source ---------------------------------------------------- */
 
 .pull-quote__source {

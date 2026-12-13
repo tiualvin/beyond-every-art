@@ -370,3 +370,56 @@ describe('ComparisonTable', () => {
     expect(render(<ComparisonTable data={{ ...data, rows: [] }} />)).toBe('')
   })
 })
+
+describe('palette tables', () => {
+  const palette = {
+    caption: 'Screen approximations only.',
+    columns: [{ label: 'Approx. hex' }, { label: 'Source' }],
+    rows: ['#E4002B', '#ffffff', '#000000', '#00B2A9'].map((value, i) => ({
+      label: 'Color ' + i,
+      cells: [{ value }, { value: 'Paper and *ink*' }],
+    })),
+  }
+
+  it('pairs swatches and copy controls with raw values, keeping captions and sources', () => {
+    const html = render(<ComparisonTable data={palette} />)
+    expect(html.match(/class="palette-name__chip"/g)).toHaveLength(4)
+    for (const row of palette.rows) {
+      const hex = row.cells[0].value
+      expect(html).toContain('background-color:' + hex)
+      expect(html).toContain('Copy hex ' + hex)
+      expect(html).toContain('<code>' + hex + '</code>')
+    }
+    expect(html).toContain(palette.caption)
+    expect(html).toContain('Paper and <em>ink</em>')
+    expect(html).toContain('scope="row"')
+  })
+
+  it.each([
+    '#abc',
+    '#AABBCCDD',
+    '**#ffffff**',
+    'red',
+    '',
+    '#fff000;position:fixed',
+  ])('leaves a mixed column untouched for %s', (value) => {
+    const html = render(
+      <ComparisonTable
+        data={{
+          ...palette,
+          rows: [...palette.rows, { label: 'Extra', cells: [{ value }] }],
+        }}
+      />,
+    )
+    expect(html).not.toContain('data-palette')
+    expect(html).not.toContain('palette-name__chip')
+  })
+
+  it('does not decorate arbitrary identifiers', () => {
+    expect(
+      render(
+        <ComparisonTable data={{ ...palette, columns: [{ label: 'ID' }] }} />,
+      ),
+    ).not.toContain('data-palette')
+  })
+})
