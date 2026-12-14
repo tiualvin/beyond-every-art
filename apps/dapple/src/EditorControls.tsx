@@ -22,7 +22,6 @@ export function EditorHeader({
   onFit: () => void
 }) {
   const { theme } = useDapple()
-  const tint = theme.dark ? 'rgba(77,50,81,0.62)' : 'rgba(255,224,220,0.57)'
   return (
     <View style={[styles.header, compact && { paddingHorizontal: 4, gap: 3 }]}>
       <Pressable
@@ -36,7 +35,7 @@ export function EditorHeader({
           pressed && styles.pressed,
         ]}
       >
-        <Material tint={tint} />
+        <Material />
         <Feather
           name={android ? 'arrow-left' : 'chevron-left'}
           size={24}
@@ -44,7 +43,7 @@ export function EditorHeader({
         />
       </Pressable>
       <View style={[styles.button, styles.modes, rim(theme)]}>
-        <Material tint={tint} />
+        <Material />
         {(['Paper', 'Fixed'] as const).map((label) => {
           const movable = label === 'Paper'
           const selected = paper === movable
@@ -97,6 +96,7 @@ export function EditorHeader({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Fit paper"
+        accessibilityHint="Fit the page and hide all tools. Tap with two fingers to bring them back."
         style={({ pressed }) => [
           styles.button,
           compact ? styles.back : styles.fit,
@@ -105,7 +105,7 @@ export function EditorHeader({
         ]}
         onPress={onFit}
       >
-        <Material tint={tint} />
+        <Material />
         <Feather name="maximize" size={18} color={theme.heading} />
         {!compact && (
           <Text
@@ -222,9 +222,7 @@ export function Toolbar({
         { boxShadow: '0px 6px 18px ' + theme.shadow },
       ]}
     >
-      <Material
-        tint={theme.dark ? 'rgba(83,50,76,0.7)' : 'rgba(255,236,233,0.66)'}
-      />
+      <Material radius={android ? 28 : 40} />
       <Action title="Undo" disabled={!canUndo} onPress={onUndo}>
         <Feather name="corner-up-left" size={24} color={theme.heading} />
       </Action>
@@ -297,19 +295,19 @@ const styles = StyleSheet.create({
   modeLabel: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   sheetIcon: { transform: [{ rotate: '-15deg' }] },
   toolbar: {
-    minHeight: android ? 76 : 78,
+    minHeight: 66,
     width: '100%',
     maxWidth: 580,
     alignSelf: 'center',
     borderRadius: android ? 28 : 44,
-    padding: 7,
+    padding: 5,
     flexDirection: 'row',
     alignItems: 'stretch',
     overflow: 'hidden',
   },
   action: {
     flex: 1,
-    minHeight: 60,
+    minHeight: 54,
     borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
@@ -318,12 +316,12 @@ const styles = StyleSheet.create({
   },
   icon: {
     width: '100%',
-    height: 33,
+    height: 29,
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  sticker: { width: 32, height: 32 },
+  sticker: { width: 28, height: 28 },
   swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1 },
   actionLabel: {
     fontSize: android ? 12 : 11.5,

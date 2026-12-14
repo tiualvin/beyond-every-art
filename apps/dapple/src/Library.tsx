@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import type { ComponentRef } from 'react'
+import { BlurTargetView } from 'expo-blur'
 import {
   Image,
   Keyboard,
@@ -18,7 +20,7 @@ import type { Artwork } from './artwork'
 import type { Tab } from './model'
 import { Settings } from './Settings'
 import { android } from './theme'
-import { Material, rim, useDapple } from './ui'
+import { Backdrop, Material, rim, useDapple } from './ui'
 
 const tabs = [
   { label: 'Library', icon: require('../assets/icons/library.png') },
@@ -36,25 +38,12 @@ function TabBar({ tab, onTab }: Navigation) {
   const { theme, feedback } = useDapple()
   const { bottom } = useSafeAreaInsets()
   return (
-    <View
-      style={[
-        styles.barContainer,
-        android
-          ? { backgroundColor: theme.navigation, paddingBottom: bottom }
-          : {
-              backgroundColor: theme.base,
-              boxShadow: '0px -6px 8px 3px ' + theme.base,
-            },
-      ]}
-    >
+    <View style={styles.barContainer} pointerEvents="box-none">
       <View
         accessibilityRole="tablist"
-        style={[
-          styles.bar,
-          !android && [rim(theme), { marginBottom: Math.max(10, bottom) }],
-        ]}
+        style={[styles.bar, rim(theme), { marginBottom: Math.max(10, bottom) }]}
       >
-        {!android && <Material solid={theme.surface} />}
+        <Material radius={android ? 26 : 36} />
         {tabs.map(({ label, icon }) => {
           const selected = tab === label
           return (
@@ -130,8 +119,9 @@ export function Library({
   const { width, height } = useWindowDimensions()
   const available = Math.min(820, width - insets.left - insets.right)
   const [barHeight, setBarHeight] = useState(
-    styles.bar.minHeight + Math.max(android ? 0 : 10, insets.bottom),
+    styles.bar.minHeight + Math.max(10, insets.bottom),
   )
+  const backdrop = useRef<ComponentRef<typeof View>>(null)
   const scroll = useRef<ScrollViewInstance>(null)
   const offset = useRef(initial?.offset ?? 0)
   const restore = useRef(initial?.offset)
@@ -157,49 +147,53 @@ export function Library({
           resizeMode="stretch"
         />
       )}
-      <ScrollView
-        ref={scroll}
-        scrollEventThrottle={32}
-        onScroll={(event) => {
-          offset.current = Math.max(0, event.nativeEvent.contentOffset.y)
-        }}
-        onContentSizeChange={() => {
-          if (restore.current) {
-            scroll.current?.scrollTo({ y: restore.current, animated: false })
-            restore.current = undefined
-          }
-        }}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingTop: top, paddingBottom: barHeight + 18 },
-        ]}
-      >
-        <View style={[styles.content, { maxWidth: available }]}>
-          {tab === 'Settings' ? (
-            <Settings />
-          ) : (
-            <GalleryView
-              {...gallery}
-              tab={tab}
-              width={available - 32}
-              height={height - top - barHeight}
-              initial={initial}
-              onOpen={(artwork, selection) =>
-                onOpen(artwork, { ...selection, offset: offset.current })
-              }
-            />
-          )}
-        </View>
-      </ScrollView>
+      <BlurTargetView ref={backdrop} style={styles.screen}>
+        <ScrollView
+          ref={scroll}
+          scrollEventThrottle={32}
+          onScroll={(event) => {
+            offset.current = Math.max(0, event.nativeEvent.contentOffset.y)
+          }}
+          onContentSizeChange={() => {
+            if (restore.current) {
+              scroll.current?.scrollTo({ y: restore.current, animated: false })
+              restore.current = undefined
+            }
+          }}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: top, paddingBottom: barHeight + 18 },
+          ]}
+        >
+          <View style={[styles.content, { maxWidth: available }]}>
+            {tab === 'Settings' ? (
+              <Settings />
+            ) : (
+              <GalleryView
+                {...gallery}
+                tab={tab}
+                width={available - 32}
+                height={height - top - barHeight}
+                initial={initial}
+                onOpen={(artwork, selection) =>
+                  onOpen(artwork, { ...selection, offset: offset.current })
+                }
+              />
+            )}
+          </View>
+        </ScrollView>
+      </BlurTargetView>
       <View
         pointerEvents="box-none"
         style={[styles.bottom, { left: insets.left, right: insets.right }]}
         onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
       >
-        <TabBar tab={tab} onTab={onTab} />
+        <Backdrop.Provider value={backdrop}>
+          <TabBar tab={tab} onTab={onTab} />
+        </Backdrop.Provider>
       </View>
     </SafeAreaView>
   )
@@ -221,17 +215,17 @@ const styles = StyleSheet.create({
   barContainer: {
     width: '100%',
     alignItems: 'center',
-    paddingHorizontal: android ? 5 : 13,
+    paddingHorizontal: 13,
   },
   bar: {
     flexDirection: 'row',
     padding: android ? 5 : 4,
     gap: android ? 4 : 0,
     width: '100%',
-    minHeight: android ? 77 : 69,
+    minHeight: android ? 67 : 64,
     maxWidth: 560,
     alignItems: 'stretch',
-    borderRadius: android ? 0 : 46,
+    borderRadius: android ? 26 : 36,
     overflow: 'hidden',
   },
   tab: {
@@ -242,13 +236,13 @@ const styles = StyleSheet.create({
     borderRadius: 40,
     paddingVertical: 3,
   },
-  tabIcon: { width: 32, height: 32 },
+  tabIcon: { width: 29, height: 29 },
   iconPill: {
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
     maxWidth: 68,
-    height: android ? 33 : 32,
+    height: 30,
     borderRadius: 22,
   },
   tabText: { fontSize: 12, lineHeight: 15 },
