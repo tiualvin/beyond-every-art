@@ -125,9 +125,12 @@ export function Library({
   const scroll = useRef<ScrollViewInstance>(null)
   const offset = useRef(initial?.offset ?? 0)
   const restore = useRef(initial?.offset)
-  const top = android
-    ? Math.max(insets.top + 8, tab === 'Library' ? 45 : 42)
-    : Math.max(insets.top + 4, tab === 'Library' ? 51 : 57)
+  const compactLibrary = tab === 'Library' && width > height && height < 550
+  const top = compactLibrary
+    ? Math.max(insets.top + 8, 12)
+    : android
+      ? Math.max(insets.top + 8, tab === 'Library' ? 45 : 42)
+      : Math.max(insets.top + 4, tab === 'Library' ? 51 : 57)
 
   return (
     <SafeAreaView

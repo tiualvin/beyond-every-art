@@ -23,6 +23,22 @@ test('both reference Library layouts retain their original crops', () => {
   assert.equal(android.tileHeight, ios.tileHeight)
 })
 
+test('the featured page and filters clear the floating tabs on short, wide phones', () => {
+  for (const [width, height, android] of [
+    [874 - 2 * 62, 402 - 12 - 85, false],
+    [667, 375 - 12 - 74, false],
+    [568, 320 - 12 - 74, false],
+    [800 - 2 * 16, 360 - 32 - 92, true],
+  ]) {
+    const { heroHeight, filterHeight } = library(width, height, android)
+    const search = android ? 62 : 0
+    assert.ok(heroHeight >= (android ? 88 : 116))
+    assert.ok(search + heroHeight + filterHeight <= height)
+  }
+  // With room to spare, leave the original iPad cover crop intact.
+  assert.equal(library(820, 834 - 51 - 84).heroHeight, 330)
+})
+
 test('cutouts and three-button navigation leave both rows of titles above the dock', () => {
   for (const [width, height, android] of [
     [402, 874 - 66 - 103, false],
