@@ -15,6 +15,35 @@ import {
   defaultPreferences,
 } from '../src/preferences.ts'
 import { createProjectStore } from '../src/project.ts'
+import { paintPlan } from '../src/paintLayer.ts'
+
+test('paint layers only match the same drawing history and starter colors', () => {
+  const source = {}
+  const strokes = Array.from({ length: 20 }, (_, i) => ({
+    color: '#772233',
+    brush: 'Ink',
+    opacity: 1,
+    size: 12,
+    points: [{ x: i, y: 12 }],
+    erase: i === 5,
+  }))
+  assert.equal(paintPlan(strokes.slice(0, 8), source, null).next, 0)
+  const { next } = paintPlan(strokes, source, null)
+  assert.equal(next, 18)
+  const cached = { source, count: next, last: strokes[next - 1], bitmap: {} }
+  const plan = (marks) => paintPlan(marks, source, cached)
+  assert.deepEqual(plan(strokes), { layer: cached, next: 0 })
+  assert.equal(plan(strokes.slice(0, next)).layer, cached)
+  assert.equal(plan(strokes.slice(0, next - 1)).layer, null)
+  assert.equal(paintPlan(strokes, null, cached).layer, null)
+  assert.equal(paintPlan(strokes, {}, cached).layer, null)
+
+  const branched = strokes.slice()
+  branched[next - 1] = { ...cached.last, color: '#CC8844' }
+  assert.deepEqual(plan(branched), { layer: null, next })
+  const longer = [...strokes, ...strokes.slice(0, 6)]
+  assert.deepEqual(plan(longer), { layer: cached, next: 24 })
+})
 
 test('pressure, contact spread and a pause each widen a mark, with one pulse per firm press', () => {
   for (const value of [0, -1, null, undefined, Infinity, NaN])

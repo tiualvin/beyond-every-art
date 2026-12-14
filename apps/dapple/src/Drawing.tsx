@@ -1,10 +1,11 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { Image as NativeImage, StyleSheet, View } from 'react-native'
 import {
   Box,
   BoxShadow,
   Canvas,
   ColorMatrix,
+  drawAsPicture,
   FilterMode,
   Group,
   Image,
@@ -18,7 +19,8 @@ import {
 } from '@shopify/react-native-skia'
 
 import type { Artwork, LineDrawing, Region } from './artwork'
-import type { SkPath } from '@shopify/react-native-skia'
+import type { SkImage, SkPath } from '@shopify/react-native-skia'
+import { paintPlan, type PaintLayer } from './paintLayer'
 import { regionAt } from './regions'
 import { inkMatrix, inset, widths } from './ink'
 import { BrushStroke } from './BrushStroke'
@@ -102,6 +104,82 @@ function artBounds(artwork: Artwork) {
   return rect(0, 0, PAPER_WIDTH, PAPER_HEIGHT)
 }
 
+function paint(
+  artwork: Artwork,
+  source: SkImage | null,
+  strokes: Stroke[],
+  layer: PaintLayer | null,
+  end = strokes.length,
+) {
+  const start = layer?.count ?? 0
+  const height = 'image' in artwork ? artwork.paperHeight : PAPER_HEIGHT
+  const image = layer?.bitmap ?? source
+  return (
+    <>
+      {image && (
+        <Image
+          image={image}
+          rect={layer ? rect(0, 0, PAPER_WIDTH, height) : artBounds(artwork)}
+          sampling={sampling}
+          fit="fill"
+        />
+      )}
+      {strokes.slice(start, end).map((stroke, index) => (
+        <PageStroke key={start + index} artwork={artwork} stroke={stroke} />
+      ))}
+    </>
+  )
+}
+
+// Replaying every textured and blurred mark on every pen event makes long
+// sessions expensive. Keep just one high-resolution layer in paper space for
+// the active editor. Printed lines, new marks and the undo history stay live.
+function usePaintLayer(
+  artwork: Artwork,
+  source: SkImage | null,
+  strokes: Stroke[],
+  idle: boolean,
+) {
+  const [previous, setPrevious] = useState<PaintLayer | null>(null)
+  const { layer, next } = paintPlan(strokes, source, previous)
+  useEffect(() => {
+    if (!idle || !next) return
+    let cancelled = false
+    async function prepare() {
+      const picture = await drawAsPicture(
+        paint(artwork, source, strokes, layer, next),
+      )
+      const scale = 4
+      const height = 'image' in artwork ? artwork.paperHeight : PAPER_HEIGHT
+      let surface
+      try {
+        if (cancelled) return
+        surface = Skia.Surface.Make(PAPER_WIDTH * scale, height * scale)
+        if (!surface) return
+        const canvas = surface.getCanvas()
+        canvas.clear(Skia.Color('transparent'))
+        canvas.scale(scale, scale)
+        canvas.drawPicture(picture)
+        surface.flush()
+        const bitmap = surface.makeImageSnapshot()
+        setPrevious({ source, count: next, last: strokes[next - 1], bitmap })
+      } finally {
+        surface?.dispose()
+        picture.dispose()
+      }
+    }
+    const timer = setTimeout(() => {
+      // If a surface can't be allocated, keep drawing the original strokes.
+      void prepare().catch(() => undefined)
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [artwork, idle, layer, next, source, strokes])
+  return layer
+}
+
 const PageContent = memo(function PageContent({
   artwork,
   project,
@@ -121,7 +199,20 @@ const PageContent = memo(function PageContent({
   const radius = 'image' in artwork && artwork.paperHeight === 420 ? 32 : 10
   const clip = 'image' in artwork ? rrect(bounds, radius, radius) : page
   const { strokes, starterColors } = project
-  const erasing = draft?.erase || strokes.some((stroke) => stroke.erase)
+  const source = starterColors ? image : null
+  const layer = usePaintLayer(
+    artwork,
+    source,
+    strokes,
+    !!elevated && (!starterColors || !!image) && !draft,
+  )
+  const saved = useMemo(
+    () => paint(artwork, source, strokes, layer),
+    [artwork, source, strokes, layer],
+  )
+  const erasing =
+    draft?.erase ||
+    strokes.some((stroke, i) => i >= (layer?.count ?? 0) && stroke.erase)
 
   return (
     <>
@@ -134,17 +225,7 @@ const PageContent = memo(function PageContent({
         <Rect rect={page} color={paperColor} />
         <Group clip={clip}>
           <Group layer={erasing}>
-            {starterColors && image && (
-              <Image
-                sampling={sampling}
-                image={image}
-                rect={bounds}
-                fit="fill"
-              />
-            )}
-            {strokes.map((stroke, index) => (
-              <PageStroke key={index} artwork={artwork} stroke={stroke} />
-            ))}
+            {saved}
             {draft && <PageStroke artwork={artwork} stroke={draft} />}
           </Group>
           {/* Keep ink present from the first frame, so a dab on one pastry
