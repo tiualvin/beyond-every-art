@@ -1,5 +1,8 @@
+import type { Difficulty } from './catalog'
+
 type Page = {
   id: string
+  difficulty: Difficulty
   title: string
   description: string
   category: string
@@ -27,6 +30,7 @@ export type Artwork = LineDrawing | Illustration
 export const artworks: readonly Artwork[] = [
   {
     id: 'bakery-nap',
+    difficulty: 'Hard',
     title: 'Bakery Nap',
     description: 'A tabby sleeps in the window above a bakery counter.',
     collection: 'Little Companions',
@@ -38,6 +42,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'bread-day',
+    difficulty: 'Medium',
     title: 'Bread Day',
     description: 'A bear kneads dough in a sunny kitchen.',
     collection: 'Small Rituals',
@@ -48,6 +53,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'window-seat',
+    difficulty: 'Hard',
     title: 'Window Seat',
     description: 'A drawing desk with a lamp, books and an arched window.',
     collection: 'The Artist’s Table',
@@ -59,6 +65,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'pond-pals',
+    difficulty: 'Medium',
     title: 'Pond Pals',
     description: 'A rabbit rows among ducklings and water lilies.',
     collection: 'Little Companions',
@@ -69,6 +76,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'flower-shop',
+    difficulty: 'Hard',
     title: 'Flower Shop',
     description: 'A bicycle at a flower shop with a striped awning.',
     collection: 'In Bloom',
@@ -79,6 +87,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'moonlit-story',
+    difficulty: 'Hard',
     title: 'Moonlit Story',
     description: 'A cat reads a bedtime story under a crescent moon.',
     collection: 'After Hours',
@@ -89,6 +98,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'garden-anemones',
+    difficulty: 'Easy',
     title: 'Garden anemones',
     description: 'Three wide-petalled flowers in a striped ceramic vase.',
     category: 'Botanicals',
@@ -203,6 +213,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'hillside-cottages',
+    difficulty: 'Medium',
     title: 'Hillside cottages',
     description:
       'A winding lane, tiled roofs, and two cottages tucked into the hills.',
@@ -273,6 +284,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'olive-grove',
+    difficulty: 'Easy',
     title: 'Olive grove',
     description:
       'A silver-leaved olive tree on terraces beneath the afternoon sun.',
@@ -332,6 +344,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'tea-for-two',
+    difficulty: 'Easy',
     title: 'Tea for two',
     description:
       'A rounded teapot, two cups, and a lemon on a checked tablecloth.',
@@ -388,6 +401,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'luna-moth',
+    difficulty: 'Medium',
     title: 'Luna moth',
     description:
       'A night moth with sweeping wings, eyespots, and a crescent moon.',
@@ -462,6 +476,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'coastal-walk',
+    difficulty: 'Easy',
     title: 'Coastal walk',
     description: 'Follow a path past the lighthouse and down to the shore.',
     category: 'Places',
