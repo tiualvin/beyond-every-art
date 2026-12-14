@@ -39,6 +39,20 @@ import { DappleContext } from './ui'
 const store = createProjectStore(AsyncStorage)
 const artworkIds = artworks.map(({ id }) => id)
 
+function androidHaptic(kind: Feedback) {
+  const patterns = Haptics.AndroidHaptics
+  const sdk = Number(Platform.Version)
+  // Android rejects unsupported patterns. Gesture feedback arrived in
+  // Android 11 and the finer ticks are only available from Android 14.
+  if (kind === 'pressure')
+    return sdk >= 30 ? patterns.Gesture_Start : patterns.Context_Click
+  if (sdk < 34)
+    return kind === 'stroke' ? patterns.Clock_Tick : patterns.Keyboard_Tap
+  return kind === 'stroke'
+    ? patterns.Segment_Frequent_Tick
+    : patterns.Segment_Tick
+}
+
 export default function App() {
   const scheme = useColorScheme()
   const [fontsReady, fontError] = useFonts({
@@ -103,13 +117,7 @@ export default function App() {
       lastPulse.current = now
     }
     const response = android
-      ? Haptics.performAndroidHapticsAsync(
-          kind === 'stroke'
-            ? Haptics.AndroidHaptics.Segment_Frequent_Tick
-            : kind === 'pressure'
-              ? Haptics.AndroidHaptics.Gesture_Start
-              : Haptics.AndroidHaptics.Segment_Tick,
-        )
+      ? Haptics.performAndroidHapticsAsync(androidHaptic(kind))
       : kind === 'selection'
         ? Haptics.selectionAsync()
         : Haptics.impactAsync(
