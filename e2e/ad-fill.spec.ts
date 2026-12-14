@@ -6,6 +6,7 @@ import { observeFill } from '../lib/ads/observe-fill'
 // ID, network access, seeded content or an opt-in environment variable.
 for (const [placement, width] of [
   ['article-inline-1', 390],
+  ['article-inline-3', 1363],
   ['rail-1', 1363],
   ['article-end', 390],
 ] as const) {
@@ -15,7 +16,10 @@ for (const [placement, width] of [
       await page.setViewportSize({ width, height: 850 })
       const billboard = placement === 'article-end'
       const height = placement === 'rail-1' ? 250 : 280
-      const link = '<a href="#next">Another story</a>'
+      const inline = placement.startsWith('article-inline')
+      const link = inline
+        ? '<div class="inline-promo"><a class="inline-promo__item" href="#next"><span class="inline-promo__image"></span><span class="inline-promo__title">Another story</span></a></div>'
+        : '<a href="#next">Another story</a>'
       await page.setContent(`<!doctype html>
       <div class="${billboard ? 'billboard' : placement === 'rail-1' ? 'rail__slot' : 'article__text'}">
         <div class="ad-slot" data-has-fallback="true" data-placement="${placement}">
@@ -37,6 +41,14 @@ for (const [placement, width] of [
           .locator('body > div')
           .evaluate((el) => el.getBoundingClientRect().height)
       const before = await reservation()
+      // Production AdSense can also override the parent reservation.
+      // A retained iframe then disappears, leaving only the 9px label.
+      if (inline) {
+        await page.locator('.ad-slot').evaluate((el) => {
+          el.style.cssText =
+            'height: auto !important; min-height: 0px !important;'
+        })
+      }
       await ins.evaluate((el) => el.setAttribute('data-ad-status', 'unfilled'))
       await page.addScriptTag({
         content: `(${observeFill.toString()})(document.querySelector("ins"), (outcome, source) => {
@@ -49,8 +61,15 @@ for (const [placement, width] of [
       )
       await expect(frame).toBeHidden()
       await expect(label).toBeHidden()
-      await house.click({ trial: true })
       expect(await reservation()).toBe(before)
+      if (inline) {
+        expect(
+          await page
+            .locator('.ad-slot')
+            .evaluate((el) => el.getBoundingClientRect().height),
+        ).toBeGreaterThanOrEqual(295)
+      }
+      await house.click({ trial: true, timeout: 3000 })
       for (const status of ['unfill-optimized', 'filled']) {
         await ins.evaluate(
           (el, value) => el.setAttribute('data-ad-status', value),
@@ -64,6 +83,13 @@ for (const [placement, width] of [
           status === 'filled' ? 'filled-provider' : 'optimized-provider',
         )
         expect(await reservation()).toBe(before)
+      }
+      if (inline) {
+        // Reserving 280px must still allow a taller paid creative.
+        await ins.evaluate((el) => {
+          el.style.height = '380px'
+        })
+        expect(await reservation()).toBe(before + 100)
       }
     },
   )

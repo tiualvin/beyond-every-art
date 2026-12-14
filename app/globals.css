@@ -4494,7 +4494,12 @@ ol.feature-list__items .feature-list__title::before {
    site that trade is accepted, and it is accepted because the alternative is
    a fixed unit that earns less. docs/ADVERTISING.md §8 records it. */
 .ad-slot[data-placement^='article-inline'] {
-  /* Keep the creative floor and the cap if the provider hides the ins. */
+  /* AdSense can reset this parent's min-height to zero with an inline
+     !important style. Keep the label and a separate creative track even
+     when the ins is hidden. Taller paid creatives can still grow the row. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(280px, auto);
   min-height: calc(280px + 0.58rem + 0.4rem);
   margin: 2.5rem 0;
   /* The same rhythm a `.module` gets, because that is what this is from the
