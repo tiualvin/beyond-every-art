@@ -40,9 +40,9 @@ export function galleryLayout({
   const rowGap = library ? 17 : 21
   const hero = hasHero ? Math.min(330, width * (android ? 0.535 : 0.684)) : 0
   const tile = tileWidth * (library ? 0.91 : tab === 'Favorites' ? 1.22 : 1.17)
+  const search = android ? androidSearchHeight + androidHeroGap : 0
   let scale = 1
   if (hasHero && columns === 2) {
-    const search = android ? androidSearchHeight + androidHeroGap : 0
     const caption = coverCaption.lineHeight * fontScale + coverCaption.marginTop
     const clearance = android ? 11 : 17
     const reserved =
@@ -53,10 +53,14 @@ export function galleryLayout({
       scale = Math.min(1.06, Math.max(0.84, available / preferred))
     }
   }
+  // In landscape the width-based cover can put Continue under the tab bar.
+  // Reserve the filters first, keeping enough room for the iOS search overlay.
+  const coverSpace = height - search - filterHeight - gridTop
+  const heroLimit = Math.max(android ? 88 : 116, coverSpace)
   return {
     tileWidth,
     tileHeight: tile * scale,
-    heroHeight: hero * scale,
+    heroHeight: Math.min(hero * scale, heroLimit),
     filterHeight,
     gridTop,
     rowGap,
