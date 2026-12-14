@@ -3,6 +3,8 @@ import test from 'node:test'
 
 import {
   fitPaper,
+  fitDesk,
+  makeExitTap,
   paperPoint,
   pinchPose,
   transformAround,
@@ -100,4 +102,49 @@ test('short landscape screens can start a pinch without jumping to the normal zo
   close(pinched.scale, start.scale)
   sameAnchor(start, pinched)
   close(transformAround(start, left, 1, Math.PI / 6).scale, start.scale)
+})
+
+test('full page Fit reclaims space without covering the sheet with controls or cutouts', () => {
+  for (const [width, height] of [
+    [320, 568],
+    [402, 874],
+    [844, 390],
+    [1024, 1366],
+  ]) {
+    const safe = {
+      left: width > height ? 40 : 0,
+      top: 36,
+      right: 0,
+      bottom: 20,
+    }
+    const normal = fitDesk(
+      { width, height },
+      { ...safe, top: 92, bottom: 90 },
+      535,
+      0,
+    )
+    const fit = fitDesk({ width, height }, safe, 535, 0, 4)
+    assert.ok(fit.scale > normal.scale)
+    assert.ok(fit.x >= safe.left && fit.y >= safe.top)
+    assert.ok(fit.x + 360 * fit.scale <= width)
+    assert.ok(fit.y + 535 * fit.scale <= height - safe.bottom)
+    sameAnchor(paperPoint({ x: fit.x, y: fit.y }, fit), { x: 0, y: 0 })
+  }
+})
+
+test('only a quick, stationary two-finger tap brings tools back in Fit', () => {
+  const tap = makeExitTap(100)
+  tap.track(new Map([[1, { x: 20, y: 20 }]]))
+  assert.equal(tap.isTap(200), false)
+  tap.track(
+    new Map([
+      [1, { x: 22, y: 20 }],
+      [2, { x: 51, y: 65 }],
+    ]),
+  )
+  assert.equal(tap.isTap(300), true)
+  assert.equal(tap.isTap(500), false)
+  tap.track(new Map([[1, { x: 37, y: 20 }]]))
+  tap.track(new Map([[1, { x: 20, y: 20 }]]))
+  assert.equal(tap.isTap(325), false)
 })
