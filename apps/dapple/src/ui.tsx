@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react'
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,9 +11,14 @@ import {
 } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { BlurView } from 'expo-blur'
+import {
+  GlassView,
+  isLiquidGlassAvailable,
+  isGlassEffectAPIAvailable,
+} from 'expo-glass-effect'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import type { Preferences } from './model'
+import type { Feedback, Preferences } from './model'
 import { android, display } from './theme'
 import type { Theme } from './theme'
 
@@ -20,7 +26,7 @@ type UI = {
   theme: Theme
   preferences: Preferences
   update: (values: Partial<Preferences>) => void
-  feedback: () => void
+  feedback: (kind?: Feedback) => void
   reduceTransparency: boolean
 }
 
@@ -32,11 +38,28 @@ export function useDapple() {
   return value
 }
 
-// Put behind content inside the rounded, clipped surface. Android uses the
-// solid tonal surfaces from its design, including over detailed drawings.
-export function Material({ solid, tint }: { solid?: string; tint?: string }) {
+// Each screen supplies the view *behind* its floating controls. Keeping the
+// controls out of the target avoids sampling the blur itself on Android.
+export const Backdrop = createContext<
+  RefObject<ComponentRef<typeof View> | null> | undefined
+>(undefined)
+
+const liquidGlass =
+  Platform.OS === 'ios' &&
+  isGlassEffectAPIAvailable() &&
+  isLiquidGlassAvailable()
+
+export function Material({
+  solid,
+  radius = 24,
+}: {
+  solid?: string
+  radius?: number
+}) {
   const { theme, reduceTransparency } = useDapple()
-  if (android || reduceTransparency) {
+  const target = useContext(Backdrop)
+  const shape = [StyleSheet.absoluteFill, { borderRadius: radius }]
+  if (reduceTransparency || (android && !target)) {
     return (
       <View
         pointerEvents="none"
@@ -48,17 +71,36 @@ export function Material({ solid, tint }: { solid?: string; tint?: string }) {
     )
   }
 
+  if (liquidGlass) {
+    return (
+      <GlassView
+        pointerEvents="none"
+        style={shape}
+        colorScheme={theme.dark ? 'dark' : 'light'}
+        glassEffectStyle="regular"
+      />
+    )
+  }
+
+  const live = !android || Number(Platform.Version) >= 31
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <BlurView
-        style={StyleSheet.absoluteFill}
-        tint={theme.dark ? 'dark' : 'light'}
-        intensity={60}
-      />
+      {live && (
+        <BlurView
+          style={shape}
+          blurTarget={android ? target : undefined}
+          blurMethod={android ? 'dimezisBlurViewSdk31Plus' : undefined}
+          tint={theme.dark ? 'dark' : 'light'}
+          intensity={android ? 72 : 56}
+        />
+      )}
       <View
         style={[
           StyleSheet.absoluteFill,
-          { backgroundColor: tint ?? theme.glass },
+          {
+            backgroundColor: live ? theme.glass : theme.surface,
+            opacity: live ? 1 : 0.91,
+          },
         ]}
       />
     </View>
@@ -66,23 +108,23 @@ export function Material({ solid, tint }: { solid?: string; tint?: string }) {
 }
 
 export function rim(theme: Theme) {
-  return android
-    ? undefined
-    : {
-        borderWidth: 1,
-        borderColor: theme.glassRim,
-        boxShadow: '0px 3px 10px ' + theme.shadow,
-      }
+  return {
+    borderWidth: liquidGlass ? 0 : StyleSheet.hairlineWidth,
+    borderColor: theme.glassRim,
+    boxShadow: '0px 3px 10px ' + theme.shadow,
+  }
 }
 
 export function Sheet({
   title,
   onClose,
   children,
+  done,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
+  done?: boolean
 }) {
   const { theme } = useDapple()
   const insets = useSafeAreaInsets()
@@ -124,11 +166,21 @@ export function Sheet({
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={done ? 'Done' : 'Close'}
               onPress={onClose}
-              style={styles.close}
+              style={
+                done
+                  ? [styles.done, { backgroundColor: theme.accent }]
+                  : styles.close
+              }
             >
-              <Feather name="x" size={21} color={theme.ink} />
+              {done ? (
+                <Text style={{ color: theme.onAccent, fontWeight: '600' }}>
+                  Done
+                </Text>
+              ) : (
+                <Feather name="x" size={21} color={theme.ink} />
+              )}
             </Pressable>
           </View>
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
@@ -191,6 +243,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sheetTitle: { flex: 1, fontSize: 24, lineHeight: 32 },
+  done: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+    justifyContent: 'center',
+  },
   close: {
     width: 44,
     height: 44,

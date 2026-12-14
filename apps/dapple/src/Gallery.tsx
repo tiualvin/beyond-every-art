@@ -12,7 +12,13 @@ import Feather from '@expo/vector-icons/Feather'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { artworks } from './artwork'
 import type { Artwork } from './artwork'
-import { continuePage, filters, galleryPages, isStarted } from './catalog'
+import {
+  continuePage,
+  filters,
+  galleryPages,
+  isStarted,
+  levelFilters,
+} from './catalog'
 import type { Gallery, Sort } from './catalog'
 import { ArtworkPreview } from './Drawing'
 import {
@@ -30,6 +36,7 @@ export type GallerySelection = {
   query: string
   filter: string
   sort: Sort
+  byLevel: boolean
 }
 
 export type GalleryProps = {
@@ -51,6 +58,8 @@ function Search({
   sort,
   setSort,
   overlay,
+  byLevel,
+  toggleLevels,
 }: {
   tab: Gallery
   query: string
@@ -58,15 +67,15 @@ function Search({
   sort: Sort
   setSort: (value: Sort) => void
   overlay: boolean
+  byLevel: boolean
+  toggleLevels: () => void
 }) {
-  const { theme, update, feedback } = useDapple()
+  const { theme, feedback } = useDapple()
   const [sortOpen, setSortOpen] = useState(false)
   const [focused, setFocused] = useState(false)
   const { width, fontScale } = useWindowDimensions()
   const searchLabel = tab === 'Library' ? 'Search drawings' : 'Search ' + tab
-  const placeholder =
-    width / fontScale < (tab === 'Library' ? 282 : 386) ? 'Search' : searchLabel
-  const tint = theme.dark ? 'rgba(52,32,52,0.66)' : 'rgba(255,250,246,0.75)'
+  const placeholder = width / fontScale < 360 ? 'Search' : searchLabel
   return (
     <View style={[styles.searchRow, overlay && styles.overArt]}>
       <View
@@ -77,7 +86,7 @@ function Search({
           focused && { borderColor: theme.accent, borderWidth: 2 },
         ]}
       >
-        <Material solid={theme.field} tint={tint} />
+        <Material solid={theme.field} />
         <Feather name="search" size={android ? 20 : 18} color={theme.heading} />
         <TextInput
           accessibilityLabel={searchLabel}
@@ -124,29 +133,44 @@ function Search({
           <Feather name="chevron-down" size={15} color={theme.accent} />
         </Pressable>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          theme.dark ? 'Switch to light mode' : 'Switch to dark mode'
-        }
-        style={({ pressed }) => [
-          styles.pill,
-          styles.appearance,
-          rim(theme),
-          pressed && styles.pressed,
-        ]}
-        onPress={() => {
-          feedback()
-          update({ appearance: theme.dark ? 'light' : 'dark' })
-        }}
-      >
-        <Material solid={theme.field} tint={tint} />
-        <Feather
-          name={theme.dark ? 'sun' : 'moon'}
-          size={22}
-          color={theme.dark ? '#FFCD66' : theme.heading}
-        />
-      </Pressable>
+      {tab === 'Library' && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Browse by difficulty"
+          accessibilityHint={
+            byLevel ? 'Show subjects' : 'Show easy, medium and hard collections'
+          }
+          accessibilityState={{ selected: byLevel }}
+          style={({ pressed }) => [
+            styles.pill,
+            styles.levels,
+            rim(theme),
+            byLevel && { backgroundColor: theme.accent },
+            pressed && styles.pressed,
+          ]}
+          onPress={() => {
+            Keyboard.dismiss()
+            feedback()
+            toggleLevels()
+          }}
+        >
+          {!byLevel && <Material solid={theme.field} />}
+          <Feather
+            name="bar-chart"
+            size={19}
+            color={byLevel ? theme.onAccent : theme.heading}
+          />
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={[
+              styles.sortLabel,
+              { color: byLevel ? theme.onAccent : theme.heading },
+            ]}
+          >
+            Levels
+          </Text>
+        </Pressable>
+      )}
       {sortOpen && (
         <Sheet title="Sort by" onClose={() => setSortOpen(false)}>
           {(['Recent', 'Oldest', 'A–Z'] as const).map((value) => (
@@ -174,6 +198,7 @@ function Card({
   width,
   height,
   showCollection,
+  byLevel,
   onOpen,
   onOptions,
   onFavorite,
@@ -184,6 +209,7 @@ function Card({
   width: number
   height: number
   showCollection: boolean
+  byLevel: boolean
   onOpen: () => void
   onOptions: () => void
   onFavorite: () => void
@@ -226,7 +252,7 @@ function Card({
         >
           {title}
         </Text>
-        {!library && (
+        {(!library || byLevel) && (
           <Text style={[styles.collection, { color: theme.muted }]}>
             {page.collection ?? page.category}
           </Text>
@@ -278,6 +304,8 @@ export function GalleryView({
   const [menu, setMenu] = useState<Artwork | null>(null)
   const { fontScale } = useWindowDimensions()
   const library = tab === 'Library'
+  const [byLevel, setByLevel] = useState(library && !!initial?.byLevel)
+  const choices = byLevel ? levelFilters : filters[tab]
   const { favorites } = preferences
   const pages = galleryPages(
     artworks,
@@ -287,8 +315,9 @@ export function GalleryView({
     filter,
     sort,
     query,
+    byLevel,
   )
-  const featured = library && filter === 'All' && !query.trim()
+  const featured = library && !byLevel && filter === 'All' && !query.trim()
   const hero = featured
     ? (continuePage(artworks, projects) ??
       artworks.find((page) => !isStarted(projects[page.id])))
@@ -311,7 +340,11 @@ export function GalleryView({
   const grouped = tab === 'Studio' && filter === 'Collections'
   const groups = new Map<string, Artwork[]>()
   for (const page of tiles) {
-    const group = grouped ? (page.collection ?? page.category) : ''
+    const group = byLevel
+      ? page.difficulty
+      : grouped
+        ? (page.collection ?? page.category)
+        : ''
     if (!groups.has(group)) groups.set(group, [])
     groups.get(group)!.push(page)
   }
@@ -327,7 +360,7 @@ export function GalleryView({
 
   function open(page: Artwork) {
     Keyboard.dismiss()
-    onOpen(page, { query, filter, sort })
+    onOpen(page, { query, filter, sort, byLevel })
   }
 
   function options(page: Artwork) {
@@ -362,6 +395,11 @@ export function GalleryView({
           sort={sort}
           setSort={setSort}
           overlay={overlay}
+          byLevel={byLevel}
+          toggleLevels={() => {
+            setByLevel(!byLevel)
+            setFilter(byLevel ? filters.Library[0] : levelFilters[0])
+          }}
         />
         {hero && (
           <Pressable
@@ -416,7 +454,7 @@ export function GalleryView({
         ]}
         accessibilityRole="tablist"
       >
-        {filters[tab].map((label) => {
+        {choices.map((label) => {
           const active = label === filter
           return (
             <Pressable
@@ -455,13 +493,20 @@ export function GalleryView({
       </View>
       {Array.from(groups, ([name, items]) => (
         <View key={name} style={{ marginTop: layout.gridTop }}>
-          {grouped && (
-            <Text
-              accessibilityRole="header"
-              style={[headline, styles.groupTitle, { color: theme.heading }]}
-            >
-              {name}
-            </Text>
+          {(grouped || byLevel) && (
+            <View style={styles.groupHeader}>
+              <Text
+                accessibilityRole="header"
+                style={[headline, styles.groupTitle, { color: theme.heading }]}
+              >
+                {name}
+              </Text>
+              {byLevel && (
+                <Text style={{ color: theme.muted }}>
+                  {items.length} {items.length === 1 ? 'page' : 'pages'}
+                </Text>
+              )}
+            </View>
           )}
           <View style={[styles.grid, { rowGap: layout.rowGap }]}>
             {items.map((page) => (
@@ -472,6 +517,7 @@ export function GalleryView({
                 tab={tab}
                 width={layout.tileWidth}
                 height={layout.tileHeight}
+                byLevel={byLevel}
                 showCollection={
                   featured &&
                   !!page.collection &&
@@ -493,7 +539,7 @@ export function GalleryView({
               accessibilityRole="button"
               onPress={() => {
                 setQuery('')
-                setFilter(filters[tab][0])
+                setFilter(choices[0])
               }}
             >
               <Text style={[styles.reset, { color: theme.accent }]}>
@@ -593,7 +639,7 @@ const styles = StyleSheet.create({
     padding: 0,
     fontSize: android ? 16 : 15,
   },
-  appearance: { width: android ? androidSearchHeight : 44 },
+  levels: { flexDirection: 'row', paddingHorizontal: 13, gap: 5 },
   sort: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -657,7 +703,13 @@ const styles = StyleSheet.create({
   },
   collection: { marginLeft: 2, fontSize: 13, lineHeight: 18, marginTop: 2 },
   coverTitle: { ...coverCaption, fontSize: 16, marginLeft: 2 },
-  groupTitle: { fontSize: 22, marginBottom: 10 },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 10,
+    marginBottom: 10,
+  },
+  groupTitle: { fontSize: 22 },
   more: {
     position: 'absolute',
     right: -5,

@@ -275,6 +275,7 @@ function Slider({
 }
 
 type PickerProps = ColorControl & {
+  onHeight: (height: number) => void
   width: number
   beside: boolean
   bottom: number
@@ -284,6 +285,7 @@ type PickerProps = ColorControl & {
 }
 
 export function ColorPicker({
+  onHeight,
   width,
   beside,
   bottom,
@@ -317,10 +319,9 @@ export function ColorPicker({
         beside && styles.side,
       ]}
       accessibilityLabel="Color picker"
+      onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
-      <Material
-        tint={theme.dark ? 'rgba(65,44,66,0.87)' : 'rgba(255,250,251,0.79)'}
-      />
+      <Material radius={beside ? 26 : 35} />
       {!beside && (
         <View
           onStartShouldSetResponder={() => true}
@@ -537,7 +538,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: android ? 0 : 35,
   },
   side: {
-    alignSelf: 'center',
+    alignSelf: 'flex-end',
     maxHeight: '100%',
     paddingTop: 8,
     borderTopLeftRadius: 26,

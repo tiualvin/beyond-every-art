@@ -11,20 +11,28 @@ export type Tool = 'draw' | 'move' | 'erase'
 export function EditorHeader({
   paper,
   compact,
+  rail,
   onBack,
   onMode,
   onFit,
 }: {
   paper: boolean
   compact: boolean
+  rail: boolean
   onBack: () => void
   onMode: (paper: boolean) => void
   onFit: () => void
 }) {
   const { theme } = useDapple()
-  const tint = theme.dark ? 'rgba(77,50,81,0.62)' : 'rgba(255,224,220,0.57)'
   return (
-    <View style={[styles.header, compact && { paddingHorizontal: 4, gap: 3 }]}>
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.header,
+        compact && { paddingHorizontal: 4, gap: 3 },
+        rail && styles.headerRail,
+      ]}
+    >
       <Pressable
         accessibilityLabel="Back"
         accessibilityRole="button"
@@ -36,15 +44,22 @@ export function EditorHeader({
           pressed && styles.pressed,
         ]}
       >
-        <Material tint={tint} />
+        <Material />
         <Feather
           name={android ? 'arrow-left' : 'chevron-left'}
           size={24}
           color={theme.heading}
         />
       </Pressable>
-      <View style={[styles.button, styles.modes, rim(theme)]}>
-        <Material tint={tint} />
+      <View
+        style={[
+          styles.button,
+          styles.modes,
+          rail && styles.modesRail,
+          rim(theme),
+        ]}
+      >
+        <Material />
         {(['Paper', 'Fixed'] as const).map((label) => {
           const movable = label === 'Paper'
           const selected = paper === movable
@@ -62,6 +77,7 @@ export function EditorHeader({
               onPress={() => onMode(movable)}
               style={[
                 styles.mode,
+                rail && styles.modeRail,
                 selected && {
                   backgroundColor: android ? theme.selected : theme.accent,
                 },
@@ -97,6 +113,7 @@ export function EditorHeader({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Fit paper"
+        accessibilityHint="Fit the page and hide all tools. Tap with two fingers to bring them back."
         style={({ pressed }) => [
           styles.button,
           compact ? styles.back : styles.fit,
@@ -105,7 +122,7 @@ export function EditorHeader({
         ]}
         onPress={onFit}
       >
-        <Material tint={tint} />
+        <Material />
         <Feather name="maximize" size={18} color={theme.heading} />
         {!compact && (
           <Text
@@ -122,6 +139,8 @@ export function EditorHeader({
 
 function Action({
   title,
+  checked,
+  rail,
   disabled,
   selected,
   onPress,
@@ -129,6 +148,8 @@ function Action({
   children,
 }: {
   title: string
+  rail: boolean
+  checked?: boolean
   disabled?: boolean
   selected?: boolean
   onPress: () => void
@@ -138,12 +159,14 @@ function Action({
   const { theme, feedback } = useDapple()
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityRole={checked === undefined ? 'button' : 'switch'}
+      accessibilityLabel={
+        checked === undefined ? title : 'Stay inside the lines'
+      }
       accessibilityHint={
         onLongPress ? 'Hold for zoom and rotation controls.' : undefined
       }
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected, disabled, checked }}
       disabled={disabled}
       onPress={() => {
         feedback()
@@ -152,6 +175,7 @@ function Action({
       onLongPress={onLongPress}
       style={({ pressed }) => [
         styles.action,
+        rail && { minHeight: 0, marginHorizontal: 0 },
         selected && !android && { backgroundColor: theme.tool },
         disabled && styles.disabled,
         pressed && styles.pressed,
@@ -165,23 +189,25 @@ function Action({
       >
         {children}
       </View>
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        maxFontSizeMultiplier={1.3}
-        style={[
-          styles.actionLabel,
-          { color: selected && android ? theme.accent : theme.heading },
-        ]}
-      >
-        {title}
-      </Text>
+      {!rail && (
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.3}
+          style={[
+            styles.actionLabel,
+            { color: selected && android ? theme.accent : theme.heading },
+          ]}
+        >
+          {title}
+        </Text>
+      )}
     </Pressable>
   )
 }
 
 const tools = [
-  { tool: 'draw', title: 'Draw', image: require('../assets/icons/draw.png') },
+  { tool: 'draw', title: 'Brush', image: require('../assets/icons/draw.png') },
   { tool: 'move', title: 'Move', image: require('../assets/icons/move.png') },
   {
     tool: 'erase',
@@ -192,6 +218,7 @@ const tools = [
 
 export function Toolbar({
   tool,
+  rail,
   paper,
   color,
   canUndo,
@@ -203,6 +230,7 @@ export function Toolbar({
   onColor,
 }: {
   tool: Tool
+  rail: boolean
   paper: boolean
   color: string
   canUndo: boolean
@@ -213,27 +241,28 @@ export function Toolbar({
   onAdjust: () => void
   onColor: () => void
 }) {
-  const { theme } = useDapple()
+  const { theme, preferences, update } = useDapple()
+  const locked = preferences.insideLines
   return (
     <View
       style={[
         styles.toolbar,
+        rail && styles.toolbarRail,
         rim(theme),
         { boxShadow: '0px 6px 18px ' + theme.shadow },
       ]}
     >
-      <Material
-        tint={theme.dark ? 'rgba(83,50,76,0.7)' : 'rgba(255,236,233,0.66)'}
-      />
-      <Action title="Undo" disabled={!canUndo} onPress={onUndo}>
+      <Material radius={rail || android ? 28 : 40} />
+      <Action rail={rail} title="Undo" disabled={!canUndo} onPress={onUndo}>
         <Feather name="corner-up-left" size={24} color={theme.heading} />
       </Action>
-      <Action title="Redo" disabled={!canRedo} onPress={onRedo}>
+      <Action rail={rail} title="Redo" disabled={!canRedo} onPress={onRedo}>
         <Feather name="corner-up-right" size={24} color={theme.heading} />
       </Action>
       {tools.map((item) => (
         <Action
           key={item.tool}
+          rail={rail}
           title={item.title}
           selected={tool === item.tool}
           disabled={item.tool === 'move' && !paper}
@@ -247,7 +276,20 @@ export function Toolbar({
           />
         </Action>
       ))}
-      <Action title="Color" onPress={onColor}>
+      <Action
+        title="Lines"
+        rail={rail}
+        checked={locked}
+        selected={locked}
+        onPress={() => update({ insideLines: !locked })}
+      >
+        <MaterialCommunityIcons
+          name={locked ? 'selection-ellipse-arrow-inside' : 'selection-ellipse'}
+          size={25}
+          color={locked ? theme.accent : theme.heading}
+        />
+      </Action>
+      <Action rail={rail} title="Color" onPress={onColor}>
         <View
           style={[
             styles.swatch,
@@ -281,9 +323,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  headerRail: {
+    flexDirection: 'column',
+    width: 52,
+    paddingHorizontal: 0,
+    gap: 10,
+  },
   back: { width: android ? 48 : 45 },
   fit: { width: 68, gap: 6 },
   modes: { width: 190, maxWidth: '55%', flexShrink: 1, padding: 3 },
+  modesRail: { flexDirection: 'column', height: 100, width: 48, maxWidth: 48 },
+  modeRail: { width: '100%', height: undefined },
   mode: {
     flex: 1,
     height: '100%',
@@ -297,33 +347,40 @@ const styles = StyleSheet.create({
   modeLabel: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   sheetIcon: { transform: [{ rotate: '-15deg' }] },
   toolbar: {
-    minHeight: android ? 76 : 78,
+    minHeight: 66,
     width: '100%',
     maxWidth: 580,
     alignSelf: 'center',
     borderRadius: android ? 28 : 44,
-    padding: 7,
+    padding: 5,
     flexDirection: 'row',
     alignItems: 'stretch',
     overflow: 'hidden',
   },
   action: {
     flex: 1,
-    minHeight: 60,
+    minHeight: 54,
     borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: 1,
     gap: android ? 2 : 1,
+  },
+  toolbarRail: {
+    flexDirection: 'column',
+    width: 58,
+    height: '100%',
+    maxHeight: 414,
+    borderRadius: 29,
+    padding: 4,
   },
   icon: {
     width: '100%',
-    height: 33,
+    height: 29,
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  sticker: { width: 32, height: 32 },
+  sticker: { width: 28, height: 28 },
   swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1 },
   actionLabel: {
     fontSize: android ? 12 : 11.5,

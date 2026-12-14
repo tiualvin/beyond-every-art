@@ -109,3 +109,19 @@ test('palette hex codes match the wheel and recent colors are unique and bounded
   assert.equal(colorHex({ hue: 360, saturation: 1, brightness: 1 }), '#FF0000')
   assert.equal(colorHex({ hue: 240, saturation: 1, brightness: 0 }), '#000000')
 })
+
+test('Levels groups collections from easy to hard and respects search within a level', () => {
+  const drawings = pages.map((page, i) => ({
+    ...page,
+    difficulty: ['Medium', 'Hard', 'Easy'][i],
+  }))
+  const library = (level, query = '') =>
+    galleryPages(drawings, {}, [], 'Library', level, 'Recent', query, true).map(
+      (page) => page.id,
+    )
+  assert.deepEqual(library('All levels'), ['window', 'flowers', 'cat'])
+  assert.deepEqual(library('Easy', "artist's"), ['window'])
+  assert.deepEqual(library('Hard', 'little companions'), ['cat'])
+  assert.deepEqual(library('Easy', 'bakery'), [])
+  assert.deepEqual(library('All levels', 'Medium'), ['flowers'])
+})

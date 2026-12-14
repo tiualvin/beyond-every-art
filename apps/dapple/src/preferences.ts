@@ -1,4 +1,4 @@
-import type { Preferences } from './model'
+import type { Brush, Preferences } from './model'
 
 export const palettes = [
   {
@@ -43,11 +43,24 @@ export function startingPalette(title: string) {
   return palettes.find((palette) => palette.title === title) ?? palettes[0]
 }
 
+export const brushDefaults: Preferences['brushes'] = {
+  Pencil: { size: 5, opacity: 0.86 },
+  Ink: { size: 12, opacity: 1 },
+  Marker: { size: 21, opacity: 0.72 },
+  Pastel: { size: 26, opacity: 0.85 },
+  Wash: { size: 34, opacity: 0.42 },
+}
+export const brushNames = Object.keys(brushDefaults) as Brush[]
+
 export const defaultPreferences: Preferences = {
   appearance: 'system',
   paper: true,
   tips: true,
   haptics: true,
+  pressure: true,
+  insideLines: false,
+  brush: 'Ink',
+  brushes: brushDefaults,
   palette: palettes[0].title,
   favorites: ['moonlit-story', 'bakery-nap', 'flower-shop', 'window-seat'],
   recent: [],
@@ -68,7 +81,27 @@ export function decodePreferences(
   }
   const appearance = values.appearance ?? legacy
   const { favorites, recent } = values
+  const brushes = { ...brushDefaults }
+  for (const key of brushNames) {
+    const saved = values.brushes?.[key]
+    if (
+      saved &&
+      Number.isFinite(saved.size) &&
+      saved.size >= 1 &&
+      saved.size <= 56 &&
+      Number.isFinite(saved.opacity) &&
+      saved.opacity >= 0.05 &&
+      saved.opacity <= 1
+    )
+      brushes[key] = { size: saved.size, opacity: saved.opacity }
+  }
   return {
+    brushes,
+    brush:
+      brushNames.find((name) => name === values.brush) ??
+      defaultPreferences.brush,
+    pressure: typeof values.pressure === 'boolean' ? values.pressure : true,
+    insideLines: values.insideLines === true,
     appearance:
       appearance === 'light' || appearance === 'dark' ? appearance : 'system',
     paper: typeof values.paper === 'boolean' ? values.paper : true,

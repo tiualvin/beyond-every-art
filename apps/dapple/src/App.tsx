@@ -16,13 +16,21 @@ import { useFonts } from 'expo-font'
 import * as Haptics from 'expo-haptics'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { artworks } from './artwork'
 import type { Artwork } from './artwork'
 import { Editor } from './Editor'
 import { Library } from './Library'
 import type { LibraryPosition } from './Library'
-import type { Preferences, Project, Projects, SaveStatus, Tab } from './model'
+import type {
+  Feedback,
+  Preferences,
+  Project,
+  Projects,
+  SaveStatus,
+  Tab,
+} from './model'
 import { decodePreferences, defaultPreferences } from './preferences'
 import { createProjectStore } from './project'
 import { android, darkTheme, lightTheme } from './theme'
@@ -30,6 +38,20 @@ import { DappleContext } from './ui'
 
 const store = createProjectStore(AsyncStorage)
 const artworkIds = artworks.map(({ id }) => id)
+
+function androidHaptic(kind: Feedback) {
+  const patterns = Haptics.AndroidHaptics
+  const sdk = Number(Platform.Version)
+  // Android rejects unsupported patterns. Gesture feedback arrived in
+  // Android 11 and the finer ticks are only available from Android 14.
+  if (kind === 'pressure')
+    return sdk >= 30 ? patterns.Gesture_Start : patterns.Context_Click
+  if (sdk < 34)
+    return kind === 'stroke' ? patterns.Clock_Tick : patterns.Keyboard_Tap
+  return kind === 'stroke'
+    ? patterns.Segment_Frequent_Tick
+    : patterns.Segment_Tick
+}
 
 export default function App() {
   const scheme = useColorScheme()
@@ -86,11 +108,23 @@ export default function App() {
     }
   }, [loadAttempt])
 
-  function feedback() {
+  const lastPulse = useRef(-Infinity)
+  function feedback(kind: Feedback = 'selection') {
     if (!currentPreferences.current.haptics || Platform.OS === 'web') return
+    if (kind !== 'selection') {
+      const now = performance.now()
+      if (now - lastPulse.current < (kind === 'pressure' ? 150 : 75)) return
+      lastPulse.current = now
+    }
     const response = android
-      ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick)
-      : Haptics.selectionAsync()
+      ? Haptics.performAndroidHapticsAsync(androidHaptic(kind))
+      : kind === 'selection'
+        ? Haptics.selectionAsync()
+        : Haptics.impactAsync(
+            kind === 'pressure'
+              ? Haptics.ImpactFeedbackStyle.Light
+              : Haptics.ImpactFeedbackStyle.Soft,
+          )
     void response.catch(() => undefined)
   }
 
@@ -144,92 +178,94 @@ export default function App() {
   }
 
   return (
-    <SafeAreaProvider style={background}>
-      <DappleContext.Provider
-        value={{ theme, preferences, update, feedback, reduceTransparency }}
-      >
-        <StatusBar style={theme.dark ? 'light' : 'dark'} />
-        {!ready ? (
-          <View style={[styles.load, background]}>
-            {status === 'error' ? (
-              <>
-                <Text style={{ color: theme.ink }}>
-                  Couldn’t open your saved pages.
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setStatus('loading')
-                    setLoadAttempt((value) => value + 1)
-                  }}
-                >
-                  <Text style={retryStyle}>Try again</Text>
-                </Pressable>
-              </>
-            ) : (
-              <ActivityIndicator
-                color={theme.accent}
-                accessibilityLabel="Opening Dapple"
-              />
-            )}
-          </View>
-        ) : artwork ? (
-          <Editor
-            key={artwork.id}
-            artwork={artwork}
-            project={projects[artwork.id]}
-            onBack={() => setArtwork(null)}
-            onChange={(strokes) =>
-              changeProject(artwork.id, { strokes, finished: false })
-            }
-            status={saveStates[artwork.id] ?? 'saved'}
-            onRetry={() =>
-              save(artwork.id, currentProjects.current[artwork.id])
-            }
-          />
-        ) : (
-          <View style={styles.screen}>
-            {(preferenceError || failed.length > 0) && (
-              <SafeAreaView
-                edges={['top', 'left', 'right']}
-                style={{ backgroundColor: theme.panel }}
-              >
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    if (preferenceError) update({})
-                    failed.forEach((id) =>
-                      save(id, currentProjects.current[id]),
-                    )
-                  }}
-                >
-                  <Text style={retryStyle} accessibilityLiveRegion="polite">
-                    Some changes couldn’t be saved. Tap to retry.
+    <GestureHandlerRootView style={styles.screen}>
+      <SafeAreaProvider style={background}>
+        <DappleContext.Provider
+          value={{ theme, preferences, update, feedback, reduceTransparency }}
+        >
+          <StatusBar style={theme.dark ? 'light' : 'dark'} />
+          {!ready ? (
+            <View style={[styles.load, background]}>
+              {status === 'error' ? (
+                <>
+                  <Text style={{ color: theme.ink }}>
+                    Couldn’t open your saved pages.
                   </Text>
-                </Pressable>
-              </SafeAreaView>
-            )}
-            <Library
-              key={tab}
-              tab={tab}
-              initial={position}
-              onTab={(next) => {
-                setPosition(undefined)
-                setTab(next)
-              }}
-              onOpen={(page, from) => {
-                setPosition(from)
-                setArtwork(page)
-              }}
-              projects={projects}
-              onChange={changeProject}
-              saving={Object.values(saveStates).includes('saving')}
-              saveError={failed.length > 0}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setStatus('loading')
+                      setLoadAttempt((value) => value + 1)
+                    }}
+                  >
+                    <Text style={retryStyle}>Try again</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <ActivityIndicator
+                  color={theme.accent}
+                  accessibilityLabel="Opening Dapple"
+                />
+              )}
+            </View>
+          ) : artwork ? (
+            <Editor
+              key={artwork.id}
+              artwork={artwork}
+              project={projects[artwork.id]}
+              onBack={() => setArtwork(null)}
+              onChange={(strokes) =>
+                changeProject(artwork.id, { strokes, finished: false })
+              }
+              status={saveStates[artwork.id] ?? 'saved'}
+              onRetry={() =>
+                save(artwork.id, currentProjects.current[artwork.id])
+              }
             />
-          </View>
-        )}
-      </DappleContext.Provider>
-    </SafeAreaProvider>
+          ) : (
+            <View style={styles.screen}>
+              {(preferenceError || failed.length > 0) && (
+                <SafeAreaView
+                  edges={['top', 'left', 'right']}
+                  style={{ backgroundColor: theme.panel }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      if (preferenceError) update({})
+                      failed.forEach((id) =>
+                        save(id, currentProjects.current[id]),
+                      )
+                    }}
+                  >
+                    <Text style={retryStyle} accessibilityLiveRegion="polite">
+                      Some changes couldn’t be saved. Tap to retry.
+                    </Text>
+                  </Pressable>
+                </SafeAreaView>
+              )}
+              <Library
+                key={tab}
+                tab={tab}
+                initial={position}
+                onTab={(next) => {
+                  setPosition(undefined)
+                  setTab(next)
+                }}
+                onOpen={(page, from) => {
+                  setPosition(from)
+                  setArtwork(page)
+                }}
+                projects={projects}
+                onChange={changeProject}
+                saving={Object.values(saveStates).includes('saving')}
+                saveError={failed.length > 0}
+              />
+            </View>
+          )}
+        </DappleContext.Provider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   )
 }
 
