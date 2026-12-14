@@ -58,6 +58,7 @@ export const defaultPreferences: Preferences = {
   tips: true,
   haptics: true,
   pressure: true,
+  insideLines: false,
   brush: 'Ink',
   brushes: brushDefaults,
   palette: palettes[0].title,
@@ -100,6 +101,7 @@ export function decodePreferences(
       brushNames.find((name) => name === values.brush) ??
       defaultPreferences.brush,
     pressure: typeof values.pressure === 'boolean' ? values.pressure : true,
+    insideLines: values.insideLines === true,
     appearance:
       appearance === 'light' || appearance === 'dark' ? appearance : 'system',
     paper: typeof values.paper === 'boolean' ? values.paper : true,

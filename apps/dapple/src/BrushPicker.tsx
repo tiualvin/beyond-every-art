@@ -276,6 +276,27 @@ export function BrushPicker({
           }}
         />
       </View>
+      <View style={[styles.setting, { borderColor: theme.edge }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.heading, { color: theme.heading }]}>
+            Stay inside the lines
+          </Text>
+          <Text style={[styles.detail, { color: theme.muted }]}>
+            Each stroke stays in the shape where it starts. Lift to color a
+            different shape.
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel="Stay inside the lines"
+          thumbColor="#FFFCF8"
+          value={preferences.insideLines}
+          trackColor={{ true: theme.accent, false: theme.edge }}
+          onValueChange={(insideLines) => {
+            feedback()
+            update({ insideLines })
+          }}
+        />
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={'Reset ' + brush}

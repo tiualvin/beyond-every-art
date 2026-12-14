@@ -122,6 +122,7 @@ export function EditorHeader({
 
 function Action({
   title,
+  checked,
   disabled,
   selected,
   onPress,
@@ -129,6 +130,7 @@ function Action({
   children,
 }: {
   title: string
+  checked?: boolean
   disabled?: boolean
   selected?: boolean
   onPress: () => void
@@ -138,12 +140,14 @@ function Action({
   const { theme, feedback } = useDapple()
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityRole={checked === undefined ? 'button' : 'switch'}
+      accessibilityLabel={
+        checked === undefined ? title : 'Stay inside the lines'
+      }
       accessibilityHint={
         onLongPress ? 'Hold for zoom and rotation controls.' : undefined
       }
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected, disabled, checked }}
       disabled={disabled}
       onPress={() => {
         feedback()
@@ -213,7 +217,8 @@ export function Toolbar({
   onAdjust: () => void
   onColor: () => void
 }) {
-  const { theme } = useDapple()
+  const { theme, preferences, update } = useDapple()
+  const locked = preferences.insideLines
   return (
     <View
       style={[
@@ -245,6 +250,18 @@ export function Toolbar({
           />
         </Action>
       ))}
+      <Action
+        title="Lines"
+        checked={locked}
+        selected={locked}
+        onPress={() => update({ insideLines: !locked })}
+      >
+        <MaterialCommunityIcons
+          name={locked ? 'selection-ellipse-arrow-inside' : 'selection-ellipse'}
+          size={25}
+          color={locked ? theme.accent : theme.heading}
+        />
+      </Action>
       <Action title="Color" onPress={onColor}>
         <View
           style={[

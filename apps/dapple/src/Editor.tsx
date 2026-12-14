@@ -28,7 +28,7 @@ import type { Artwork } from './artwork'
 import { ColorPicker } from './ColorPicker'
 import { colorHex, hexColor } from './colors'
 import type { Color } from './colors'
-import { CanvasDrawing } from './Drawing'
+import { CanvasDrawing, lineClip } from './Drawing'
 import { EditorHeader, Toolbar } from './EditorControls'
 import type { Tool } from './EditorControls'
 import type { Project, SaveStatus, Stroke } from './model'
@@ -421,6 +421,10 @@ export function Editor({
       start.y <= paperHeight
 
     if (toolRef.current !== 'move' && onPaper) {
+      if (preferences.insideLines && !lineClip(artwork, start)) {
+        gesture.current = { mode: 'ignore' }
+        return
+      }
       const erase = toolRef.current === 'erase'
       if (
         erase &&
@@ -441,6 +445,7 @@ export function Editor({
         stroke: {
           color: colorHex(color),
           brush: erase ? 'Ink' : preferences.brush,
+          insideLines: preferences.insideLines,
           size: erase ? 24 : settings.size,
           opacity: erase ? 1 : settings.opacity,
           erase,
@@ -460,7 +465,7 @@ export function Editor({
   function extraTouch({ nativeEvent }: GestureResponderEvent) {
     const active = gesture.current
     exitTap.current?.track(touchPoints(nativeEvent.touches))
-    if (!active || active.mode === 'pinch' || active.mode === 'ignore') return
+    if (!active || active.mode === 'pinch') return
     const points = touchPoints(nativeEvent.touches)
     if (points.size >= 2) beginPinch(points)
   }
@@ -488,7 +493,7 @@ export function Editor({
     const active = gesture.current
     const points = touchPoints(event.nativeEvent.touches)
     exitTap.current?.track(points)
-    if (!active || active.mode === 'ignore') return
+    if (!active) return
     if (points.size >= 2 && active.mode !== 'pinch') {
       beginPinch(points)
     } else if (active.mode === 'draw') {

@@ -1,6 +1,15 @@
 import type { Difficulty } from './catalog'
 
+export type Region = [
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+  path: string,
+]
+
 type Page = {
+  regions: () => readonly Region[]
   id: string
   difficulty: Difficulty
   title: string
@@ -16,7 +25,7 @@ export type LineDrawing = Page & {
 }
 
 export type Illustration = Page & {
-  image: number
+  image: () => number
   collection: string
   paperHeight: number
   lineArt?: boolean
@@ -30,74 +39,81 @@ export type Artwork = LineDrawing | Illustration
 export const artworks: readonly Artwork[] = [
   {
     id: 'bakery-nap',
+    regions: () => require('../assets/regions/bakery-nap.json'),
     difficulty: 'Hard',
     title: 'Bakery Nap',
     description: 'A tabby sleeps in the window above a bakery counter.',
     collection: 'Little Companions',
     category: 'Animals',
     keywords: ['cat', 'kitten', 'cozy', 'bread', 'cake', 'cafe', 'pastry'],
-    image: require('../assets/pages/bakery-nap.jpg'),
+    image: () => require('../assets/pages/bakery-nap.jpg'),
     paperHeight: 535,
     cover: 'window',
   },
   {
     id: 'bread-day',
+    regions: () => require('../assets/regions/bread-day.json'),
     difficulty: 'Medium',
     title: 'Bread Day',
     description: 'A bear kneads dough in a sunny kitchen.',
     collection: 'Small Rituals',
     category: 'Cozy',
     keywords: ['bear', 'baking', 'animals', 'kitchen'],
-    image: require('../assets/pages/bread-day.jpg'),
+    image: () => require('../assets/pages/bread-day.jpg'),
     paperHeight: 420,
   },
   {
     id: 'window-seat',
+    regions: () => require('../assets/regions/window-seat.json'),
     difficulty: 'Hard',
     title: 'Window Seat',
     description: 'A drawing desk with a lamp, books and an arched window.',
     collection: 'The Artist’s Table',
     category: 'Cozy',
     keywords: ['art', 'desk', 'pencil', 'office', 'artist', 'books', 'plant'],
-    image: require('../assets/pages/window-seat.jpg'),
+    image: () => require('../assets/pages/window-seat.jpg'),
     lineArt: true,
     paperHeight: 440,
   },
   {
     id: 'pond-pals',
+    regions: () => require('../assets/regions/pond-pals.json'),
     difficulty: 'Medium',
     title: 'Pond Pals',
     description: 'A rabbit rows among ducklings and water lilies.',
     collection: 'Little Companions',
     category: 'Animals',
     keywords: ['bunny', 'rabbit', 'boat', 'duck', 'water', 'lake'],
-    image: require('../assets/pages/pond-pals.jpg'),
+    image: () => require('../assets/pages/pond-pals.jpg'),
     paperHeight: 420,
   },
   {
     id: 'flower-shop',
+    regions: () => require('../assets/regions/flower-shop.json'),
     difficulty: 'Hard',
     title: 'Flower Shop',
     description: 'A bicycle at a flower shop with a striped awning.',
     collection: 'In Bloom',
     category: 'Places',
     keywords: ['flowers', 'street', 'bicycle', 'bike', 'botanicals', 'town'],
-    image: require('../assets/pages/flower-shop.jpg'),
+    image: () => require('../assets/pages/flower-shop.jpg'),
     paperHeight: 420,
   },
   {
     id: 'moonlit-story',
+    regions: () => require('../assets/regions/moonlit-story.json'),
     difficulty: 'Hard',
     title: 'Moonlit Story',
     description: 'A cat reads a bedtime story under a crescent moon.',
     collection: 'After Hours',
     category: 'Animals',
     keywords: ['cat', 'kitten', 'stars', 'bedtime', 'reading', 'book', 'cozy'],
-    image: require('../assets/pages/moonlit-story.jpg'),
+    image: () => require('../assets/pages/moonlit-story.jpg'),
     paperHeight: 460,
   },
   {
     id: 'garden-anemones',
+    regions: () => require('../assets/regions/garden-anemones.json'),
     difficulty: 'Easy',
     title: 'Garden anemones',
     description: 'Three wide-petalled flowers in a striped ceramic vase.',
@@ -213,6 +229,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'hillside-cottages',
+    regions: () => require('../assets/regions/hillside-cottages.json'),
     difficulty: 'Medium',
     title: 'Hillside cottages',
     description:
@@ -284,6 +301,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'olive-grove',
+    regions: () => require('../assets/regions/olive-grove.json'),
     difficulty: 'Easy',
     title: 'Olive grove',
     description:
@@ -344,6 +362,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'tea-for-two',
+    regions: () => require('../assets/regions/tea-for-two.json'),
     difficulty: 'Easy',
     title: 'Tea for two',
     description:
@@ -401,6 +420,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'luna-moth',
+    regions: () => require('../assets/regions/luna-moth.json'),
     difficulty: 'Medium',
     title: 'Luna moth',
     description:
@@ -476,6 +496,7 @@ export const artworks: readonly Artwork[] = [
   },
   {
     id: 'coastal-walk',
+    regions: () => require('../assets/regions/coastal-walk.json'),
     difficulty: 'Easy',
     title: 'Coastal walk',
     description: 'Follow a path past the lighthouse and down to the shore.',

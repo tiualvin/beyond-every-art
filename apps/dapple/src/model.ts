@@ -14,6 +14,7 @@ export type Stroke = {
   erase?: boolean
   // An untagged stroke is from the original round, constant-width brush.
   brush?: Brush
+  insideLines?: boolean
 }
 
 export type Project = {
@@ -35,6 +36,7 @@ export type Preferences = {
   brush: Brush
   brushes: Record<Brush, BrushSettings>
   pressure: boolean
+  insideLines: boolean
   palette: string
   favorites: string[]
   recent: string[]

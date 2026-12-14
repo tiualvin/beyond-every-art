@@ -329,6 +329,16 @@ export function Settings() {
             favorites are saved on this device.
           </Text>
           <Text style={[styles.about, { color: theme.ink }]}>
+            In the Library, choose Levels to browse by difficulty. On a page,
+            tap Brush to change tools, size or opacity. Turn on Lines to keep a
+            stroke inside its starting shape.
+          </Text>
+          <Text style={[styles.about, { color: theme.ink }]}>
+            Tap Fit to hide the tools. Tap with two fingers to bring them back.
+            In Paper mode, pinch or twist to zoom and rotate. Hold Move to
+            center and straighten the page.
+          </Text>
+          <Text style={[styles.about, { color: theme.ink }]}>
             Hold a drawing in the Library to save it to Favorites or hide its
             starter colors. In Studio, use the page menu to mark a drawing as
             finished.
