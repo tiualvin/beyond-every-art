@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { ComponentRef } from 'react'
 import { BlurTargetView } from 'expo-blur'
 import { NavigationBar } from 'expo-navigation-bar'
@@ -97,9 +103,10 @@ export function Editor({
 }: EditorProps) {
   const { theme, preferences, feedback, update } = useDapple()
   const insets = useSafeAreaInsets()
-  const { width, height } = useWindowDimensions()
+  const window = useWindowDimensions()
   const paperHeight = 'image' in artwork ? artwork.paperHeight : PAPER_HEIGHT
   const [frame, setFrame] = useState<Size>(EMPTY_FRAME)
+  const { width, height } = frame.width > 0 ? frame : window
   const [pose, setPose] = useState<Pose>(INITIAL_POSE)
   const [paper, setPaper] = useState(preferences.paper)
   const [tool, setTool] = useState<Tool>('draw')
@@ -128,7 +135,6 @@ export function Editor({
   })
   const [draft, setDraft] = useState<Stroke | null>(null)
 
-  const frameRef = useRef<Size>(EMPTY_FRAME)
   const poseRef = useRef<Pose>(INITIAL_POSE)
   const paperRef = useRef(paper)
   const toolRef = useRef<Tool>(tool)
@@ -137,14 +143,23 @@ export function Editor({
   const origin = useRef<Point>({ x: 0, y: 0 })
   const gesture = useRef<Gesture | null>(null)
   const pendingFrame = useRef<number | null>(null)
+  const available = width - insets.left - insets.right
+  const landscape = width > height && available >= 515
   const compact = height < 550
   const top = Math.max(insets.top + 6, compact ? 6 : 12)
   const bottom = Math.max(compact ? 6 : 12, insets.bottom + 2)
-  const controls = {
-    ...insets,
-    top: top + (android ? 48 : 46),
-    bottom: bottom + 68,
-  }
+  const controls = landscape
+    ? {
+        left: insets.left + 68,
+        right: insets.right + 68,
+        top: insets.top,
+        bottom: insets.bottom,
+      }
+    : {
+        ...insets,
+        top: top + (android ? 48 : 46),
+        bottom: bottom + 68,
+      }
 
   useEffect(() => {
     if (!showTips) return
@@ -186,20 +201,31 @@ export function Editor({
   }
 
   function resize({ nativeEvent: { layout } }: LayoutChangeEvent) {
-    const next = { width: layout.width, height: layout.height }
-    if (next.width <= 0 || next.height <= 0) return
-    setFrame(next)
-    const before = frameRef.current
-    if (next.width === before.width && next.height === before.height) return
-    frameRef.current = next
+    if (layout.width <= 0 || layout.height <= 0) return
+    setFrame({ width: layout.width, height: layout.height })
+  }
+
+  // Rotation can deliver the layout, window size and cutout insets in
+  // separate updates. Fit using the same measured frame as the controls.
+  const refit = useEffectEvent(() => {
     if (gesture.current) cancelGesture()
     previousPaperPose.current = null
     updatePose(
       focused
-        ? fitDesk(next, insets, paperHeight, 0, 4)
-        : fitDesk(next, controls, paperHeight, paperRef.current ? TILT : 0),
+        ? fitDesk(frame, insets, paperHeight, 0, 4)
+        : fitDesk(frame, controls, paperHeight, paperRef.current ? TILT : 0),
     )
-  }
+  })
+  useLayoutEffect(() => {
+    if (frame.width && frame.height) refit()
+  }, [
+    frame.width,
+    frame.height,
+    insets.left,
+    insets.top,
+    insets.right,
+    insets.bottom,
+  ])
 
   function publish(next: History) {
     historyRef.current = next
@@ -247,7 +273,7 @@ export function Editor({
   }
 
   function choosePaper(next: boolean) {
-    if (next === paperRef.current || frameRef.current.width === 0) return
+    if (next === paperRef.current || frame.width === 0) return
 
     cancelGesture()
     setColorOpen(false)
@@ -258,24 +284,24 @@ export function Editor({
     if (next) {
       updatePose(
         previousPaperPose.current ??
-          fitDesk(frameRef.current, controls, paperHeight, TILT),
+          fitDesk(frame, controls, paperHeight, TILT),
       )
       previousPaperPose.current = null
     } else {
       previousPaperPose.current = poseRef.current
       chooseTool('draw')
-      updatePose(fitDesk(frameRef.current, controls, paperHeight, 0))
+      updatePose(fitDesk(frame, controls, paperHeight, 0))
     }
   }
 
   function fit() {
-    if (frameRef.current.width === 0) return
+    if (frame.width === 0) return
     cancelGesture()
     if (toolRef.current === 'move') chooseTool('draw')
     setShowTips(false)
     setFocused(true)
     feedback()
-    updatePose(fitDesk(frameRef.current, insets, paperHeight, 0, 4))
+    updatePose(fitDesk(frame, insets, paperHeight, 0, 4))
     AccessibilityInfo.announceForAccessibility(
       'Tools hidden. Tap with two fingers to show tools.',
     )
@@ -285,11 +311,11 @@ export function Editor({
     cancelGesture()
     setFocused(false)
     feedback()
-    updatePose(fitDesk(frameRef.current, controls, paperHeight, 0))
+    updatePose(fitDesk(frame, controls, paperHeight, 0))
   }
 
   function adjustPaper(factor: number, turn: number) {
-    const { width, height } = frameRef.current
+    const { width, height } = frame
     if (!paperRef.current || width === 0) return
     cancelGesture()
     updatePose(
@@ -584,8 +610,6 @@ export function Editor({
     adjustPaper(factor, turn)
   }
 
-  const available = width - insets.left - insets.right
-  const landscape = width > height && available >= 515
   const beside = colorOpen && landscape
   const pickerWidth = landscape
     ? Math.max(286, Math.min(440, Math.round(available / 2)))
@@ -717,11 +741,19 @@ export function Editor({
               pointerEvents="box-none"
               style={[
                 styles.header,
-                { top, left: insets.left, right: insets.right },
+                landscape
+                  ? {
+                      top,
+                      bottom,
+                      left: insets.left + 8,
+                      justifyContent: 'center',
+                    }
+                  : { top, left: insets.left, right: insets.right },
               ]}
             >
               <EditorHeader
-                compact={available < 345}
+                rail={landscape}
+                compact={landscape || available < 345}
                 paper={paper}
                 onBack={back}
                 onMode={choosePaper}
@@ -731,8 +763,12 @@ export function Editor({
             <View
               pointerEvents="box-none"
               style={[
-                styles.bottom,
-                { bottom, left: insets.left, right: insets.right },
+                styles.message,
+                {
+                  bottom: landscape ? bottom : bottom + 78,
+                  left: insets.left,
+                  right: insets.right,
+                },
               ]}
             >
               {status === 'error' ? (
@@ -750,7 +786,8 @@ export function Editor({
                 </Pressable>
               ) : (
                 showTips &&
-                !compact && (
+                !compact &&
+                !landscape && (
                   <View style={[styles.tip, rim(theme)]} pointerEvents="none">
                     <Material radius={18} />
                     <Text
@@ -762,7 +799,23 @@ export function Editor({
                   </View>
                 )
               )}
+            </View>
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.controls,
+                landscape
+                  ? { top, bottom, right: insets.right + 8, width: 58 }
+                  : {
+                      bottom,
+                      left: insets.left,
+                      right: insets.right,
+                      paddingHorizontal: available < 345 ? 2 : 8,
+                    },
+              ]}
+            >
               <Toolbar
+                rail={landscape}
                 tool={tool}
                 paper={paper}
                 color={colorHex(color)}
@@ -802,7 +855,7 @@ export function Editor({
             icon="maximize"
             onPress={() => {
               setAdjustOpen(false)
-              updatePose(fitDesk(frameRef.current, controls, paperHeight, 0))
+              updatePose(fitDesk(frame, controls, paperHeight, 0))
             }}
           />
           <Option
@@ -847,11 +900,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   beside: { alignItems: 'flex-end', justifyContent: 'center', paddingRight: 8 },
-  bottom: {
+  controls: { position: 'absolute', justifyContent: 'center' },
+  message: {
     position: 'absolute',
     alignItems: 'center',
     paddingHorizontal: 10,
-    gap: 10,
   },
   tip: {
     maxWidth: '100%',

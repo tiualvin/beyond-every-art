@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: android ? 0 : 35,
   },
   side: {
-    alignSelf: 'center',
+    alignSelf: 'flex-end',
     maxHeight: '100%',
     paddingTop: 8,
     borderTopLeftRadius: 26,

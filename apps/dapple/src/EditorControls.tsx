@@ -11,19 +11,28 @@ export type Tool = 'draw' | 'move' | 'erase'
 export function EditorHeader({
   paper,
   compact,
+  rail,
   onBack,
   onMode,
   onFit,
 }: {
   paper: boolean
   compact: boolean
+  rail: boolean
   onBack: () => void
   onMode: (paper: boolean) => void
   onFit: () => void
 }) {
   const { theme } = useDapple()
   return (
-    <View style={[styles.header, compact && { paddingHorizontal: 4, gap: 3 }]}>
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.header,
+        compact && { paddingHorizontal: 4, gap: 3 },
+        rail && styles.headerRail,
+      ]}
+    >
       <Pressable
         accessibilityLabel="Back"
         accessibilityRole="button"
@@ -42,7 +51,14 @@ export function EditorHeader({
           color={theme.heading}
         />
       </Pressable>
-      <View style={[styles.button, styles.modes, rim(theme)]}>
+      <View
+        style={[
+          styles.button,
+          styles.modes,
+          rail && styles.modesRail,
+          rim(theme),
+        ]}
+      >
         <Material />
         {(['Paper', 'Fixed'] as const).map((label) => {
           const movable = label === 'Paper'
@@ -61,6 +77,7 @@ export function EditorHeader({
               onPress={() => onMode(movable)}
               style={[
                 styles.mode,
+                rail && styles.modeRail,
                 selected && {
                   backgroundColor: android ? theme.selected : theme.accent,
                 },
@@ -123,6 +140,7 @@ export function EditorHeader({
 function Action({
   title,
   checked,
+  rail,
   disabled,
   selected,
   onPress,
@@ -130,6 +148,7 @@ function Action({
   children,
 }: {
   title: string
+  rail: boolean
   checked?: boolean
   disabled?: boolean
   selected?: boolean
@@ -156,6 +175,7 @@ function Action({
       onLongPress={onLongPress}
       style={({ pressed }) => [
         styles.action,
+        rail && { minHeight: 0, marginHorizontal: 0 },
         selected && !android && { backgroundColor: theme.tool },
         disabled && styles.disabled,
         pressed && styles.pressed,
@@ -169,17 +189,19 @@ function Action({
       >
         {children}
       </View>
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        maxFontSizeMultiplier={1.3}
-        style={[
-          styles.actionLabel,
-          { color: selected && android ? theme.accent : theme.heading },
-        ]}
-      >
-        {title}
-      </Text>
+      {!rail && (
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.3}
+          style={[
+            styles.actionLabel,
+            { color: selected && android ? theme.accent : theme.heading },
+          ]}
+        >
+          {title}
+        </Text>
+      )}
     </Pressable>
   )
 }
@@ -196,6 +218,7 @@ const tools = [
 
 export function Toolbar({
   tool,
+  rail,
   paper,
   color,
   canUndo,
@@ -207,6 +230,7 @@ export function Toolbar({
   onColor,
 }: {
   tool: Tool
+  rail: boolean
   paper: boolean
   color: string
   canUndo: boolean
@@ -223,20 +247,22 @@ export function Toolbar({
     <View
       style={[
         styles.toolbar,
+        rail && styles.toolbarRail,
         rim(theme),
         { boxShadow: '0px 6px 18px ' + theme.shadow },
       ]}
     >
-      <Material radius={android ? 28 : 40} />
-      <Action title="Undo" disabled={!canUndo} onPress={onUndo}>
+      <Material radius={rail || android ? 28 : 40} />
+      <Action rail={rail} title="Undo" disabled={!canUndo} onPress={onUndo}>
         <Feather name="corner-up-left" size={24} color={theme.heading} />
       </Action>
-      <Action title="Redo" disabled={!canRedo} onPress={onRedo}>
+      <Action rail={rail} title="Redo" disabled={!canRedo} onPress={onRedo}>
         <Feather name="corner-up-right" size={24} color={theme.heading} />
       </Action>
       {tools.map((item) => (
         <Action
           key={item.tool}
+          rail={rail}
           title={item.title}
           selected={tool === item.tool}
           disabled={item.tool === 'move' && !paper}
@@ -252,6 +278,7 @@ export function Toolbar({
       ))}
       <Action
         title="Lines"
+        rail={rail}
         checked={locked}
         selected={locked}
         onPress={() => update({ insideLines: !locked })}
@@ -262,7 +289,7 @@ export function Toolbar({
           color={locked ? theme.accent : theme.heading}
         />
       </Action>
-      <Action title="Color" onPress={onColor}>
+      <Action rail={rail} title="Color" onPress={onColor}>
         <View
           style={[
             styles.swatch,
@@ -296,9 +323,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  headerRail: {
+    flexDirection: 'column',
+    width: 52,
+    paddingHorizontal: 0,
+    gap: 10,
+  },
   back: { width: android ? 48 : 45 },
   fit: { width: 68, gap: 6 },
   modes: { width: 190, maxWidth: '55%', flexShrink: 1, padding: 3 },
+  modesRail: { flexDirection: 'column', height: 100, width: 48, maxWidth: 48 },
+  modeRail: { width: '100%', height: undefined },
   mode: {
     flex: 1,
     height: '100%',
@@ -328,8 +363,15 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: 1,
     gap: android ? 2 : 1,
+  },
+  toolbarRail: {
+    flexDirection: 'column',
+    width: 58,
+    height: '100%',
+    maxHeight: 414,
+    borderRadius: 29,
+    padding: 4,
   },
   icon: {
     width: '100%',
