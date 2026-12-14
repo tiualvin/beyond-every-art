@@ -1,0 +1,239 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { Fraunces_800ExtraBold } from '@expo-google-fonts/fraunces/800ExtraBold'
+import { Lora_700Bold } from '@expo-google-fonts/lora/700Bold'
+import { useFonts } from 'expo-font'
+import * as Haptics from 'expo-haptics'
+import { StatusBar } from 'expo-status-bar'
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+
+import { artworks } from './artwork'
+import type { Artwork } from './artwork'
+import { Editor } from './Editor'
+import { Library } from './Library'
+import type { LibraryPosition } from './Library'
+import type { Preferences, Project, Projects, SaveStatus, Tab } from './model'
+import { decodePreferences, defaultPreferences } from './preferences'
+import { createProjectStore } from './project'
+import { android, darkTheme, lightTheme } from './theme'
+import { DappleContext } from './ui'
+
+const store = createProjectStore(AsyncStorage)
+const artworkIds = artworks.map(({ id }) => id)
+
+export default function App() {
+  const scheme = useColorScheme()
+  const [fontsReady, fontError] = useFonts({
+    Fraunces: Fraunces_800ExtraBold,
+    Lora: Lora_700Bold,
+  })
+  const [tab, setTab] = useState<Tab>('Library')
+  const [position, setPosition] = useState<LibraryPosition>()
+  const [artwork, setArtwork] = useState<Artwork | null>(null)
+  const [projects, setProjects] = useState<Projects>({})
+  const [preferences, setPreferences] = useState(defaultPreferences)
+  const [reduceTransparency, setReduceTransparency] = useState(false)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [saveStates, setSaveStates] = useState<Record<string, SaveStatus>>({})
+  const [preferenceError, setPreferenceError] = useState(false)
+  const currentProjects = useRef(projects)
+  const currentPreferences = useRef(preferences)
+  const latestSave = useRef(new Map<string, number>())
+  const appearance =
+    preferences.appearance === 'system' ? scheme : preferences.appearance
+  const theme = appearance === 'dark' ? darkTheme : lightTheme
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return
+    void AccessibilityInfo.isReduceTransparencyEnabled().then(
+      setReduceTransparency,
+    )
+    const subscription = AccessibilityInfo.addEventListener(
+      'reduceTransparencyChanged',
+      setReduceTransparency,
+    )
+    return () => subscription.remove()
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    void Promise.all([store.load(artworkIds), store.loadPreferences()]).then(
+      ([loaded, { raw, legacy }]) => {
+        if (!active) return
+        currentProjects.current = loaded
+        currentPreferences.current = decodePreferences(raw, legacy)
+        setProjects(loaded)
+        setPreferences(currentPreferences.current)
+        setStatus('ready')
+      },
+      () => {
+        if (active) setStatus('error')
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [loadAttempt])
+
+  function feedback() {
+    if (!currentPreferences.current.haptics || Platform.OS === 'web') return
+    const response = android
+      ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick)
+      : Haptics.selectionAsync()
+    void response.catch(() => undefined)
+  }
+
+  function update(values: Partial<Preferences>) {
+    const next = { ...currentPreferences.current, ...values }
+    currentPreferences.current = next
+    setPreferences(next)
+    setPreferenceError(false)
+    void store.savePreferences(next).catch(() => {
+      if (next === currentPreferences.current) setPreferenceError(true)
+    })
+  }
+
+  function save(id: string, project: Project) {
+    const request = (latestSave.current.get(id) ?? 0) + 1
+    latestSave.current.set(id, request)
+    setSaveStates((states) => ({ ...states, [id]: 'saving' }))
+
+    function finish(result: SaveStatus) {
+      if (latestSave.current.get(id) === request) {
+        setSaveStates((states) => ({ ...states, [id]: result }))
+      }
+    }
+
+    void store.save(id, project).then(
+      () => finish('saved'),
+      () => finish('error'),
+    )
+  }
+
+  function changeProject(id: string, fields: Partial<Project>) {
+    const project = {
+      ...currentProjects.current[id],
+      ...fields,
+      updatedAt: Date.now(),
+    }
+    currentProjects.current = { ...currentProjects.current, [id]: project }
+    setProjects(currentProjects.current)
+    save(id, project)
+  }
+
+  const failed = Object.keys(saveStates).filter(
+    (id) => saveStates[id] === 'error',
+  )
+  const ready = status === 'ready' && (fontsReady || fontError)
+  const background = { backgroundColor: theme.base }
+  const retryStyle = {
+    color: theme.accent,
+    fontWeight: '600' as const,
+    padding: 14,
+  }
+
+  return (
+    <SafeAreaProvider style={background}>
+      <DappleContext.Provider
+        value={{ theme, preferences, update, feedback, reduceTransparency }}
+      >
+        <StatusBar style={theme.dark ? 'light' : 'dark'} />
+        {!ready ? (
+          <View style={[styles.load, background]}>
+            {status === 'error' ? (
+              <>
+                <Text style={{ color: theme.ink }}>
+                  Couldn’t open your saved pages.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setStatus('loading')
+                    setLoadAttempt((value) => value + 1)
+                  }}
+                >
+                  <Text style={retryStyle}>Try again</Text>
+                </Pressable>
+              </>
+            ) : (
+              <ActivityIndicator
+                color={theme.accent}
+                accessibilityLabel="Opening Dapple"
+              />
+            )}
+          </View>
+        ) : artwork ? (
+          <Editor
+            key={artwork.id}
+            artwork={artwork}
+            project={projects[artwork.id]}
+            onBack={() => setArtwork(null)}
+            onChange={(strokes) =>
+              changeProject(artwork.id, { strokes, finished: false })
+            }
+            status={saveStates[artwork.id] ?? 'saved'}
+            onRetry={() =>
+              save(artwork.id, currentProjects.current[artwork.id])
+            }
+          />
+        ) : (
+          <View style={styles.screen}>
+            {(preferenceError || failed.length > 0) && (
+              <SafeAreaView
+                edges={['top', 'left', 'right']}
+                style={{ backgroundColor: theme.panel }}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    if (preferenceError) update({})
+                    failed.forEach((id) =>
+                      save(id, currentProjects.current[id]),
+                    )
+                  }}
+                >
+                  <Text style={retryStyle} accessibilityLiveRegion="polite">
+                    Some changes couldn’t be saved. Tap to retry.
+                  </Text>
+                </Pressable>
+              </SafeAreaView>
+            )}
+            <Library
+              key={tab}
+              tab={tab}
+              initial={position}
+              onTab={(next) => {
+                setPosition(undefined)
+                setTab(next)
+              }}
+              onOpen={(page, from) => {
+                setPosition(from)
+                setArtwork(page)
+              }}
+              projects={projects}
+              onChange={changeProject}
+              saving={Object.values(saveStates).includes('saving')}
+              saveError={failed.length > 0}
+            />
+          </View>
+        )}
+      </DappleContext.Provider>
+    </SafeAreaProvider>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  load: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
+})

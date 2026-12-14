@@ -1,0 +1,256 @@
+import { useRef, useState } from 'react'
+import {
+  Image,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+
+import { GalleryView } from './Gallery'
+import type { GalleryProps, GallerySelection } from './Gallery'
+import type { Artwork } from './artwork'
+import type { Tab } from './model'
+import { Settings } from './Settings'
+import { android } from './theme'
+import { Material, rim, useDapple } from './ui'
+
+const tabs = [
+  { label: 'Library', icon: require('../assets/icons/library.png') },
+  { label: 'Favorites', icon: require('../assets/icons/favorites.png') },
+  { label: 'Studio', icon: require('../assets/icons/studio.png') },
+  { label: 'Settings', icon: require('../assets/icons/settings.png') },
+] as const
+
+type Navigation = {
+  tab: Tab
+  onTab: (tab: Tab) => void
+}
+
+function TabBar({ tab, onTab }: Navigation) {
+  const { theme, feedback } = useDapple()
+  const { bottom } = useSafeAreaInsets()
+  return (
+    <View
+      style={[
+        styles.barContainer,
+        android
+          ? { backgroundColor: theme.navigation, paddingBottom: bottom }
+          : {
+              backgroundColor: theme.base,
+              boxShadow: '0px -6px 8px 3px ' + theme.base,
+            },
+      ]}
+    >
+      <View
+        accessibilityRole="tablist"
+        style={[
+          styles.bar,
+          !android && [rim(theme), { marginBottom: Math.max(10, bottom) }],
+        ]}
+      >
+        {!android && <Material solid={theme.surface} />}
+        {tabs.map(({ label, icon }) => {
+          const selected = tab === label
+          return (
+            <Pressable
+              key={label}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              onPress={() => {
+                Keyboard.dismiss()
+                if (!selected) {
+                  feedback()
+                  onTab(label)
+                }
+              }}
+              style={({ pressed }) => [
+                styles.tab,
+                selected && !android && { backgroundColor: theme.activeTab },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconPill,
+                  selected && android && { backgroundColor: theme.activeTab },
+                ]}
+              >
+                <Image
+                  source={icon}
+                  accessible={false}
+                  style={styles.tabIcon}
+                />
+              </View>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.35}
+                style={[
+                  styles.tabText,
+                  {
+                    color: selected ? theme.accent : theme.heading,
+                    fontWeight: selected ? '700' : android ? '400' : '600',
+                  },
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          )
+        })}
+      </View>
+    </View>
+  )
+}
+
+export type LibraryPosition = GallerySelection & { offset: number }
+
+type LibraryProps = Navigation &
+  Omit<GalleryProps, 'tab' | 'width' | 'height' | 'initial' | 'onOpen'> & {
+    initial?: LibraryPosition
+    onOpen: (artwork: Artwork, position: LibraryPosition) => void
+  }
+
+export function Library({
+  tab,
+  onTab,
+  initial,
+  onOpen,
+  ...gallery
+}: LibraryProps) {
+  const { theme } = useDapple()
+  const insets = useSafeAreaInsets()
+  const { width, height } = useWindowDimensions()
+  const available = Math.min(820, width - insets.left - insets.right)
+  const [barHeight, setBarHeight] = useState(
+    styles.bar.minHeight + Math.max(android ? 0 : 10, insets.bottom),
+  )
+  const scroll = useRef<ScrollViewInstance>(null)
+  const offset = useRef(initial?.offset ?? 0)
+  const restore = useRef(initial?.offset)
+  const top = android
+    ? Math.max(insets.top + 8, tab === 'Library' ? 45 : 42)
+    : Math.max(insets.top + 4, tab === 'Library' ? 51 : 57)
+
+  return (
+    <SafeAreaView
+      edges={['left', 'right']}
+      style={[styles.screen, { backgroundColor: theme.base }]}
+    >
+      {tab !== 'Library' && (
+        <Image
+          pointerEvents="none"
+          accessible={false}
+          source={
+            theme.dark
+              ? require('../assets/desk/dark-header.png')
+              : require('../assets/desk/light-header.png')
+          }
+          style={styles.headerWash}
+          resizeMode="stretch"
+        />
+      )}
+      <ScrollView
+        ref={scroll}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          offset.current = Math.max(0, event.nativeEvent.contentOffset.y)
+        }}
+        onContentSizeChange={() => {
+          if (restore.current) {
+            scroll.current?.scrollTo({ y: restore.current, animated: false })
+            restore.current = undefined
+          }
+        }}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: top, paddingBottom: barHeight + 18 },
+        ]}
+      >
+        <View style={[styles.content, { maxWidth: available }]}>
+          {tab === 'Settings' ? (
+            <Settings />
+          ) : (
+            <GalleryView
+              {...gallery}
+              tab={tab}
+              width={available - 32}
+              height={height - top - barHeight}
+              initial={initial}
+              onOpen={(artwork, selection) =>
+                onOpen(artwork, { ...selection, offset: offset.current })
+              }
+            />
+          )}
+        </View>
+      </ScrollView>
+      <View
+        pointerEvents="box-none"
+        style={[styles.bottom, { left: insets.left, right: insets.right }]}
+        onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
+      >
+        <TabBar tab={tab} onTab={onTab} />
+      </View>
+    </SafeAreaView>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  scroll: { alignItems: 'center' },
+  content: { width: '100%', paddingHorizontal: 16 },
+  headerWash: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 218,
+    width: '100%',
+  },
+  bottom: { position: 'absolute', bottom: 0, alignItems: 'center' },
+  barContainer: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: android ? 5 : 13,
+  },
+  bar: {
+    flexDirection: 'row',
+    padding: android ? 5 : 4,
+    gap: android ? 4 : 0,
+    width: '100%',
+    minHeight: android ? 77 : 69,
+    maxWidth: 560,
+    alignItems: 'stretch',
+    borderRadius: android ? 0 : 46,
+    overflow: 'hidden',
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: android ? 3 : 0,
+    borderRadius: 40,
+    paddingVertical: 3,
+  },
+  tabIcon: { width: 32, height: 32 },
+  iconPill: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    maxWidth: 68,
+    height: android ? 33 : 32,
+    borderRadius: 22,
+  },
+  tabText: { fontSize: 12, lineHeight: 15 },
+  pressed: { opacity: 0.68 },
+})

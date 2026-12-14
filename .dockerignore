@@ -47,3 +47,6 @@ redirect-validation*.json
 # contains no `S3ClientUploadHandler` at all, and without it the component is
 # there and the page chunk changes.
 app/(payload)/admin/importMap.js
+
+# Dapple uses a separate native toolchain and dependency lockfile.
+apps/dapple
