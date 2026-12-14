@@ -181,7 +181,7 @@ function Action({
 }
 
 const tools = [
-  { tool: 'draw', title: 'Draw', image: require('../assets/icons/draw.png') },
+  { tool: 'draw', title: 'Brush', image: require('../assets/icons/draw.png') },
   { tool: 'move', title: 'Move', image: require('../assets/icons/move.png') },
   {
     tool: 'erase',

@@ -18,6 +18,7 @@ import {
 } from '@shopify/react-native-skia'
 
 import type { Artwork, LineDrawing } from './artwork'
+import { BrushStroke } from './BrushStroke'
 import type { Project, Stroke } from './model'
 import { PAPER_HEIGHT, PAPER_WIDTH } from './paper'
 import type { Pose } from './paper'
@@ -46,45 +47,6 @@ function LineArt({ artwork }: { artwork: LineDrawing }) {
     </Group>
   )
 }
-
-const BrushStroke = memo(function BrushStroke({ stroke }: { stroke: Stroke }) {
-  const { points, size } = stroke
-  const first = points[0]
-  if (!first) return null
-  const path = Skia.PathBuilder.Make()
-  const dot = points.length === 1
-
-  if (dot) {
-    path.addCircle(first.x, first.y, size / 2)
-  } else {
-    path.moveTo(first.x, first.y)
-    for (let i = 1; i < points.length - 1; i++) {
-      const current = points[i]
-      const next = points[i + 1]
-      path.quadTo(
-        current.x,
-        current.y,
-        (current.x + next.x) / 2,
-        (current.y + next.y) / 2,
-      )
-    }
-    const end = points[points.length - 1]
-    path.lineTo(end.x, end.y)
-  }
-
-  return (
-    <Path
-      path={path.detach()}
-      color={stroke.color}
-      opacity={stroke.opacity}
-      blendMode={stroke.erase ? 'clear' : 'srcOver'}
-      style={dot ? 'fill' : 'stroke'}
-      strokeCap="round"
-      strokeJoin="round"
-      strokeWidth={size}
-    />
-  )
-})
 
 // Isolate dark printed contours from the supplied flat illustrations. Skia
 // clamps the luma-derived alpha, leaving light paper and pigments transparent.

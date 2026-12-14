@@ -2,12 +2,18 @@ import type { Point } from './paper'
 
 export type { Point } from './paper'
 
+export type Brush = 'Pencil' | 'Ink' | 'Marker' | 'Pastel' | 'Wash'
+export type BrushSettings = { size: number; opacity: number }
+export type Feedback = 'selection' | 'stroke' | 'pressure'
+
 export type Stroke = {
   color: string
   size: number
   opacity: number
   points: Point[]
   erase?: boolean
+  // An untagged stroke is from the original round, constant-width brush.
+  brush?: Brush
 }
 
 export type Project = {
@@ -26,6 +32,9 @@ export type Preferences = {
   paper: boolean
   tips: boolean
   haptics: boolean
+  brush: Brush
+  brushes: Record<Brush, BrushSettings>
+  pressure: boolean
   palette: string
   favorites: string[]
   recent: string[]

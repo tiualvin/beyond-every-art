@@ -18,7 +18,7 @@ import {
 } from 'expo-glass-effect'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import type { Preferences } from './model'
+import type { Feedback, Preferences } from './model'
 import { android, display } from './theme'
 import type { Theme } from './theme'
 
@@ -26,7 +26,7 @@ type UI = {
   theme: Theme
   preferences: Preferences
   update: (values: Partial<Preferences>) => void
-  feedback: () => void
+  feedback: (kind?: Feedback) => void
   reduceTransparency: boolean
 }
 
@@ -119,10 +119,12 @@ export function Sheet({
   title,
   onClose,
   children,
+  done,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
+  done?: boolean
 }) {
   const { theme } = useDapple()
   const insets = useSafeAreaInsets()
@@ -164,11 +166,21 @@ export function Sheet({
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={done ? 'Done' : 'Close'}
               onPress={onClose}
-              style={styles.close}
+              style={
+                done
+                  ? [styles.done, { backgroundColor: theme.accent }]
+                  : styles.close
+              }
             >
-              <Feather name="x" size={21} color={theme.ink} />
+              {done ? (
+                <Text style={{ color: theme.onAccent, fontWeight: '600' }}>
+                  Done
+                </Text>
+              ) : (
+                <Feather name="x" size={21} color={theme.ink} />
+              )}
             </Pressable>
           </View>
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
@@ -231,6 +243,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sheetTitle: { flex: 1, fontSize: 24, lineHeight: 32 },
+  done: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+    justifyContent: 'center',
+  },
   close: {
     width: 44,
     height: 44,

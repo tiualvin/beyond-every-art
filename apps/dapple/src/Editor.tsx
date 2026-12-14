@@ -20,6 +20,10 @@ import type {
   NativeTouchEvent,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { GestureDetector } from 'react-native-gesture-handler'
+import { addSample, makeResponse } from './brush'
+import { BrushPicker } from './BrushPicker'
+import { useBrushInput } from './useBrushInput'
 import type { Artwork } from './artwork'
 import { ColorPicker } from './ColorPicker'
 import { colorHex, hexColor } from './colors'
@@ -55,8 +59,17 @@ type Size = { width: number; height: number }
 type History = { strokes: Stroke[]; redo: Stroke[] }
 type TouchId = NativeTouchEvent['identifier']
 type TouchPoints = Map<TouchId, Point>
+type DrawingGesture = {
+  mode: 'draw'
+  id: TouchId
+  stroke: Stroke
+  response: ReturnType<typeof makeResponse> | null
+  last: Point
+  movedAt: number
+  started: boolean
+}
 type Gesture =
-  | { mode: 'draw'; id: TouchId; stroke: Stroke }
+  | DrawingGesture
   | { mode: 'pan'; id: TouchId; start: Point; pose: Pose }
   | {
       mode: 'pinch'
@@ -89,9 +102,10 @@ export function Editor({
   const [frame, setFrame] = useState<Size>(EMPTY_FRAME)
   const [pose, setPose] = useState<Pose>(INITIAL_POSE)
   const [paper, setPaper] = useState(preferences.paper)
-  const [tool, setTool] = useState<Tool>(
-    paper && project.starterColors && !project.strokes.length ? 'move' : 'draw',
-  )
+  const [tool, setTool] = useState<Tool>('draw')
+  const [brushOpen, setBrushOpen] = useState(false)
+  const input = useBrushInput(preferences.pressure)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [colorOpen, setColorOpen] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -160,6 +174,7 @@ export function Editor({
 
   useEffect(() => {
     return () => {
+      if (holdTimer.current !== null) clearTimeout(holdTimer.current)
       if (pendingFrame.current !== null)
         cancelAnimationFrame(pendingFrame.current)
     }
@@ -213,6 +228,11 @@ export function Editor({
   }
 
   function clearDraft() {
+    if (holdTimer.current !== null) {
+      clearTimeout(holdTimer.current)
+      holdTimer.current = null
+    }
+    input.reset()
     if (pendingFrame.current !== null) {
       cancelAnimationFrame(pendingFrame.current)
       pendingFrame.current = null
@@ -284,6 +304,7 @@ export function Editor({
 
   function localPoint(touch: NativeTouchEvent): Point {
     return {
+      pressure: touch.force,
       x: touch.pageX - origin.current.x,
       y: touch.pageY - origin.current.y,
     }
@@ -306,11 +327,43 @@ export function Editor({
     })
   }
 
-  function append(point: Point, stroke: Stroke) {
+  function sample(active: DrawingGesture, point: Point) {
+    const now = performance.now()
+    const elapsed = now - active.movedAt
+    const distance = Math.hypot(
+      point.x - active.last.x,
+      point.y - active.last.y,
+    )
+    const speed = distance / Math.max(elapsed, 8)
+    if (distance >= 0.45) {
+      active.last = point
+      active.movedAt = now
+    }
+    const response = active.response?.sample(
+      input.read(point.pressure),
+      now - active.movedAt,
+      speed,
+    )
     const next = paperPoint(point, poseRef.current)
-    const last = stroke.points.at(-1)
-    if (last && Math.hypot(last.x - next.x, last.y - next.y) < 0.55) return
-    stroke.points.push(next)
+    if (response) next.pressure = response.pressure
+    if (addSample(active.stroke, next)) showDraft()
+    // Wait for an intentional mark before buzzing. A pinch begins as a
+    // single contact and should never leave a dot or a false impact.
+    if (!active.started && (distance >= 0.45 || elapsed >= 100)) {
+      feedback('stroke')
+      active.started = true
+    } else if (active.started && response?.pulse) feedback('pressure')
+  }
+
+  function monitorHold(active: DrawingGesture) {
+    if (!active.response) return
+    holdTimer.current = setTimeout(() => {
+      holdTimer.current = null
+      if (gesture.current !== active) return
+      const idle = performance.now() - active.movedAt
+      if (idle > 100) sample(active, active.last)
+      if (idle < 720) monitorHold(active)
+    }, 60)
   }
 
   function beginPan(id: TouchId, start: Point) {
@@ -377,18 +430,26 @@ export function Editor({
         gesture.current = { mode: 'ignore' }
         return
       }
-      gesture.current = {
+      const settings = preferences.brushes[preferences.brush]
+      const active: DrawingGesture = {
         mode: 'draw',
         id,
+        response: preferences.pressure ? makeResponse() : null,
+        last: point,
+        movedAt: performance.now(),
+        started: false,
         stroke: {
           color: colorHex(color),
-          size: erase ? 24 : 15,
-          opacity: erase ? 1 : 0.72,
+          brush: erase ? 'Ink' : preferences.brush,
+          size: erase ? 24 : settings.size,
+          opacity: erase ? 1 : settings.opacity,
           erase,
-          points: [start],
+          points: [],
         },
       }
-      showDraft()
+      gesture.current = active
+      sample(active, point)
+      monitorHold(active)
     } else if (paperRef.current) {
       beginPan(id, point)
     } else {
@@ -433,8 +494,8 @@ export function Editor({
     } else if (active.mode === 'draw') {
       const point = points.get(active.id)
       if (point) {
-        append(point, active.stroke)
-        showDraft()
+        sample(active, point)
+        if (holdTimer.current === null) monitorHold(active)
       }
     } else {
       updateMotion(active, points)
@@ -483,7 +544,14 @@ export function Editor({
     }
 
     const point = final.get(active.id)
-    if (point) append(point, active.stroke)
+    if (point) {
+      const last = active.stroke.points.at(-1)!
+      addSample(active.stroke, {
+        ...paperPoint(point, poseRef.current),
+        pressure: last.pressure,
+      })
+    }
+    if (!active.started) feedback('stroke')
     if (!active.stroke.erase) remember(active.stroke.color)
     publish({
       strokes: [...historyRef.current.strokes, active.stroke],
@@ -586,35 +654,39 @@ export function Editor({
           style={StyleSheet.absoluteFill}
         />
       ) : (
-        <View
-          accessible
-          accessibilityLabel="Coloring canvas"
-          accessibilityHint={
-            focused
-              ? 'Tap with two fingers to show the tools.'
-              : paper
-                ? 'Draw with one finger. Use two fingers to move, turn, or zoom.'
-                : 'Draw with one finger.'
-          }
-          accessibilityActions={
-            focused ? [{ name: 'showTools', label: 'Show tools' }] : undefined
-          }
-          onAccessibilityAction={(event) => {
-            if (focused && event.nativeEvent.actionName === 'showTools')
-              leaveFocus()
-          }}
-          onAccessibilityEscape={focused ? leaveFocus : back}
-          style={StyleSheet.absoluteFill}
-          onStartShouldSetResponder={() => frame.width > 0}
-          onResponderGrant={begin}
-          onResponderMove={move}
-          onResponderRelease={release}
-          onResponderTerminate={cancelGesture}
-          onResponderTerminationRequest={() => false}
-          onTouchStart={extraTouch}
-          onTouchEnd={lift}
-          onTouchCancel={cancelGesture}
-        />
+        <GestureDetector gesture={input.stylus} touchAction="none">
+          <View
+            accessible
+            accessibilityLabel="Coloring canvas"
+            onPointerDown={input.pointer}
+            onPointerMove={input.pointer}
+            accessibilityHint={
+              focused
+                ? 'Tap with two fingers to show the tools.'
+                : paper
+                  ? 'Draw with one finger. Use two fingers to move, turn, or zoom.'
+                  : 'Draw with one finger.'
+            }
+            accessibilityActions={
+              focused ? [{ name: 'showTools', label: 'Show tools' }] : undefined
+            }
+            onAccessibilityAction={(event) => {
+              if (focused && event.nativeEvent.actionName === 'showTools')
+                leaveFocus()
+            }}
+            onAccessibilityEscape={focused ? leaveFocus : back}
+            style={StyleSheet.absoluteFill}
+            onStartShouldSetResponder={() => frame.width > 0}
+            onResponderGrant={begin}
+            onResponderMove={move}
+            onResponderRelease={release}
+            onResponderTerminate={cancelGesture}
+            onResponderTerminationRequest={() => false}
+            onTouchStart={extraTouch}
+            onTouchEnd={lift}
+            onTouchCancel={cancelGesture}
+          />
+        </GestureDetector>
       )}
       <Backdrop.Provider value={backdrop}>
         {colorOpen && (
@@ -694,7 +766,12 @@ export function Editor({
                 onUndo={undo}
                 onRedo={redo}
                 onTool={(next) => {
-                  if (next === 'move' && tool === next) setAdjustOpen(true)
+                  if (next === 'draw') {
+                    chooseTool('draw')
+                    setShowTips(false)
+                    setBrushOpen(true)
+                  } else if (next === 'move' && tool === next)
+                    setAdjustOpen(true)
                   else chooseTool(next)
                 }}
                 onAdjust={() => setAdjustOpen(true)}
@@ -707,6 +784,12 @@ export function Editor({
           </>
         )}
       </Backdrop.Provider>
+      {brushOpen && (
+        <BrushPicker
+          color={colorHex(color)}
+          onClose={() => setBrushOpen(false)}
+        />
+      )}
       {adjustOpen && (
         <Sheet title="Move paper" onClose={() => setAdjustOpen(false)}>
           <Option

@@ -41,6 +41,9 @@ function isStroke(value: unknown): value is Stroke {
     HEX_COLOR.test(value.color) &&
     isInRange(value.size, 0.01, 360) &&
     isInRange(value.opacity, 0, 1) &&
+    (value.brush === undefined ||
+      (typeof value.brush === 'string' &&
+        ['Pencil', 'Ink', 'Marker', 'Pastel', 'Wash'].includes(value.brush))) &&
     (value.erase === undefined || typeof value.erase === 'boolean') &&
     Array.isArray(value.points) &&
     value.points.length > 0 &&
