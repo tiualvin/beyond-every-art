@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
 import { BlurTargetView } from 'expo-blur'
 import {
+  BackHandler,
   Image,
   Keyboard,
   Pressable,
@@ -54,10 +55,8 @@ function TabBar({ tab, onTab }: Navigation) {
               accessibilityState={{ selected }}
               onPress={() => {
                 Keyboard.dismiss()
-                if (!selected) {
-                  feedback()
-                  onTab(label)
-                }
+                if (!selected) feedback()
+                onTab(label)
               }}
               style={({ pressed }) => [
                 styles.tab,
@@ -102,7 +101,10 @@ function TabBar({ tab, onTab }: Navigation) {
 export type LibraryPosition = GallerySelection & { offset: number }
 
 type LibraryProps = Navigation &
-  Omit<GalleryProps, 'tab' | 'width' | 'height' | 'initial' | 'onOpen'> & {
+  Omit<
+    GalleryProps,
+    'tab' | 'width' | 'height' | 'initial' | 'onOpen' | 'level' | 'onLevel'
+  > & {
     initial?: LibraryPosition
     onOpen: (artwork: Artwork, position: LibraryPosition) => void
   }
@@ -125,6 +127,23 @@ export function Library({
   const scroll = useRef<ScrollViewInstance>(null)
   const offset = useRef(initial?.offset ?? 0)
   const restore = useRef(initial?.offset)
+  const [level, setLevel] = useState(initial?.level)
+
+  function showLevel(next?: string) {
+    restore.current = undefined
+    offset.current = 0
+    scroll.current?.scrollTo({ y: 0, animated: false })
+    setLevel(next)
+  }
+
+  useEffect(() => {
+    if (!android || !level) return
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      showLevel()
+      return true
+    })
+    return () => back.remove()
+  }, [level])
   const compactLibrary = tab === 'Library' && width > height && height < 550
   const top = compactLibrary
     ? Math.max(insets.top + 8, 12)
@@ -181,6 +200,8 @@ export function Library({
                 width={available - 32}
                 height={height - top - barHeight}
                 initial={initial}
+                level={level}
+                onLevel={showLevel}
                 onOpen={(artwork, selection) =>
                   onOpen(artwork, { ...selection, offset: offset.current })
                 }
@@ -195,7 +216,13 @@ export function Library({
         onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
       >
         <Backdrop.Provider value={backdrop}>
-          <TabBar tab={tab} onTab={onTab} />
+          <TabBar
+            tab={tab}
+            onTab={(next) => {
+              if (next === tab) showLevel()
+              else onTab(next)
+            }}
+          />
         </Backdrop.Provider>
       </View>
     </SafeAreaView>

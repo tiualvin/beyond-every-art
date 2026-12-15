@@ -19,12 +19,13 @@ The `preview` EAS profile supports internal distribution once an Expo project an
 
 ## What to try
 
-- **Library** has 12 drawings. Tap **Levels** next to search to browse Easy, Medium and Hard collections. Each has four pages. Search by name, subject or collection within a level. Tap **Levels** again to return to categories. Hold a drawing for page options. The featured page resumes your most recently edited unfinished drawing.
+- **Library** has 12 drawings. On first use, tap **Start an easy drawing** for four Easy pages. **Levels** also includes Medium and Hard. Search within a level and use **‹ Library** to return to categories. Hold a page for its options.
+- **Continue** names the last unfinished drawing you edited. After a mark, **Saved on this device** confirms that Dapple stored the change. If a save fails, tap the error to retry. The example colors alone do not count as progress.
 - **Favorites** lets you pin, remove, sort and filter drawings. **Studio** groups saved drawings by progress or collection. Use the three-dot menu to mark a page finished. Drawing on it again moves it back to In progress.
 - **Paper** lets you move, pinch and twist the page with two fingers. Select **Move** to drag with one finger. Tap Move again or hold it to center, straighten, zoom or rotate. **Fixed** keeps the page still.
-- **Fit** centers and straightens the page, then hides the controls. Keep drawing with one finger or a pen. **Tap once with two fingers** to bring the tools back. Android Back and the screen reader action **Show tools** also work.
-- **Brush** previews Pencil, Ink, Marker, Pastel and Wash. Each remembers its own size and opacity. Pressure changes the width as you draw. Use a pressure-sensitive stylus, or let your finger linger to make a wider mark. On screens without a force sensor, Dapple uses contact size when available, stroke speed and pauses. Switch **Pressure** off for a fixed width.
-- **Lines** toggles **Stay inside the lines** for brushes and erasers. Start inside a shape, draw across its edge and lift before starting another shape. A stroke starting directly on a printed line is ignored. The setting starts off and follows you between drawings. Changing it leaves existing marks alone.
+- **Fit** centers and straightens the page, then hides the controls. Zooming in also puts a Fit shortcut near Move. Keep drawing with one finger or a pen. **Tap once with two fingers** to bring the tools back. Android Back and the screen reader action **Show tools** also work. Turn off Gesture tips in Settings to skip the brief reminder.
+- **Brush** previews Pencil, Ink, Marker, Pastel and Wash in the current color. Each remembers its own size and opacity. Drag the size slider or tap **−** and **+** for one-point steps. Reset restores the selected brush. Use a pressure-sensitive stylus, or let your finger linger to make a wider mark. On screens without a force sensor, Dapple uses contact size when available, stroke speed and pauses. Switch **Pressure** off for a fixed width.
+- **Stay in lines** on the desk and **Stay inside the lines** in Brushes share one setting for brushes and erasers. With it on, start inside a shape, draw across its edge and lift before starting another shape. A stroke starting directly on a printed line is ignored. The setting starts off and follows you between drawings. Changing it leaves existing marks alone.
 - **Color** opens the wheel, hue, saturation and brightness sliders, palettes and recent colors. The sheet fits a preview of the whole page above it in portrait or beside it in landscape. Tap the preview or Done to restore the previous view and draw. Erase removes color while preserving the printed linework.
 - **Settings** is the only place to choose Light, Dark or System appearance. It also controls default paper mode, gesture tips, haptic feedback and the starting palette. On supported devices a light tap marks the start of a stroke and a second pulse signals a firm press.
 
@@ -51,10 +52,10 @@ npm run export:native
 
 The export produces Android and iOS JavaScript bundles and assets in `dist/`. The platform commands above create installable development builds.
 
-For device testing, try the following on an iPhone and a mid-range Android phone.
+For device testing, try these checks on an iPhone and a mid-range Android phone. Repeat in landscape, in dark mode and with larger text. Check the side rails and the color wheel on iPad.
 
-1. Open **Levels → Easy → Garden anemones**. Use a wide Ink brush with Lines on. Draw from the middle of a flower across a petal. Only the middle should change. Lift, start in the petal, then repeat with Lines off. Check undo, redo and erasing. Repeat on a **Hard** page such as **Bakery Nap**.
-2. Try each brush, vary pressure on a compatible pen and hold a fingertip still. Check width changes and compare with Pressure off. Toggle haptics in Settings and check both states on hardware that supports vibration.
-3. Pinch and rotate the paper behind the controls. Change color and draw again. Check that the mark lands under your finger and that opening the wheel preserves your view. Turn the phone sideways and repeat.
-4. Try Fit in both Paper and Fixed. Verify a pinch leaves no dot, a two-finger tap restores the tools and Android Back dismisses the color wheel or exits Fit before leaving the page.
-5. Mark a drawing finished in Studio. Relaunch the app, check that your page and preferences survived, then edit it again. Check contrast, safe areas, larger text and screen reader labels in both appearances. On iOS, check the controls with Reduce Transparency enabled.
+1. On first use, open **Start an easy drawing → Garden anemones**. Make a mark and check the save confirmation. Return to Easy, then use **‹ Library**. Edit **Bakery Nap**. Relaunch, check that **Continue Bakery Nap** clears the tabs and opens the right page, and verify both drawings in Studio.
+2. Identify the line setting before drawing. Turn it on in Brushes, check the desk switch, and draw from the middle of a flower across a petal. Only the middle should change. Repeat with the switch off. Check undo, redo and erasing. Verify that VoiceOver and TalkBack report the switch name and state.
+3. Find all five stroke samples. Select Pastel, step away from 26 pt and back, draw and undo. Switch brushes and check that each keeps its settings. Compare Pressure on and off with a pen and a fingertip. Check haptics on supported hardware.
+4. Pinch and rotate the paper. Choose a color and check that the wheel preserves your view. Use the nearby Fit shortcut. Verify a pinch leaves no dot and a two-finger tap restores the tools. Repeat Fit in Fixed mode. On Android, Back should dismiss the wheel or exit Fit before leaving the drawing.
+5. Mark a drawing finished in Studio. Relaunch and check its state and preferences, then edit it again. Check contrast and safe areas. On iOS, check the controls with Reduce Transparency enabled.

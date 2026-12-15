@@ -4,6 +4,7 @@ export const columnGap = 12
 export const coverCaption = { lineHeight: 21, marginTop: 6 }
 export const androidSearchHeight = 50
 export const androidHeroGap = 12
+export const easyRowHeight = 54
 
 type Viewport = {
   width: number
@@ -12,6 +13,7 @@ type Viewport = {
   android: boolean
   tab: Gallery
   hasHero: boolean
+  firstDrawing?: boolean
 }
 
 // The references show two rows above the tabs. Keep text and controls at their
@@ -24,7 +26,14 @@ export function galleryLayout({
   android,
   tab,
   hasHero,
+  firstDrawing = false,
 }: Viewport) {
+  // In a short landscape window the easy-start button can share the cover
+  // with its title. A second row would place the filters under the tabs.
+  const easyOnCover =
+    firstDrawing && height < 400 && width >= 420 * Math.min(fontScale, 1.5)
+  const contentHeight =
+    height - (firstDrawing && !easyOnCover ? easyRowHeight : 0)
   const columns =
     fontScale > 1.55 && width < 420
       ? 1
@@ -47,7 +56,7 @@ export function galleryLayout({
     const clearance = android ? 11 : 17
     const reserved =
       search + filterHeight + gridTop + rowGap + caption * 2 + clearance
-    const available = height - reserved
+    const available = contentHeight - reserved
     const preferred = hero + 2 * tile
     if (Math.abs(available - preferred) > 1) {
       scale = Math.min(1.06, Math.max(0.84, available / preferred))
@@ -55,9 +64,10 @@ export function galleryLayout({
   }
   // In landscape the width-based cover can put Continue under the tab bar.
   // Reserve the filters first, keeping enough room for the iOS search overlay.
-  const coverSpace = height - search - filterHeight - gridTop
+  const coverSpace = contentHeight - search - filterHeight - gridTop
   const heroLimit = Math.max(android ? 88 : 116, coverSpace)
   return {
+    easyOnCover,
     tileWidth,
     tileHeight: tile * scale,
     heroHeight: Math.min(hero * scale, heroLimit),

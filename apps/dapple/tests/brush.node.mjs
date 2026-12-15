@@ -16,6 +16,54 @@ import {
 } from '../src/preferences.ts'
 import { createProjectStore } from '../src/project.ts'
 import { paintPlan } from '../src/paintLayer.ts'
+import { brushPreview, stepSize } from '../src/brushPreview.ts'
+
+test('all five brush samples follow their own settings, color and pressure', () => {
+  assert.deepEqual(brushNames, ['Pencil', 'Ink', 'Marker', 'Pastel', 'Wash'])
+  for (const [width, height] of [
+    [96, 44],
+    [220, 54],
+    [384, 56],
+  ]) {
+    const traces = new Set()
+    for (const brush of brushNames) {
+      const settings = defaultPreferences.brushes[brush]
+      const sample = (size, pressure) =>
+        brushPreview(
+          brush,
+          '#ED8178',
+          { ...settings, size },
+          pressure,
+          width,
+          height,
+        )
+      const flat = sample(12, false)
+      traces.add(JSON.stringify(flat.points))
+      assert.equal(flat.brush, brush)
+      assert.equal(flat.color, '#ED8178')
+      assert.equal(flat.opacity, settings.opacity)
+      assert.ok(flat.points.every((p) => p.pressure === undefined))
+      const wide = sample(56, true)
+      assert.ok(wide.size > flat.size)
+      assert.ok(new Set(wide.points.map((p) => p.pressure)).size > 10)
+      for (const p of wide.points) {
+        assert.ok(p.x >= 0 && p.x < width)
+        assert.ok(p.y >= 0 && p.y < height)
+        assert.ok(p.pressure > 0 && p.pressure <= 1)
+      }
+    }
+    assert.equal(traces.size, 5)
+  }
+})
+
+test('brush sizes can be repeated in one-point steps and stop at both ends', () => {
+  assert.equal(stepSize(1, -1), 1)
+  assert.equal(stepSize(56, 1), 56)
+  for (let size = 1; size < 56; size++) {
+    assert.equal(stepSize(size, 1), size + 1)
+    assert.equal(stepSize(size + 1, -1), size)
+  }
+})
 
 test('paint layers only match the same drawing history and starter colors', () => {
   const source = {}

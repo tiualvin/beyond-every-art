@@ -27,6 +27,7 @@ import type {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { GestureDetector } from 'react-native-gesture-handler'
+import Feather from '@expo/vector-icons/Feather'
 import { addSample, makeResponse } from './brush'
 import { BrushPicker } from './BrushPicker'
 import { useBrushInput } from './useBrushInput'
@@ -35,8 +36,9 @@ import { ColorPicker } from './ColorPicker'
 import { colorHex, hexColor } from './colors'
 import type { Color } from './colors'
 import { CanvasDrawing, lineClip } from './Drawing'
-import { EditorHeader, Toolbar } from './EditorControls'
+import { EditorHeader, FitButton, LineSwitch, Toolbar } from './EditorControls'
 import type { Tool } from './EditorControls'
+import { editorLayout } from './editorLayout'
 import type { Project, SaveStatus, Stroke } from './model'
 import {
   fitDesk,
@@ -117,6 +119,7 @@ export function Editor({
   const [colorOpen, setColorOpen] = useState(false)
   const [focused, setFocused] = useState(false)
   const [showTips, setShowTips] = useState(preferences.tips)
+  const [showSave, setShowSave] = useState(status !== 'saved')
   const [pickerHeight, setPickerHeight] = useState(0)
   const backdrop = useRef<ComponentRef<typeof View>>(null)
   const exitTap = useRef<ReturnType<typeof makeExitTap<TouchId>> | null>(null)
@@ -143,29 +146,33 @@ export function Editor({
   const origin = useRef<Point>({ x: 0, y: 0 })
   const gesture = useRef<Gesture | null>(null)
   const pendingFrame = useRef<number | null>(null)
-  const available = width - insets.left - insets.right
-  const landscape = width > height && available >= 515
-  const compact = height < 550
-  const top = Math.max(insets.top + 6, compact ? 6 : 12)
-  const bottom = Math.max(compact ? 6 : 12, insets.bottom + 2)
-  const controls = landscape
-    ? {
-        left: insets.left + 68,
-        right: insets.right + 68,
-        top: insets.top,
-        bottom: insets.bottom,
-      }
-    : {
-        ...insets,
-        top: top + (android ? 48 : 46),
-        bottom: bottom + 68,
-      }
+  const {
+    available,
+    landscape,
+    compact,
+    top,
+    bottom,
+    controls,
+    gutter,
+    separate,
+    lineWidth,
+    leftWidth,
+    railWidth,
+  } = editorLayout({ width, height }, insets, window.fontScale, android)
 
   useEffect(() => {
     if (!showTips) return
-    const timer = setTimeout(() => setShowTips(false), 4500)
+    const timer = setTimeout(() => setShowTips(false), focused ? 3200 : 4500)
     return () => clearTimeout(timer)
-  }, [showTips])
+  }, [showTips, focused])
+
+  // An unopened project also has status 'saved'. Confirm only a real edit,
+  // after its latest write succeeds. Defer the notice in full screen.
+  useEffect(() => {
+    if (!showSave || focused || status !== 'saved') return
+    const timer = setTimeout(() => setShowSave(false), 2200)
+    return () => clearTimeout(timer)
+  }, [history, showSave, focused, status])
 
   const handleHardwareBack = useEffectEvent(() => {
     if (colorOpen) {
@@ -225,11 +232,15 @@ export function Editor({
     insets.top,
     insets.right,
     insets.bottom,
+    controls.left,
+    controls.right,
+    controls.bottom,
   ])
 
   function publish(next: History) {
     historyRef.current = next
     setHistory(next)
+    setShowSave(true)
     onChange(next.strokes)
   }
 
@@ -298,7 +309,7 @@ export function Editor({
     if (frame.width === 0) return
     cancelGesture()
     if (toolRef.current === 'move') chooseTool('draw')
-    setShowTips(false)
+    setShowTips(preferences.tips)
     setFocused(true)
     feedback()
     updatePose(fitDesk(frame, insets, paperHeight, 0, 4))
@@ -309,6 +320,7 @@ export function Editor({
 
   function leaveFocus() {
     cancelGesture()
+    setShowTips(false)
     setFocused(false)
     feedback()
     updatePose(fitDesk(frame, controls, paperHeight, 0))
@@ -419,6 +431,7 @@ export function Editor({
 
   function begin({ nativeEvent }: GestureResponderEvent) {
     setShowTips(false)
+    if (!focused && status === 'saved') setShowSave(false)
     origin.current = {
       x: nativeEvent.pageX - nativeEvent.locationX,
       y: nativeEvent.pageY - nativeEvent.locationY,
@@ -610,6 +623,10 @@ export function Editor({
     adjustPaper(factor, turn)
   }
 
+  const zoomed =
+    paper &&
+    frame.width > 0 &&
+    pose.scale > fitDesk(frame, controls, paperHeight, pose.angle).scale * 1.04
   const beside = colorOpen && landscape
   const pickerWidth = landscape
     ? Math.max(286, Math.min(440, Math.round(available / 2)))
@@ -640,7 +657,13 @@ export function Editor({
       onPalette={setPalette}
     />
   )
-  const hint = 'Fit hides tools  ·  Tap with two fingers to return'
+  const hint = showSave
+    ? status === 'saving'
+      ? 'Saving…'
+      : 'Saved on this device'
+    : showTips && !compact && !landscape
+      ? 'Fit hides tools  ·  Tap with two fingers to return'
+      : null
 
   return (
     <View
@@ -718,6 +741,25 @@ export function Editor({
         </GestureDetector>
       )}
       <Backdrop.Provider value={backdrop}>
+        {focused && showTips && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.message,
+              { bottom, left: insets.left, right: insets.right },
+            ]}
+          >
+            <View style={[styles.tip, rim(theme)]}>
+              <Material radius={18} />
+              <Text
+                maxFontSizeMultiplier={1.4}
+                style={[styles.hint, { color: theme.heading }]}
+              >
+                Tap with two fingers to show tools
+              </Text>
+            </View>
+          </View>
+        )}
         {colorOpen && (
           <View
             pointerEvents="box-none"
@@ -746,6 +788,7 @@ export function Editor({
                       top,
                       bottom,
                       left: insets.left + 8,
+                      width: leftWidth,
                       justifyContent: 'center',
                     }
                   : { top, left: insets.left, right: insets.right },
@@ -764,10 +807,10 @@ export function Editor({
               pointerEvents="box-none"
               style={[
                 styles.message,
+                landscape ? { bottom } : { top: controls.top + 8 },
                 {
-                  bottom: landscape ? bottom : bottom + 78,
-                  left: insets.left,
-                  right: insets.right,
+                  left: controls.left,
+                  right: controls.right,
                 },
               ]}
             >
@@ -785,12 +828,14 @@ export function Editor({
                   </Text>
                 </Pressable>
               ) : (
-                showTips &&
-                !compact &&
-                !landscape && (
+                hint && (
                   <View style={[styles.tip, rim(theme)]} pointerEvents="none">
                     <Material radius={18} />
+                    {showSave && status === 'saved' && (
+                      <Feather name="check" size={16} color={theme.heading} />
+                    )}
                     <Text
+                      accessibilityLiveRegion={showSave ? 'polite' : 'none'}
                       maxFontSizeMultiplier={1.25}
                       style={[styles.hint, { color: theme.heading }]}
                     >
@@ -800,22 +845,49 @@ export function Editor({
                 )
               )}
             </View>
+            {(separate || zoomed) && (
+              <View
+                pointerEvents="box-none"
+                style={[
+                  styles.shortcuts,
+                  landscape
+                    ? {
+                        right: controls.right + 4,
+                        top: (height + top - bottom) / 2,
+                      }
+                    : {
+                        bottom: bottom + 74,
+                        left: insets.left + 8,
+                        right: insets.right + 8,
+                      },
+                ]}
+              >
+                {separate && <LineSwitch placement="row" />}
+                {zoomed && (
+                  <FitButton
+                    shortcut={separate ? 'short' : 'full'}
+                    onFit={fit}
+                  />
+                )}
+              </View>
+            )}
             <View
               pointerEvents="box-none"
               style={[
                 styles.controls,
                 landscape
-                  ? { top, bottom, right: insets.right + 8, width: 58 }
+                  ? { top, bottom, right: insets.right + 8, width: railWidth }
                   : {
                       bottom,
                       left: insets.left,
                       right: insets.right,
-                      paddingHorizontal: available < 345 ? 2 : 8,
+                      paddingHorizontal: gutter,
                     },
               ]}
             >
               <Toolbar
                 rail={landscape}
+                lineWidth={landscape || separate ? undefined : lineWidth}
                 tool={tool}
                 paper={paper}
                 color={colorHex(color)}
@@ -901,6 +973,13 @@ const styles = StyleSheet.create({
   },
   beside: { alignItems: 'flex-end', justifyContent: 'center', paddingRight: 8 },
   controls: { position: 'absolute', justifyContent: 'center' },
+  shortcuts: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   message: {
     position: 'absolute',
     alignItems: 'center',
@@ -908,12 +987,15 @@ const styles = StyleSheet.create({
   },
   tip: {
     maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderRadius: 18,
     overflow: 'hidden',
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
-  hint: { fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
+  hint: { flexShrink: 1, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
   error: {
     minHeight: 44,
     paddingHorizontal: 16,
