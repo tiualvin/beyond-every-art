@@ -26,6 +26,7 @@ import {
   androidSearchHeight,
   columnGap,
   coverCaption,
+  easyRowHeight,
   galleryLayout,
 } from './galleryLayout'
 import type { Project, Projects } from './model'
@@ -36,7 +37,7 @@ export type GallerySelection = {
   query: string
   filter: string
   sort: Sort
-  byLevel: boolean
+  level?: string
 }
 
 export type GalleryProps = {
@@ -46,6 +47,8 @@ export type GalleryProps = {
   projects: Projects
   onChange: (id: string, values: Partial<Project>) => void
   initial?: GallerySelection
+  level?: string
+  onLevel: (level?: string) => void
   onOpen: (artwork: Artwork, selection: GallerySelection) => void
   saving: boolean
   saveError: boolean
@@ -78,6 +81,30 @@ function Search({
   const placeholder = width / fontScale < 360 ? 'Search' : searchLabel
   return (
     <View style={[styles.searchRow, overlay && styles.overArt]}>
+      {byLevel && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to Library"
+          style={({ pressed }) => [styles.sort, pressed && styles.pressed]}
+          onPress={() => {
+            Keyboard.dismiss()
+            feedback()
+            toggleLevels()
+          }}
+        >
+          <Feather
+            name={android ? 'arrow-left' : 'chevron-left'}
+            size={21}
+            color={theme.accent}
+          />
+          <Text
+            style={[styles.back, { color: theme.accent }]}
+            maxFontSizeMultiplier={1.6}
+          >
+            Library
+          </Text>
+        </Pressable>
+      )}
       <View
         style={[
           styles.search,
@@ -133,19 +160,15 @@ function Search({
           <Feather name="chevron-down" size={15} color={theme.accent} />
         </Pressable>
       )}
-      {tab === 'Library' && (
+      {tab === 'Library' && !byLevel && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Browse by difficulty"
-          accessibilityHint={
-            byLevel ? 'Show subjects' : 'Show easy, medium and hard collections'
-          }
-          accessibilityState={{ selected: byLevel }}
+          accessibilityHint="Show easy, medium and hard collections"
           style={({ pressed }) => [
             styles.pill,
             styles.levels,
             rim(theme),
-            byLevel && { backgroundColor: theme.accent },
             pressed && styles.pressed,
           ]}
           onPress={() => {
@@ -154,18 +177,11 @@ function Search({
             toggleLevels()
           }}
         >
-          {!byLevel && <Material solid={theme.field} />}
-          <Feather
-            name="bar-chart"
-            size={19}
-            color={byLevel ? theme.onAccent : theme.heading}
-          />
+          <Material solid={theme.field} />
+          <Feather name="bar-chart" size={19} color={theme.heading} />
           <Text
             maxFontSizeMultiplier={1.3}
-            style={[
-              styles.sortLabel,
-              { color: byLevel ? theme.onAccent : theme.heading },
-            ]}
+            style={[styles.sortLabel, { color: theme.heading }]}
           >
             Levels
           </Text>
@@ -290,6 +306,8 @@ export function GalleryView({
   width,
   height,
   initial,
+  level,
+  onLevel,
   onChange,
   onOpen,
   saving,
@@ -304,7 +322,8 @@ export function GalleryView({
   const [menu, setMenu] = useState<Artwork | null>(null)
   const { fontScale } = useWindowDimensions()
   const library = tab === 'Library'
-  const [byLevel, setByLevel] = useState(library && !!initial?.byLevel)
+  const byLevel = library && !!level
+  const activeFilter = level ?? filter
   const choices = byLevel ? levelFilters : filters[tab]
   const { favorites } = preferences
   const pages = galleryPages(
@@ -312,7 +331,7 @@ export function GalleryView({
     projects,
     favorites,
     tab,
-    filter,
+    activeFilter,
     sort,
     query,
     byLevel,
@@ -323,6 +342,7 @@ export function GalleryView({
       artworks.find((page) => !isStarted(projects[page.id])))
     : null
   const overlay = Boolean(hero && !android)
+  const firstDrawing = !!hero && !Object.values(projects).some(isStarted)
   const tiles = pages.filter((page) => page !== hero)
   const collections = new Map<string, number>()
   for (const { collection } of tiles) {
@@ -332,6 +352,7 @@ export function GalleryView({
   const layout = galleryLayout({
     width,
     height,
+    firstDrawing,
     fontScale,
     android,
     tab,
@@ -360,7 +381,7 @@ export function GalleryView({
 
   function open(page: Artwork) {
     Keyboard.dismiss()
-    onOpen(page, { query, filter, sort, byLevel })
+    onOpen(page, { query, filter, sort, level })
   }
 
   function options(page: Artwork) {
@@ -396,10 +417,7 @@ export function GalleryView({
           setSort={setSort}
           overlay={overlay}
           byLevel={byLevel}
-          toggleLevels={() => {
-            setByLevel(!byLevel)
-            setFilter(byLevel ? filters.Library[0] : levelFilters[0])
-          }}
+          toggleLevels={() => onLevel(byLevel ? undefined : levelFilters[0])}
         />
         {hero && (
           <Pressable
@@ -437,10 +455,45 @@ export function GalleryView({
               ]}
             >
               <Ionicons name="play" color={theme.onAccent} size={16} />
-              <Text style={[styles.resumeLabel, { color: theme.onAccent }]}>
-                {isStarted(projects[hero.id]) ? 'Continue' : 'Start coloring'}
+              <Text
+                numberOfLines={2}
+                maxFontSizeMultiplier={1.45}
+                style={[styles.resumeLabel, { color: theme.onAccent }]}
+              >
+                {isStarted(projects[hero.id]) ? 'Continue ' : ''}
+                {hero.title}
               </Text>
             </View>
+          </Pressable>
+        )}
+        {firstDrawing && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Start an easy drawing"
+            accessibilityHint="Choose from the Easy collection."
+            style={({ pressed }) => [
+              styles.easy,
+              layout.easyOnCover && [
+                styles.easyOnCover,
+                { boxShadow: '0px 3px 9px ' + theme.shadow },
+              ],
+              { backgroundColor: theme.selected },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => {
+              Keyboard.dismiss()
+              feedback()
+              onLevel('Easy')
+            }}
+          >
+            <Feather name="sun" color={theme.accent} size={19} />
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={[styles.easyLabel, { color: theme.accent }]}
+            >
+              Start an easy drawing
+            </Text>
+            <Feather name="chevron-right" color={theme.accent} size={20} />
           </Pressable>
         )}
       </View>
@@ -455,7 +508,7 @@ export function GalleryView({
         accessibilityRole="tablist"
       >
         {choices.map((label) => {
-          const active = label === filter
+          const active = label === activeFilter
           return (
             <Pressable
               key={label}
@@ -465,7 +518,8 @@ export function GalleryView({
               style={styles.filter}
               onPress={() => {
                 feedback()
-                setFilter(label)
+                if (byLevel) onLevel(label)
+                else setFilter(label)
               }}
             >
               <Text
@@ -539,7 +593,8 @@ export function GalleryView({
               accessibilityRole="button"
               onPress={() => {
                 setQuery('')
-                setFilter(choices[0])
+                if (byLevel) onLevel(levelFilters[0])
+                else setFilter(choices[0])
               }}
             >
               <Text style={[styles.reset, { color: theme.accent }]}>
@@ -640,6 +695,24 @@ const styles = StyleSheet.create({
     fontSize: android ? 16 : 15,
   },
   levels: { flexDirection: 'row', paddingHorizontal: 13, gap: 5 },
+  back: { fontSize: 16, fontWeight: '600' },
+  easy: {
+    minHeight: easyRowHeight - 10,
+    marginTop: 10,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  easyOnCover: {
+    position: 'absolute',
+    right: 12,
+    bottom: 10,
+    borderRadius: 24,
+    marginTop: 0,
+  },
+  easyLabel: { fontSize: 15, fontWeight: '600', flexGrow: 1, flexShrink: 1 },
   sort: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -656,6 +729,7 @@ const styles = StyleSheet.create({
   },
   resume: {
     position: 'absolute',
+    maxWidth: '92%',
     bottom: android ? 11 : 12,
     left: android ? 11 : 12,
     borderRadius: 24,
@@ -666,7 +740,7 @@ const styles = StyleSheet.create({
     gap: 6,
     alignItems: 'center',
   },
-  resumeLabel: { fontSize: 14, fontWeight: '600' },
+  resumeLabel: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   filters: {
     flexDirection: 'row',
     justifyContent: 'space-between',

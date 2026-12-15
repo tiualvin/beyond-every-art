@@ -14,7 +14,9 @@ export const filters = {
 export type Gallery = keyof typeof filters
 
 export function isStarted(project: Project) {
-  return project.starterColors || project.strokes.length > 0
+  // The bundled colors are a starting point. Only a mark or an explicit
+  // completion belongs to the colorist's Studio.
+  return project.strokes.length > 0 || project.finished
 }
 
 export function continuePage(artworks: readonly Artwork[], projects: Projects) {

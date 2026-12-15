@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { continuePage, galleryPages } from '../src/catalog.ts'
+import { continuePage, galleryPages, isStarted } from '../src/catalog.ts'
+import { createProjectStore } from '../src/project.ts'
 import { colorHex, hexColor } from '../src/colors.ts'
 import {
   decodePreferences,
@@ -38,7 +39,7 @@ const pages = [
 test('Continue and the Studio filters follow edits and completion, including an older drawing', () => {
   const projects = {
     flowers: { strokes: [{}], updatedAt: 10, finished: false },
-    cat: { strokes: [], starterColors: true, updatedAt: 4, finished: false },
+    cat: { strokes: [{}], starterColors: true, updatedAt: 4, finished: false },
     window: { strokes: [], updatedAt: 20, finished: false },
   }
   function ids(tab, filter, sort = 'Recent', query = '') {
@@ -72,6 +73,40 @@ test('Continue and the Studio filters follow edits and completion, including an 
   assert.deepEqual(ids('Library', 'Animals', 'Recent', 'striped'), [])
   projects.cat.finished = true
   assert.equal(continuePage(pages, projects), undefined)
+})
+
+test('starter colors alone never produce a false Continue or a saved drawing', async () => {
+  const catalog = [
+    { ...pages[1], id: 'bakery-nap' },
+    { ...pages[0], id: 'pond-pals' },
+    pages[2],
+  ]
+  const store = createProjectStore({
+    async getItem() {
+      return null
+    },
+  })
+  const projects = await store.load(catalog.map((p) => p.id))
+  const bakery = projects['bakery-nap']
+  assert.equal(bakery.starterColors, true)
+  assert.equal(isStarted(bakery), false)
+  assert.equal(continuePage(catalog, projects), undefined)
+  assert.deepEqual(
+    galleryPages(catalog, projects, [], 'Studio', 'In progress', 'Recent', ''),
+    [],
+  )
+  bakery.strokes = [{}]
+  assert.equal(continuePage(catalog, projects)?.title, 'Bakery Nap')
+  projects['pond-pals'].strokes = [{}]
+  projects['pond-pals'].updatedAt = 100
+  assert.equal(continuePage(catalog, projects)?.id, 'pond-pals')
+  projects['pond-pals'].finished = true
+  assert.equal(continuePage(catalog, projects)?.id, 'bakery-nap')
+  bakery.strokes = []
+  assert.equal(continuePage(catalog, projects), undefined)
+  // A previously finished starter remains in Studio, even without extra ink.
+  bakery.finished = true
+  assert.equal(isStarted(bakery), true)
 })
 
 test('system appearance, empty favorites and a disabled setting survive preference loading', () => {

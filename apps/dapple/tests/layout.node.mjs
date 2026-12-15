@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { galleryLayout } from '../src/galleryLayout.ts'
+import { easyRowHeight, galleryLayout } from '../src/galleryLayout.ts'
 
-function library(width, height, android = false) {
+function library(width, height, android = false, firstDrawing = false) {
   return galleryLayout({
     width: width - 32,
     height,
@@ -10,6 +10,7 @@ function library(width, height, android = false) {
     android,
     tab: 'Library',
     hasHero: true,
+    firstDrawing,
   })
 }
 
@@ -34,9 +35,26 @@ test('the featured page and filters clear the floating tabs on short, wide phone
     const search = android ? 62 : 0
     assert.ok(heroHeight >= (android ? 88 : 116))
     assert.ok(search + heroHeight + filterHeight <= height)
+    const fresh = library(width, height, android, true)
+    assert.equal(fresh.easyOnCover, true)
+    assert.equal(fresh.heroHeight, heroHeight)
   }
   // With room to spare, leave the original iPad cover crop intact.
   assert.equal(library(820, 834 - 51 - 84).heroHeight, 330)
+})
+
+test('the first Library view reserves a row for the easy start on a phone', () => {
+  const height = 874 - 66 - 103
+  const fresh = library(402, height, false, true)
+  assert.equal(fresh.easyOnCover, false)
+  assert.equal(
+    fresh.heroHeight,
+    library(402, height - easyRowHeight).heroHeight,
+  )
+  assert.equal(
+    fresh.tileHeight,
+    library(402, height - easyRowHeight).tileHeight,
+  )
 })
 
 test('cutouts and three-button navigation leave both rows of titles above the dock', () => {
