@@ -8,6 +8,69 @@ import { Material, rim, useDapple } from './ui'
 
 export type Tool = 'draw' | 'move' | 'erase'
 
+export function LineSwitch({
+  placement,
+  width,
+}: {
+  placement: 'dock' | 'rail' | 'row'
+  width?: number
+}) {
+  const { theme, preferences, update, feedback } = useDapple()
+  const on = preferences.insideLines
+  const floating = placement !== 'dock'
+  const row = placement === 'row'
+  const ink = on ? theme.onAccent : theme.heading
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel="Stay inside the lines"
+      accessibilityState={{ checked: on }}
+      onPress={() => {
+        feedback()
+        update({ insideLines: !on })
+      }}
+      style={({ pressed }) => [
+        styles.lines,
+        floating && [styles.floating, rim(theme)],
+        placement === 'rail' && { width: '100%' },
+        row && styles.lineRow,
+        width !== undefined && { width },
+        pressed && styles.pressed,
+      ]}
+    >
+      {floating && <Material />}
+      <View
+        style={[
+          styles.state,
+          {
+            backgroundColor: on ? theme.accent : theme.field,
+            borderColor: on ? theme.accent : theme.muted,
+          },
+          on && { flexDirection: 'row-reverse' },
+        ]}
+      >
+        <View style={[styles.dot, { backgroundColor: ink }]} />
+        <Text
+          maxFontSizeMultiplier={1.6}
+          style={[styles.stateName, { color: ink }]}
+        >
+          {on ? 'On' : 'Off'}
+        </Text>
+      </View>
+      <Text
+        maxFontSizeMultiplier={1.6}
+        style={[
+          styles.lineName,
+          { color: theme.heading },
+          row && styles.rowName,
+        ]}
+      >
+        Stay in lines
+      </Text>
+    </Pressable>
+  )
+}
+
 export function EditorHeader({
   paper,
   compact,
@@ -93,7 +156,7 @@ export function EditorHeader({
               ) : (
                 <Feather name="lock" size={15} color={color} />
               )}
-              {!compact && (
+              {(!compact || rail) && (
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
@@ -116,7 +179,7 @@ export function EditorHeader({
         accessibilityHint="Fit the page and hide all tools. Tap with two fingers to bring them back."
         style={({ pressed }) => [
           styles.button,
-          compact ? styles.back : styles.fit,
+          styles.fit,
           rim(theme),
           pressed && styles.pressed,
         ]}
@@ -124,22 +187,20 @@ export function EditorHeader({
       >
         <Material />
         <Feather name="maximize" size={18} color={theme.heading} />
-        {!compact && (
-          <Text
-            style={[styles.modeLabel, { color: theme.heading }]}
-            maxFontSizeMultiplier={1.25}
-          >
-            Fit
-          </Text>
-        )}
+        <Text
+          style={[styles.modeLabel, { color: theme.heading }]}
+          maxFontSizeMultiplier={1.3}
+        >
+          Fit
+        </Text>
       </Pressable>
+      {rail && <LineSwitch placement="rail" />}
     </View>
   )
 }
 
 function Action({
   title,
-  checked,
   rail,
   disabled,
   selected,
@@ -149,7 +210,6 @@ function Action({
 }: {
   title: string
   rail: boolean
-  checked?: boolean
   disabled?: boolean
   selected?: boolean
   onPress: () => void
@@ -159,14 +219,12 @@ function Action({
   const { theme, feedback } = useDapple()
   return (
     <Pressable
-      accessibilityRole={checked === undefined ? 'button' : 'switch'}
-      accessibilityLabel={
-        checked === undefined ? title : 'Stay inside the lines'
-      }
+      accessibilityRole="button"
+      accessibilityLabel={title}
       accessibilityHint={
         onLongPress ? 'Hold for zoom and rotation controls.' : undefined
       }
-      accessibilityState={{ selected, disabled, checked }}
+      accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={() => {
         feedback()
@@ -175,7 +233,7 @@ function Action({
       onLongPress={onLongPress}
       style={({ pressed }) => [
         styles.action,
-        rail && { minHeight: 0, marginHorizontal: 0 },
+        rail && { minHeight: 0, borderRadius: 22, gap: 0 },
         selected && !android && { backgroundColor: theme.tool },
         disabled && styles.disabled,
         pressed && styles.pressed,
@@ -184,24 +242,23 @@ function Action({
       <View
         style={[
           styles.icon,
+          rail && { height: 26 },
           android && selected && { backgroundColor: theme.tool },
         ]}
       >
         {children}
       </View>
-      {!rail && (
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={1.3}
-          style={[
-            styles.actionLabel,
-            { color: selected && android ? theme.accent : theme.heading },
-          ]}
-        >
-          {title}
-        </Text>
-      )}
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.3}
+        style={[
+          styles.actionLabel,
+          { color: selected && android ? theme.accent : theme.heading },
+        ]}
+      >
+        {title}
+      </Text>
     </Pressable>
   )
 }
@@ -219,6 +276,7 @@ const tools = [
 export function Toolbar({
   tool,
   rail,
+  lineWidth,
   paper,
   color,
   canUndo,
@@ -231,6 +289,7 @@ export function Toolbar({
 }: {
   tool: Tool
   rail: boolean
+  lineWidth?: number
   paper: boolean
   color: string
   canUndo: boolean
@@ -241,8 +300,7 @@ export function Toolbar({
   onAdjust: () => void
   onColor: () => void
 }) {
-  const { theme, preferences, update } = useDapple()
-  const locked = preferences.insideLines
+  const { theme } = useDapple()
   return (
     <View
       style={[
@@ -276,19 +334,9 @@ export function Toolbar({
           />
         </Action>
       ))}
-      <Action
-        title="Lines"
-        rail={rail}
-        checked={locked}
-        selected={locked}
-        onPress={() => update({ insideLines: !locked })}
-      >
-        <MaterialCommunityIcons
-          name={locked ? 'selection-ellipse-arrow-inside' : 'selection-ellipse'}
-          size={25}
-          color={locked ? theme.accent : theme.heading}
-        />
-      </Action>
+      {lineWidth !== undefined && (
+        <LineSwitch placement="dock" width={lineWidth} />
+      )}
       <Action rail={rail} title="Color" onPress={onColor}>
         <View
           style={[
@@ -325,14 +373,18 @@ const styles = StyleSheet.create({
   },
   headerRail: {
     flexDirection: 'column',
-    width: 52,
     paddingHorizontal: 0,
-    gap: 10,
+    gap: 6,
   },
   back: { width: android ? 48 : 45 },
-  fit: { width: 68, gap: 6 },
+  fit: { minWidth: 68, paddingHorizontal: 11, gap: 6 },
   modes: { width: 190, maxWidth: '55%', flexShrink: 1, padding: 3 },
-  modesRail: { flexDirection: 'column', height: 100, width: 48, maxWidth: 48 },
+  modesRail: {
+    flexDirection: 'column',
+    height: 100,
+    width: '100%',
+    maxWidth: '100%',
+  },
   modeRail: { width: '100%', height: undefined },
   mode: {
     flex: 1,
@@ -367,7 +419,6 @@ const styles = StyleSheet.create({
   },
   toolbarRail: {
     flexDirection: 'column',
-    width: 58,
     height: '100%',
     maxHeight: 414,
     borderRadius: 29,
@@ -387,6 +438,43 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     fontWeight: '500',
   },
+  lines: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: 44,
+    gap: 3,
+  },
+  floating: {
+    paddingVertical: 6,
+    borderRadius: 24,
+    overflow: 'hidden',
+  },
+  lineRow: {
+    flexDirection: 'row-reverse',
+    paddingHorizontal: 12,
+    gap: 9,
+    flexShrink: 1,
+  },
+  state: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 50,
+    gap: 5,
+    paddingHorizontal: 5,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderRadius: 22,
+  },
+  dot: { width: 13, height: 13, borderRadius: 7 },
+  stateName: { fontSize: 12, fontWeight: '700' },
+  lineName: {
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  rowName: { fontSize: 14 },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.7 },
 })

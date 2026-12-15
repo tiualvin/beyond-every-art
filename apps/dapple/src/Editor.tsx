@@ -35,8 +35,9 @@ import { ColorPicker } from './ColorPicker'
 import { colorHex, hexColor } from './colors'
 import type { Color } from './colors'
 import { CanvasDrawing, lineClip } from './Drawing'
-import { EditorHeader, Toolbar } from './EditorControls'
+import { EditorHeader, LineSwitch, Toolbar } from './EditorControls'
 import type { Tool } from './EditorControls'
+import { editorLayout } from './editorLayout'
 import type { Project, SaveStatus, Stroke } from './model'
 import {
   fitDesk,
@@ -143,23 +144,19 @@ export function Editor({
   const origin = useRef<Point>({ x: 0, y: 0 })
   const gesture = useRef<Gesture | null>(null)
   const pendingFrame = useRef<number | null>(null)
-  const available = width - insets.left - insets.right
-  const landscape = width > height && available >= 515
-  const compact = height < 550
-  const top = Math.max(insets.top + 6, compact ? 6 : 12)
-  const bottom = Math.max(compact ? 6 : 12, insets.bottom + 2)
-  const controls = landscape
-    ? {
-        left: insets.left + 68,
-        right: insets.right + 68,
-        top: insets.top,
-        bottom: insets.bottom,
-      }
-    : {
-        ...insets,
-        top: top + (android ? 48 : 46),
-        bottom: bottom + 68,
-      }
+  const {
+    available,
+    landscape,
+    compact,
+    top,
+    bottom,
+    controls,
+    gutter,
+    separate,
+    lineWidth,
+    leftWidth,
+    railWidth,
+  } = editorLayout({ width, height }, insets, window.fontScale, android)
 
   useEffect(() => {
     if (!showTips) return
@@ -225,6 +222,9 @@ export function Editor({
     insets.top,
     insets.right,
     insets.bottom,
+    controls.left,
+    controls.right,
+    controls.bottom,
   ])
 
   function publish(next: History) {
@@ -746,6 +746,7 @@ export function Editor({
                       top,
                       bottom,
                       left: insets.left + 8,
+                      width: leftWidth,
                       justifyContent: 'center',
                     }
                   : { top, left: insets.left, right: insets.right },
@@ -765,9 +766,9 @@ export function Editor({
               style={[
                 styles.message,
                 {
-                  bottom: landscape ? bottom : bottom + 78,
-                  left: insets.left,
-                  right: insets.right,
+                  bottom: landscape ? bottom : controls.bottom + 10,
+                  left: controls.left,
+                  right: controls.right,
                 },
               ]}
             >
@@ -800,22 +801,38 @@ export function Editor({
                 )
               )}
             </View>
+            {separate && (
+              <View
+                pointerEvents="box-none"
+                style={[
+                  styles.shortcuts,
+                  {
+                    bottom: bottom + 74,
+                    left: insets.left + 8,
+                    right: insets.right + 8,
+                  },
+                ]}
+              >
+                <LineSwitch placement="row" />
+              </View>
+            )}
             <View
               pointerEvents="box-none"
               style={[
                 styles.controls,
                 landscape
-                  ? { top, bottom, right: insets.right + 8, width: 58 }
+                  ? { top, bottom, right: insets.right + 8, width: railWidth }
                   : {
                       bottom,
                       left: insets.left,
                       right: insets.right,
-                      paddingHorizontal: available < 345 ? 2 : 8,
+                      paddingHorizontal: gutter,
                     },
               ]}
             >
               <Toolbar
                 rail={landscape}
+                lineWidth={landscape || separate ? undefined : lineWidth}
                 tool={tool}
                 paper={paper}
                 color={colorHex(color)}
@@ -901,6 +918,13 @@ const styles = StyleSheet.create({
   },
   beside: { alignItems: 'flex-end', justifyContent: 'center', paddingRight: 8 },
   controls: { position: 'absolute', justifyContent: 'center' },
+  shortcuts: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   message: {
     position: 'absolute',
     alignItems: 'center',

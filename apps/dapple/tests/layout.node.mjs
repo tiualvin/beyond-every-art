@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { editorLayout } from '../src/editorLayout.ts'
 import { easyRowHeight, galleryLayout } from '../src/galleryLayout.ts'
 
 function library(width, height, android = false, firstDrawing = false) {
@@ -82,4 +83,56 @@ test('cutouts and three-button navigation leave both rows of titles above the do
   const short = library(320, 568 - 51 - 93)
   assert.ok(short.tileHeight > 100)
   assert.ok(short.heroHeight > 150)
+})
+
+test('the line switch grows with text and moves out before it crowds the drawing tools', () => {
+  const insets = { top: 40, bottom: 20, left: 0, right: 0 }
+  for (const width of [320, 360, 375, 390, 402, 430, 768, 834]) {
+    const layout = (scale) =>
+      editorLayout({ width, height: 1000 }, insets, scale, false)
+    assert.ok(layout(1.6).lineWidth >= layout(1).lineWidth * 1.5)
+    for (const scale of [1, 1.15, 1.4, 1.6, 2]) {
+      const { landscape, separate, gutter, lineWidth, controls } = layout(scale)
+      const space = Math.min(580, width - 2 * gutter) - 12
+      assert.equal(landscape, false)
+      assert.ok(space - (separate ? 0 : lineWidth) >= 6 * 44)
+      if (separate) assert.ok(controls.bottom >= insets.bottom + 66 + 44)
+    }
+  }
+  assert.equal(
+    editorLayout({ width: 320, height: 568 }, insets, 1, false).separate,
+    true,
+  )
+  assert.equal(
+    editorLayout({ width: 402, height: 874 }, insets, 1, false).separate,
+    false,
+  )
+})
+
+test('landscape fits the paper between the labeled rails and clear of the cutout', () => {
+  for (const [width, height, side, android] of [
+    [568, 320, 0, false],
+    [874, 402, 62, false],
+    [800, 360, 16, true],
+    [1194, 834, 0, false],
+  ]) {
+    const insets = {
+      top: android ? 28 : 0,
+      bottom: 20,
+      left: side,
+      right: side,
+    }
+    for (const scale of [1, 1.6]) {
+      const { landscape, separate, controls, leftWidth, railWidth, lineWidth } =
+        editorLayout({ width, height }, insets, scale, android)
+      assert.equal(landscape, true)
+      assert.equal(separate, false)
+      assert.ok(leftWidth >= lineWidth)
+      assert.ok(controls.left >= side + 8 + leftWidth)
+      assert.ok(controls.right >= side + 8 + railWidth)
+      assert.ok(width - controls.left - controls.right >= 280)
+      assert.equal(controls.top, insets.top)
+      assert.equal(controls.bottom, insets.bottom)
+    }
+  }
 })
