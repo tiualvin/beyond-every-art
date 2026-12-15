@@ -120,11 +120,15 @@ export function Sheet({
   onClose,
   children,
   done,
+  wide,
+  action,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   done?: boolean
+  wide?: boolean
+  action?: ReactNode
 }) {
   const { theme } = useDapple()
   const insets = useSafeAreaInsets()
@@ -135,7 +139,7 @@ export function Sheet({
           styles.modal,
           {
             backgroundColor: theme.backdrop,
-            paddingTop: insets.top + 12,
+            paddingTop: insets.top + (wide ? 4 : 12),
             paddingLeft: insets.left,
             paddingRight: insets.right,
           },
@@ -151,19 +155,22 @@ export function Sheet({
           accessibilityViewIsModal
           style={[
             styles.sheet,
+            wide && styles.wideSheet,
             {
               backgroundColor: theme.surface,
-              paddingBottom: Math.max(16, insets.bottom),
+              paddingBottom: Math.max(wide ? 6 : 16, insets.bottom),
             },
           ]}
         >
-          <View style={styles.sheetHeader}>
+          <View style={[styles.sheetHeader, wide && { marginBottom: 4 }]}>
             <Text
               accessibilityRole="header"
+              maxFontSizeMultiplier={1.5}
               style={[display, styles.sheetTitle, { color: theme.heading }]}
             >
               {title}
             </Text>
+            {action}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={done ? 'Done' : 'Close'}
@@ -175,7 +182,10 @@ export function Sheet({
               }
             >
               {done ? (
-                <Text style={{ color: theme.onAccent, fontWeight: '600' }}>
+                <Text
+                  maxFontSizeMultiplier={1.4}
+                  style={{ color: theme.onAccent, fontWeight: '600' }}
+                >
                   Done
                 </Text>
               ) : (
@@ -241,6 +251,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     marginBottom: 8,
+  },
+  wideSheet: {
+    maxWidth: 850,
+    maxHeight: '100%',
+    paddingTop: 8,
+    paddingHorizontal: 16,
   },
   sheetTitle: { flex: 1, fontSize: 24, lineHeight: 32 },
   done: {
