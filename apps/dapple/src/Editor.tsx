@@ -27,6 +27,7 @@ import type {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { GestureDetector } from 'react-native-gesture-handler'
+import Feather from '@expo/vector-icons/Feather'
 import { addSample, makeResponse } from './brush'
 import { BrushPicker } from './BrushPicker'
 import { useBrushInput } from './useBrushInput'
@@ -118,6 +119,7 @@ export function Editor({
   const [colorOpen, setColorOpen] = useState(false)
   const [focused, setFocused] = useState(false)
   const [showTips, setShowTips] = useState(preferences.tips)
+  const [showSave, setShowSave] = useState(status !== 'saved')
   const [pickerHeight, setPickerHeight] = useState(0)
   const backdrop = useRef<ComponentRef<typeof View>>(null)
   const exitTap = useRef<ReturnType<typeof makeExitTap<TouchId>> | null>(null)
@@ -163,6 +165,14 @@ export function Editor({
     const timer = setTimeout(() => setShowTips(false), 4500)
     return () => clearTimeout(timer)
   }, [showTips])
+
+  // An unopened project also has status 'saved'. Confirm only a real edit,
+  // after its latest write succeeds. Defer the notice in full screen.
+  useEffect(() => {
+    if (!showSave || focused || status !== 'saved') return
+    const timer = setTimeout(() => setShowSave(false), 2200)
+    return () => clearTimeout(timer)
+  }, [history, showSave, focused, status])
 
   const handleHardwareBack = useEffectEvent(() => {
     if (colorOpen) {
@@ -230,6 +240,7 @@ export function Editor({
   function publish(next: History) {
     historyRef.current = next
     setHistory(next)
+    setShowSave(true)
     onChange(next.strokes)
   }
 
@@ -640,7 +651,13 @@ export function Editor({
       onPalette={setPalette}
     />
   )
-  const hint = 'Fit hides tools  ·  Tap with two fingers to return'
+  const hint = showSave
+    ? status === 'saving'
+      ? 'Saving…'
+      : 'Saved on this device'
+    : showTips && !compact && !landscape
+      ? 'Fit hides tools  ·  Tap with two fingers to return'
+      : null
 
   return (
     <View
@@ -786,12 +803,14 @@ export function Editor({
                   </Text>
                 </Pressable>
               ) : (
-                showTips &&
-                !compact &&
-                !landscape && (
+                hint && (
                   <View style={[styles.tip, rim(theme)]} pointerEvents="none">
                     <Material radius={18} />
+                    {showSave && status === 'saved' && (
+                      <Feather name="check" size={16} color={theme.heading} />
+                    )}
                     <Text
+                      accessibilityLiveRegion={showSave ? 'polite' : 'none'}
                       maxFontSizeMultiplier={1.25}
                       style={[styles.hint, { color: theme.heading }]}
                     >
@@ -932,12 +951,15 @@ const styles = StyleSheet.create({
   },
   tip: {
     maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderRadius: 18,
     overflow: 'hidden',
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
-  hint: { fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
+  hint: { flexShrink: 1, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
   error: {
     minHeight: 44,
     paddingHorizontal: 16,
