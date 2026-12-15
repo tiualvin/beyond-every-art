@@ -71,6 +71,39 @@ export function LineSwitch({
   )
 }
 
+export function FitButton({
+  onFit,
+  shortcut,
+}: {
+  onFit: () => void
+  shortcut?: 'full' | 'short'
+}) {
+  const { theme } = useDapple()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={shortcut ? 'Fit zoomed paper' : 'Fit paper'}
+      accessibilityHint="Fit the page and hide all tools. Tap with two fingers to bring them back."
+      style={({ pressed }) => [
+        styles.button,
+        styles.fit,
+        rim(theme),
+        pressed && styles.pressed,
+      ]}
+      onPress={onFit}
+    >
+      <Material />
+      <Feather name="maximize" size={18} color={theme.heading} />
+      <Text
+        style={[styles.modeLabel, { color: theme.heading }]}
+        maxFontSizeMultiplier={1.3}
+      >
+        {shortcut === 'full' ? 'Fit paper' : 'Fit'}
+      </Text>
+    </Pressable>
+  )
+}
+
 export function EditorHeader({
   paper,
   compact,
@@ -173,27 +206,7 @@ export function EditorHeader({
           )
         })}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Fit paper"
-        accessibilityHint="Fit the page and hide all tools. Tap with two fingers to bring them back."
-        style={({ pressed }) => [
-          styles.button,
-          styles.fit,
-          rim(theme),
-          pressed && styles.pressed,
-        ]}
-        onPress={onFit}
-      >
-        <Material />
-        <Feather name="maximize" size={18} color={theme.heading} />
-        <Text
-          style={[styles.modeLabel, { color: theme.heading }]}
-          maxFontSizeMultiplier={1.3}
-        >
-          Fit
-        </Text>
-      </Pressable>
+      <FitButton onFit={onFit} />
       {rail && <LineSwitch placement="rail" />}
     </View>
   )

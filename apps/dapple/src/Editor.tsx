@@ -36,7 +36,7 @@ import { ColorPicker } from './ColorPicker'
 import { colorHex, hexColor } from './colors'
 import type { Color } from './colors'
 import { CanvasDrawing, lineClip } from './Drawing'
-import { EditorHeader, LineSwitch, Toolbar } from './EditorControls'
+import { EditorHeader, FitButton, LineSwitch, Toolbar } from './EditorControls'
 import type { Tool } from './EditorControls'
 import { editorLayout } from './editorLayout'
 import type { Project, SaveStatus, Stroke } from './model'
@@ -162,9 +162,9 @@ export function Editor({
 
   useEffect(() => {
     if (!showTips) return
-    const timer = setTimeout(() => setShowTips(false), 4500)
+    const timer = setTimeout(() => setShowTips(false), focused ? 3200 : 4500)
     return () => clearTimeout(timer)
-  }, [showTips])
+  }, [showTips, focused])
 
   // An unopened project also has status 'saved'. Confirm only a real edit,
   // after its latest write succeeds. Defer the notice in full screen.
@@ -309,7 +309,7 @@ export function Editor({
     if (frame.width === 0) return
     cancelGesture()
     if (toolRef.current === 'move') chooseTool('draw')
-    setShowTips(false)
+    setShowTips(preferences.tips)
     setFocused(true)
     feedback()
     updatePose(fitDesk(frame, insets, paperHeight, 0, 4))
@@ -320,6 +320,7 @@ export function Editor({
 
   function leaveFocus() {
     cancelGesture()
+    setShowTips(false)
     setFocused(false)
     feedback()
     updatePose(fitDesk(frame, controls, paperHeight, 0))
@@ -430,6 +431,7 @@ export function Editor({
 
   function begin({ nativeEvent }: GestureResponderEvent) {
     setShowTips(false)
+    if (!focused && status === 'saved') setShowSave(false)
     origin.current = {
       x: nativeEvent.pageX - nativeEvent.locationX,
       y: nativeEvent.pageY - nativeEvent.locationY,
@@ -621,6 +623,10 @@ export function Editor({
     adjustPaper(factor, turn)
   }
 
+  const zoomed =
+    paper &&
+    frame.width > 0 &&
+    pose.scale > fitDesk(frame, controls, paperHeight, pose.angle).scale * 1.04
   const beside = colorOpen && landscape
   const pickerWidth = landscape
     ? Math.max(286, Math.min(440, Math.round(available / 2)))
@@ -735,6 +741,25 @@ export function Editor({
         </GestureDetector>
       )}
       <Backdrop.Provider value={backdrop}>
+        {focused && showTips && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.message,
+              { bottom, left: insets.left, right: insets.right },
+            ]}
+          >
+            <View style={[styles.tip, rim(theme)]}>
+              <Material radius={18} />
+              <Text
+                maxFontSizeMultiplier={1.4}
+                style={[styles.hint, { color: theme.heading }]}
+              >
+                Tap with two fingers to show tools
+              </Text>
+            </View>
+          </View>
+        )}
         {colorOpen && (
           <View
             pointerEvents="box-none"
@@ -782,8 +807,8 @@ export function Editor({
               pointerEvents="box-none"
               style={[
                 styles.message,
+                landscape ? { bottom } : { top: controls.top + 8 },
                 {
-                  bottom: landscape ? bottom : controls.bottom + 10,
                   left: controls.left,
                   right: controls.right,
                 },
@@ -820,19 +845,30 @@ export function Editor({
                 )
               )}
             </View>
-            {separate && (
+            {(separate || zoomed) && (
               <View
                 pointerEvents="box-none"
                 style={[
                   styles.shortcuts,
-                  {
-                    bottom: bottom + 74,
-                    left: insets.left + 8,
-                    right: insets.right + 8,
-                  },
+                  landscape
+                    ? {
+                        right: controls.right + 4,
+                        top: (height + top - bottom) / 2,
+                      }
+                    : {
+                        bottom: bottom + 74,
+                        left: insets.left + 8,
+                        right: insets.right + 8,
+                      },
                 ]}
               >
-                <LineSwitch placement="row" />
+                {separate && <LineSwitch placement="row" />}
+                {zoomed && (
+                  <FitButton
+                    shortcut={separate ? 'short' : 'full'}
+                    onFit={fit}
+                  />
+                )}
               </View>
             )}
             <View
