@@ -28,6 +28,7 @@ type UI = {
   update: (values: Partial<Preferences>) => void
   feedback: (kind?: Feedback) => void
   reduceTransparency: boolean
+  reduceMotion: boolean
 }
 
 export const DappleContext = createContext<UI | null>(null)

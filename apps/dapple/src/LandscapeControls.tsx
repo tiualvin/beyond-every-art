@@ -13,6 +13,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { BrushAdjust, BrushChoices, Setting } from './BrushPicker'
 import type { EditorLayout } from './editorLayout'
 import type { Tool } from './EditorControls'
+import { Reveal } from './Motion'
 import { brushDefaults } from './preferences'
 import { display } from './theme'
 import { Material, rim, useDapple } from './ui'
@@ -523,7 +524,9 @@ export function LandscapeControls({
         </View>
       )}
       {panel && (
-        <View
+        <Reveal
+          key={panel}
+          kind={pocket ? 'dock' : 'rail'}
           pointerEvents="box-none"
           style={[
             styles.anchor,
@@ -576,7 +579,7 @@ export function LandscapeControls({
               )}
             </View>
           )}
-        </View>
+        </Reveal>
       )}
     </>
   )

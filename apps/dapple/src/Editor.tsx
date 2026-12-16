@@ -38,6 +38,7 @@ import type { Color } from './colors'
 import { CanvasDrawing, lineClip, type DraftDisplay } from './Drawing'
 import { EditorHeader, FitButton, LineSwitch, Toolbar } from './EditorControls'
 import type { Tool } from './EditorControls'
+import { Reveal } from './Motion'
 import { editorLayout } from './editorLayout'
 import { LandscapeControls } from './LandscapeControls'
 import type { MoveAction, Panel } from './LandscapeControls'
@@ -120,6 +121,7 @@ export function Editor({
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [focused, setFocused] = useState(false)
   const [showTips, setShowTips] = useState(preferences.tips)
+  const [slowWrite, setSlowWrite] = useState(false)
   const [showSave, setShowSave] = useState(status !== 'saved')
   const [pickerHeight, setPickerHeight] = useState(0)
   const backdrop = useRef<ComponentRef<typeof View>>(null)
@@ -171,11 +173,21 @@ export function Editor({
     return () => clearTimeout(timer)
   }, [showTips, focused])
 
+  // Avoid flashing a busy state for each short local write.
+  useEffect(() => {
+    if (status !== 'saving') {
+      setSlowWrite(false)
+      return
+    }
+    const timer = setTimeout(() => setSlowWrite(true), 300)
+    return () => clearTimeout(timer)
+  }, [status])
+
   // An unopened project also has status 'saved'. Confirm only a real edit,
   // after its latest write succeeds. Defer the notice in full screen.
   useEffect(() => {
     if (!showSave || focused || status !== 'saved') return
-    const timer = setTimeout(() => setShowSave(false), 2200)
+    const timer = setTimeout(() => setShowSave(false), 1600)
     return () => clearTimeout(timer)
   }, [history, showSave, focused, status])
 
@@ -711,7 +723,9 @@ export function Editor({
   )
   const hint = showSave
     ? status === 'saving'
-      ? 'Saving…'
+      ? slowWrite
+        ? 'Saving…'
+        : null
       : 'Saved on this device'
     : showTips && !compact && !landscape
       ? 'Fit hides tools  ·  Tap with two fingers to return'
@@ -743,12 +757,18 @@ export function Editor({
         )}
       </BlurTargetView>
       {frame.width > 0 && (
-        <CanvasDrawing
-          artwork={artwork}
-          project={project}
-          ref={draft}
-          pose={preview}
-        />
+        <Reveal
+          kind="paper"
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        >
+          <CanvasDrawing
+            artwork={artwork}
+            project={project}
+            ref={draft}
+            pose={preview}
+          />
+        </Reveal>
       )}
       {/* Controls are siblings of the gesture surface. While a panel is
           open, even its outside dismissal starts and ends off the canvas. */}
@@ -901,8 +921,16 @@ export function Editor({
                 </Pressable>
               ) : (
                 hint && (
-                  <View style={[styles.tip, rim(theme)]} pointerEvents="none">
-                    <Material radius={18} />
+                  <Reveal
+                    key={hint}
+                    kind="saved"
+                    style={[
+                      styles.tip,
+                      rim(theme),
+                      { backgroundColor: theme.panel },
+                    ]}
+                    pointerEvents="none"
+                  >
                     {showSave && status === 'saved' && (
                       <Feather name="check" size={16} color={theme.heading} />
                     )}
@@ -913,7 +941,7 @@ export function Editor({
                     >
                       {hint}
                     </Text>
-                  </View>
+                  </Reveal>
                 )
               )}
             </View>

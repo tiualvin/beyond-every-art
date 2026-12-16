@@ -24,6 +24,7 @@ import { createBonusTest } from './bonus'
 import type { Access } from './bonus'
 import type { Artwork } from './artwork'
 import { Editor } from './Editor'
+import { useReducedMotion } from './Motion'
 import { Library } from './Library'
 import type { LibraryPosition } from './Library'
 import type {
@@ -67,6 +68,7 @@ function androidHaptic(kind: Feedback) {
 
 export default function App() {
   const scheme = useColorScheme()
+  const reduceMotion = useReducedMotion()
   const [fontsReady, fontError] = useFonts({
     Fraunces: Fraunces_800ExtraBold,
     Lora: Lora_700Bold,
@@ -197,7 +199,14 @@ export default function App() {
     <GestureHandlerRootView style={styles.screen}>
       <SafeAreaProvider style={background}>
         <DappleContext.Provider
-          value={{ theme, preferences, update, feedback, reduceTransparency }}
+          value={{
+            theme,
+            preferences,
+            update,
+            feedback,
+            reduceTransparency,
+            reduceMotion,
+          }}
         >
           <StatusBar style={theme.dark ? 'light' : 'dark'} />
           {!ready ? (
