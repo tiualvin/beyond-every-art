@@ -61,9 +61,38 @@ let resources: Set<String> = [
 ]
 let targetIDs = root["targets"] as! [String]
 check(targetIDs.count == inventory.count, "Expected one app, a unit target and a UI target")
+func configurations(_ owner: Properties) -> [Properties] {
+    let list = graph[owner["buildConfigurationList"] as! String]!
+    return (list["buildConfigurations"] as! [String]).compactMap { graph[$0] }
+}
+let debug = configurations(root).first { $0["name"] as? String == "Debug" }
+let flags = (debug?["buildSettings"] as? Properties)?["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] as? String
+check(flags?.split(separator: " ").contains("DEBUG") == true, "Debug must isolate UI test books")
+var targetByName: [String: String] = [:]
 for id in targetIDs {
     let target = graph[id]!
     let name = target["name"] as! String
+    targetByName[name] = id
+    let configs = configurations(target)
+    check(
+        Set(configs.compactMap { $0["name"] as? String }) == ["Debug", "Release"],
+        "Missing configuration in \(name)")
+    for config in configs {
+        let options = config["buildSettings"] as! Properties
+        if name == "DappleTests" {
+            check(
+                options["TEST_HOST"] as? String == "$(BUILT_PRODUCTS_DIR)/Dapple.app/Dapple", "Unexpected test host"
+            )
+            check(options["BUNDLE_LOADER"] as? String == "$(TEST_HOST)", "Unexpected test loader")
+        } else if name == "DappleUITests" {
+            check(options["TEST_TARGET_NAME"] as? String == "Dapple", "Unexpected UI test host")
+        } else if config["name"] as? String == "Debug",
+            let conditions = options["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] as? String
+        {
+            let tokens = conditions.split(separator: " ")
+            check(tokens.contains("DEBUG") || tokens.contains("$(inherited)"), "Target overrides Debug isolation")
+        }
+    }
     var code: [String] = [], bundled: [String] = []
     for phaseID in target["buildPhases"] as! [String] {
         let phase = graph[phaseID]!
@@ -97,8 +126,19 @@ let info = try plist("App/Info.plist")
 check((info["UISupportedInterfaceOrientations~ipad"] as? [String])?.count == 4, "iPad rotation")
 check((info["UISupportedInterfaceOrientations"] as? [String])?.count == 3, "iPhone rotation")
 let scheme = try XMLDocument(contentsOf: URL(fileURLWithPath: project + "/xcshareddata/xcschemes/Dapple.xcscheme"))
-let tests = try scheme.nodes(forXPath: "/Scheme/TestAction/Testables/TestableReference[@skipped='NO']")
-check(tests.count == 2, "Both test suites must run")
+let tests = try scheme.nodes(
+    forXPath:
+        "/Scheme/TestAction[@buildConfiguration='Debug']/Testables/TestableReference[@skipped='NO']/BuildableReference/@BlueprintIdentifier"
+)
+let expectedTests = Set(["DappleTests", "DappleUITests"].compactMap { targetByName[$0] })
+check(
+    expectedTests.count == 2 && tests.count == 2 && Set(tests.compactMap { $0.stringValue }) == expectedTests,
+    "Both distinct suites must run in Debug")
+let build = try scheme.nodes(
+    forXPath:
+        "/Scheme/BuildAction/BuildActionEntries/BuildActionEntry[@buildForTesting='YES']/BuildableReference/@BlueprintIdentifier"
+)
+check(Set(build.compactMap { $0.stringValue }) == Set(targetIDs), "App and both test suites must build for testing")
 let runs = try scheme.nodes(
     forXPath: "/Scheme/LaunchAction/BuildableProductRunnable/BuildableReference[@BlueprintName='Dapple']")
 check(runs.count == 1, "Dapple must be runnable")

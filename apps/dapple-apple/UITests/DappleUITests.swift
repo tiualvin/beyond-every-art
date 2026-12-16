@@ -12,7 +12,10 @@ final class DappleUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
-        app.launchArguments = ["-DappleTestBook", book, "-AppleLanguages", "(en)"]
+        app.launchArguments = [
+            "-DappleTestBook", book, "-AppleLanguages", "(en)", "-UIPreferredContentSizeCategoryName",
+            "UICTContentSizeCategoryL",
+        ]
     }
 
     override func tearDownWithError() throws {
@@ -75,6 +78,29 @@ final class DappleUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
+    private func assertSwitch(_ id: String, on: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let actual = find(id).value as? String ?? ""
+        let valid = on ? ["On", "1"] : ["Off", "0"]
+        XCTAssertTrue(valid.contains(actual), "\(id) reported \(actual)", file: file, line: line)
+    }
+
+    private func scrollTo(_ id: String) {
+        let scroller = app.scrollViews.firstMatch
+        XCTAssertTrue(scroller.waitForExistence(timeout: 4))
+        for _ in 0..<4 {
+            let element = item(id)
+            if element.exists && element.isHittable { return }
+            scroller.swipeUp()
+        }
+        XCTAssertTrue(find(id).isHittable)
+    }
+
+    private func waitUntilEnabled(_ id: String) {
+        let enabled = NSPredicate(format: "enabled == true")
+        let ready = XCTNSPredicateExpectation(predicate: enabled, object: find(id))
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
+    }
+
     func testLibraryPaintHistoryAndColdResume() throws {
         app.launch()
         XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
@@ -91,6 +117,7 @@ final class DappleUITests: XCTestCase {
         tap("tool-brush")
         for name in ["pencil", "ink", "marker", "pastel", "wash"] {
             tap("brush-" + name)
+            XCTAssertTrue(find("brush-" + name).isSelected)
             XCTAssertTrue(find("adjust").exists)
         }
         record("03 Brushes")
@@ -100,12 +127,16 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("redo").isEnabled)
         XCTAssertTrue(try paperPixels() == blank, "Undo left pigment behind")
         tap("redo")
-        tap("brush-ink")
+        tap("brush-marker")
         tap("adjust")
         tap("larger")
         tap("larger")
+        assertSwitch("pressure", on: true)
+        assertSwitch("stay-inside", on: false)
         tap("pressure")
         tap("stay-inside")
+        assertSwitch("pressure", on: false)
+        assertSwitch("stay-inside", on: true)
         record("04 Adjust")
         XCTAssertTrue(try paperPixels() == painted, "Adjust moved or covered the paper")
         XCTAssertEqual(find("undo").frame, initialHistory)
@@ -113,7 +144,9 @@ final class DappleUITests: XCTestCase {
         tap("close-tray")
         tap("color")
         tap("swatch-7A243D")
+        XCTAssertTrue(find("swatch-7A243D").isSelected)
         tap("close-tray")
+        XCTAssertEqual(find("color").value as? String, "Berry, #7A243D")
         tap("undo")
         tap("close-editor")
         XCTAssertEqual(find("open-bakery").label, "Continue Bakery Nap")
@@ -123,21 +156,83 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(find("undo").isEnabled)
         XCTAssertTrue(find("redo").isEnabled)
         tap("redo")
-        XCTAssertTrue(find("undo").isEnabled)
+        waitUntilEnabled("undo")
         XCTAssertTrue(try paperPixels() == painted, "Cold redo differed from the original drawing")
         record("05 Reopened")
         tap("tool-brush")
-        XCTAssertTrue(find("brush-ink").isSelected)
+        XCTAssertTrue(find("brush-marker").isSelected)
         tap("adjust")
-        XCTAssertEqual(find("larger").value as? String, "14 points")
+        XCTAssertEqual(find("larger").value as? String, "23 points")
+        assertSwitch("pressure", on: false)
+        assertSwitch("stay-inside", on: true)
         tap("stay-inside")
         tap("close-tray")
+        XCTAssertEqual(find("color").value as? String, "Berry, #7A243D")
         tap("tool-erase")
         draw()
         XCTAssertFalse(try paperPixels() == painted, "The eraser had no visible effect")
         tap("undo")
         XCTAssertTrue(try paperPixels() == painted)
         tap("redo")
+    }
+
+    /// The fitted portrait paper is anchored to the reserved workspace. Infer
+    /// the two printed awning centers from the visible chrome in screen points.
+    func testClippedAwningAndColorAfterEraser() throws {
+        app.launch()
+        tap("open-bakery")
+        tap("tool-brush")
+        tap("adjust")
+        tap("stay-inside")
+        tap("close-tray")
+        tap("tool-erase")
+        tap("color")
+        tap("swatch-7A243D")
+        tap("close-tray")
+        XCTAssertTrue(find("tool-brush").isSelected)
+        let paper = find("paper")
+        let frame = paper.frame
+        XCTAssertGreaterThan(frame.height, frame.width)
+        let top = find("close-editor").frame.maxY
+        let tray: CGFloat = frame.height > 880 ? 196 : (frame.height > 630 ? 172 : 154)
+        let bottom = find("undo").frame.maxY - tray
+        let height = bottom - top
+        let angle: CGFloat = -.pi / 63
+        let c = cos(angle), s = sin(angle)
+        let pad: CGFloat = min(frame.width, height) >= 500 ? 20 : 8
+        let scale = min((frame.width - 2 * pad) / (360 * c - 535 * s), (height - 2 * pad) / (535 * c - 360 * s))
+        func awning(_ x: CGFloat) -> XCUICoordinate {
+            let dx = x - 180, dy: CGFloat = 36 - 267.5
+            let sx = frame.midX + scale * (dx * c - dy * s)
+            let sy = (top + bottom) / 2 + scale * (dx * s + dy * c)
+            return paper.coordinate(
+                withNormalizedOffset: CGVector(
+                    dx: (sx - frame.minX) / frame.width, dy: (sy - frame.minY) / frame.height))
+        }
+        let first = awning(63), neighbor = awning(106)
+        func sample(_ point: XCUICoordinate) throws -> Data {
+            let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+            let density = CGFloat(screen.width) / app.frame.width
+            let p = point.screenPoint
+            let rect = CGRect(
+                x: (p.x * density).rounded() - 2, y: (p.y * density).rounded() - 2, width: 5, height: 5)
+            let patch = try XCTUnwrap(screen.cropping(to: rect))
+            return try XCTUnwrap(UIImage(cgImage: patch).pngData())
+        }
+        let untouched = try sample(first), original = try sample(neighbor)
+        first.press(forDuration: 0.05, thenDragTo: neighbor)
+        waitUntilEnabled("undo")
+        XCTAssertNotEqual(try sample(first), untouched)
+        XCTAssertEqual(try sample(neighbor), original)
+        tap("undo")
+        XCTAssertEqual(try sample(first), untouched)
+        tap("tool-brush")
+        tap("adjust")
+        tap("stay-inside")
+        tap("close-tray")
+        first.press(forDuration: 0.05, thenDragTo: neighbor)
+        waitUntilEnabled("undo")
+        XCTAssertNotEqual(try sample(neighbor), original)
     }
 
     func testMovementFocusRotationAndCleanDismissal() {
@@ -157,7 +252,10 @@ final class DappleUITests: XCTestCase {
         tap("hide-tools")
         XCTAssertTrue(find("show-tools").isHittable)
         record("06 Show tools")
+        draw()
         tap("show-tools")
+        XCTAssertTrue(find("tool-move").isSelected)
+        XCTAssertFalse(find("undo").isEnabled)
         tap("fit")
         XCTAssertFalse(item("fit").exists)
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -189,7 +287,8 @@ final class DappleUITests: XCTestCase {
     }
 
     func testLargeTypeDarkControls() {
-        app.launchArguments += [
+        app.launchArguments = [
+            "-DappleTestBook", book, "-AppleLanguages", "(en)",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
             "-AppleInterfaceStyle", "Dark",
         ]
@@ -199,6 +298,25 @@ final class DappleUITests: XCTestCase {
         record("10 Large text brushes")
         tap("adjust")
         record("11 Large text adjust")
+        let initial = find("opacity").value as? String
+        scrollTo("pressure")
+        tap("pressure")
+        assertSwitch("pressure", on: false)
+        scrollTo("stay-inside")
+        tap("stay-inside")
+        assertSwitch("stay-inside", on: true)
+        app.scrollViews.firstMatch.swipeDown()
+        XCTAssertEqual(find("opacity").value as? String, initial)
+        tap("close-tray")
+        tap("color")
+        tap("palette-menu")
+        find("mix-mode").tap()
+        let before = find("palette-menu").value as? String
+        scrollTo("brightness")
+        let slider = find("brightness")
+        slider.adjust(toNormalizedSliderPosition: 0.3)
+        XCTAssertNotEqual(find("palette-menu").value as? String, before)
+        record("12 Large text mixer")
         tap("close-tray")
         tap("hide-tools")
         tap("show-tools")

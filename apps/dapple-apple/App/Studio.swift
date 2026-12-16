@@ -21,14 +21,18 @@ struct OpenBook {
             for: .applicationSupportDirectory, in: .userDomainMask,
             appropriateFor: nil, create: true)
         var root = base.appendingPathComponent("DappleApple-v1", isDirectory: true)
-        #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
-            if let i = arguments.firstIndex(of: "-DappleTestBook"), i + 1 < arguments.count,
-                let id = UUID(uuidString: arguments[i + 1])
-            {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let i = arguments.firstIndex(of: "-DappleTestBook") {
+            #if DEBUG
+                guard i + 1 < arguments.count, let id = UUID(uuidString: arguments[i + 1]) else {
+                    throw PageStoreError.incompatiblePage
+                }
                 root = base.appendingPathComponent("DappleTestBooks").appendingPathComponent(id.uuidString)
-            }
-        #endif
+            #else
+                // A misconfigured automation must never fall through to a real book.
+                throw PageStoreError.incompatiblePage
+            #endif
+        }
         let (guide, art) = try ArtResources.load()
         let store = PageStore(root: root, guide: guide)
         let document = try store.open()
