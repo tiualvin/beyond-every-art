@@ -140,12 +140,68 @@ final class PaintTests: XCTestCase {
         page.extend(to: Sample(150.1, 300, pressure: 1))
         XCTAssertFalse(page.extend(to: Sample(150.1, 300, pressure: 0.01)))
         let stroke = try XCTUnwrap(page.end())
-        XCTAssertEqual(stroke.points.count, 4)
+        XCTAssertEqual(stroke.points.count, 5)
         XCTAssertEqual(stroke.points.last?.pressure, 1)
         XCTAssertEqual(Fixture.pixel(page.surface, 150, 300)[3], 107)
         XCTAssertGreaterThan(Fixture.pixel(page.surface, 150, 330)[3], 0)
         let replayed = try Painting(guide: guide, document: page.document)
         XCTAssertEqual(page.surface.copyPixels(), replayed.surface.copyPixels())
+    }
+
+    func testStationaryPressureChangesOnlyTheTipAndReplaysExactly() throws {
+        let page = try Painting(guide: guide)
+        let kit = BrushKit()
+        XCTAssertTrue(page.begin(at: Sample(63, 36, pressure: 0.2), kit: kit))
+        page.extend(to: Sample(100, 36, pressure: 0.2))
+        let incoming = Fixture.pixel(page.surface, 80, 41)
+        for pressure: Float in [0.4, 0.7, 1] {
+            page.extend(to: Sample(100, 36, pressure: pressure))
+        }
+        XCTAssertEqual(Fixture.pixel(page.surface, 80, 41), incoming)
+        XCTAssertEqual(page.end()?.points.count, 3)
+        let reloaded = try Painting(guide: guide, document: page.document)
+        XCTAssertEqual(page.surface.copyPixels(), reloaded.surface.copyPixels())
+    }
+
+    func testPressureDabPreservesInnerEdgeOnReopen() throws {
+        let page = try Painting(guide: guide)
+        var kit = BrushKit()
+        kit.settings.size = 2
+        page.begin(at: Sample(63.5, 36.2, pressure: 0.60), kit: kit)
+        page.extend(to: Sample(63, 36.3, pressure: 0.28))
+        page.extend(to: Sample(63.6, 36.8, pressure: 0.65))
+        page.extend(to: Sample(63.6, 36.8, pressure: 0.77))
+        XCTAssertNotNil(page.end())
+        let reopened = try Painting(guide: guide, document: page.document)
+        XCTAssertEqual(page.surface.copyPixels(), reopened.surface.copyPixels())
+    }
+
+    func testInvisibleMarksKeepRedoAndScheduleNoInkUpload() throws {
+        for tiny in [true, false] {
+            let page = try Painting(guide: guide)
+            var kit = BrushKit()
+            if !tiny {
+                kit.settings.size = 56
+                Fixture.draw(page, Sample(63, 36), Sample(63, 36), kit)
+                kit = BrushKit()
+            }
+            Fixture.draw(page, Sample(200, 200), Sample(200, 200))
+            _ = page.undo()
+            let saved = page.document
+            let revision = page.surface.inkRevision
+            page.surface.markClean()
+            if tiny {
+                kit.brush = .pencil
+                kit.settings.size = 1
+            }
+            let point = tiny ? Sample(55, 30, pressure: 0.26) : Sample(63, 36)
+            XCTAssertTrue(page.begin(at: point, kit: kit))
+            XCTAssertNil(page.end())
+            XCTAssertEqual(page.document, saved)
+            XCTAssertEqual(page.surface.inkRevision, revision)
+            XCTAssertTrue(page.surface.dirtyRegions().isEmpty)
+            XCTAssertTrue(page.redo())
+        }
     }
 
     func testCancellationDirtyBoundsAndHistoryBranch() throws {

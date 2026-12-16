@@ -115,6 +115,12 @@ final class Painting {
     func end() -> Stroke? {
         guard let stroke = draft else { return nil }
         draft = nil
+        // A clipped or fully saturated mark must never discard the redo
+        // branch. Patch allocation can fail independently of paint changes.
+        guard surface.hasNewInk else {
+            surface.cancel()
+            return nil
+        }
         if document.canRedo {
             // Only abandoned redo patches can go stale. Keep older undo.
             for saved in document.strokes.suffix(from: document.cursor) {

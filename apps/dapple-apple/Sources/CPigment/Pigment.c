@@ -10,6 +10,8 @@ enum { tileSize = 64, rowBytes = tileSize * 4, tileBytes = tileSize * rowBytes }
 struct DPPaint {
     int width, height, scale, columns, tiles;
     uint8_t *labels, *paint, *base, *coverage, *touched, *dirty;
+    uint64_t inkRevision;
+    bool wrote;
     DPStyle style;
     uint8_t pigment[3];
 };
@@ -63,6 +65,7 @@ void dpDestroy(DPPaint *s) {
 }
 
 const uint8_t *dpPixels(const DPPaint *s) { return s->paint; }
+uint64_t dpInkRevision(const DPPaint *s) { return s->inkRevision; }
 
 static DPRect bounds(const DPPaint *s, int tile) {
     int x = tile % s->columns * tileSize, y = tile / s->columns * tileSize;
@@ -121,20 +124,29 @@ static inline uint8_t mixByte(int old, int value, int a) {
     return (uint8_t)((old * (255 - a) + value * a + 127) / 255);
 }
 
-static inline void apply(DPPaint *s, int x, int y, size_t p, uint8_t coverage) {
+static inline void apply(DPPaint *s, int tile, size_t p, uint8_t coverage, bool maximum) {
     if (!coverage) return;
-    int tile = y / tileSize * s->columns + x / tileSize;
     if (!s->touched[tile]) touch(s, tile);
     if (coverage <= s->coverage[p]) return;
-    s->coverage[p] = coverage;
-    s->dirty[tile] = 1;
+    // Paper grain and opacity are constant within a stroke. The fully
+    // covered center can never get darker, even for a translucent nib.
+    s->coverage[p] = maximum ? 255 : coverage;
     uint8_t *dst = s->paint + p * 4;
     const uint8_t *src = s->base + p * 4;
-    for (int i = 0; i < 3; ++i) dst[i] = mixByte(src[i], s->pigment[i], coverage);
-    dst[3] = mixByte(src[3], 255, coverage);
+    uint8_t next[4];
+    for (int i = 0; i < 3; ++i) next[i] = mixByte(src[i], s->pigment[i], coverage);
+    next[3] = mixByte(src[3], 255, coverage);
+    if (!memcmp(dst, next, sizeof next)) return;
+    memcpy(dst, next, sizeof next);
+    // Coverage grows monotonically against a fixed base and pigment. Once a
+    // byte differs it cannot return to the base during this stroke.
+    s->touched[tile] = 2;
+    s->dirty[tile] = 1;
+    s->wrote = true;
 }
 
 void dpSweep(DPPaint *s, DPTip a, DPTip b) {
+    s->wrote = false;
     float scale = (float)s->scale;
     float ax = a.x * scale, ay = a.y * scale;
     float bx = b.x * scale, by = b.y * scale;
@@ -166,6 +178,8 @@ void dpSweep(DPPaint *s, DPTip a, DPTip b) {
             size_t p = (size_t)y * s->width + x;
             uint8_t label = s->labels[p];
             if (!label || (s->style.region && label != s->style.region)) continue;
+            int tile = y / tileSize * s->columns + x / tileSize;
+            if (s->style.nib != DPWash && s->touched[tile] && s->coverage[p] == 255) continue;
             float px = x + 0.5f - ax;
             float u = px, v = py;
             if (marker) { u = px * c + py * sn; v = (py * c - px * sn) * sy; }
@@ -192,15 +206,20 @@ void dpSweep(DPPaint *s, DPTip a, DPTip b) {
             if (d2 >= (radius + feather) * (radius + feather)) continue;
             float alpha = unit(0.5f + (radius - sqrtf(d2)) / (2 * feather));
             alpha = alpha * alpha * (3 - 2 * alpha);
+            bool maximum = alpha == 1;
             if (chalk || graphite) alpha *= grain(x, y, s->scale, graphite);
-            apply(s, x, y, p, byte(alpha * s->style.opacity));
+            apply(s, tile, p, byte(alpha * s->style.opacity), maximum);
         }
     }
+    if (s->wrote) s->inkRevision++;
 }
 
 void dpCancel(DPPaint *s) {
     for (int tile = 0; tile < s->tiles; ++tile) {
-        if (!s->touched[tile]) continue;
+        if (s->touched[tile] < 2) {
+            s->touched[tile] = 0;
+            continue;
+        }
         DPRect r = bounds(s, tile);
         for (int y = r.y; y < r.y + r.height; ++y) {
             size_t p = 4 * ((size_t)y * s->width + r.x);
@@ -213,7 +232,7 @@ void dpCancel(DPPaint *s) {
 
 DPPatch *dpFinish(DPPaint *s) {
     int count = 0;
-    for (int i = 0; i < s->tiles; ++i) count += s->touched[i];
+    for (int i = 0; i < s->tiles; ++i) count += s->touched[i] == 2;
     DPPatch *patch = malloc(sizeof(DPPatch) + count * sizeof(patch->tiles[0]));
     if (patch) {
         patch->width = s->width;
@@ -221,7 +240,7 @@ DPPatch *dpFinish(DPPaint *s) {
         patch->count = count;
         int slot = 0;
         for (int i = 0; i < s->tiles; ++i) {
-            if (!s->touched[i]) continue;
+            if (s->touched[i] != 2) continue;
             DPRect r = bounds(s, i);
             patch->tiles[slot].index = i;
             for (int y = 0; y < r.height; ++y) {

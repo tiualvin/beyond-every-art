@@ -24,6 +24,8 @@ typedef struct { int x, y, width, height; } DPRect;
 DPPaint *dpCreate(int width, int height, int scale, const uint8_t *labels);
 void dpDestroy(DPPaint *surface);
 const uint8_t *dpPixels(const DPPaint *surface);
+// Only advances when a sweep changes at least one working-layer byte.
+uint64_t dpInkRevision(const DPPaint *surface);
 
 void dpBegin(DPPaint *surface, DPStyle style);
 void dpSweep(DPPaint *surface, DPTip a, DPTip b);

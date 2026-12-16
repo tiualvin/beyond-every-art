@@ -45,6 +45,9 @@ final class PaintSurface {
     private let handle: OpaquePointer
     private var regions: [DPRect]
     private var size = 0
+    private var beginning: UInt64 = 0
+    var inkRevision: UInt64 { dpInkRevision(handle) }
+    var hasNewInk: Bool { inkRevision != beginning }
 
     init(guide: RegionGuide) throws {
         self.guide = guide
@@ -70,6 +73,7 @@ final class PaintSurface {
     func markClean() { dpMarkClean(handle) }
 
     func begin(_ style: StrokeStyle) {
+        beginning = inkRevision
         size = style.settings.size
         let parameters = DPStyle(
             nib: style.brush.nib, rgb: style.color,

@@ -149,12 +149,19 @@ struct Stroke: Codable, Equatable, Identifiable {
         return true
     }
 
-    // Grow a stationary dab in place. Repainting its incoming segment with the
-    // larger radius is idempotent because coverage is a within-stroke maximum.
+    // Grow only the dab. Changing the previous moving endpoint would also
+    // widen the incoming segment, and a replay could lose its original edge.
     mutating func append(_ sample: Sample) -> Bool {
         guard sample.valid, let last = points.last else { return false }
         if hypotf(last.x - sample.x, last.y - sample.y) < 0.45 {
             guard sample.pressure > last.pressure + 0.01 else { return false }
+            if points.count > 1 {
+                let prior = points[points.count - 2]
+                if prior.x != last.x || prior.y != last.y {
+                    points.append(Sample(last.x, last.y, pressure: sample.pressure))
+                    return true
+                }
+            }
             points[points.count - 1].pressure = sample.pressure
         } else {
             points.append(sample)
