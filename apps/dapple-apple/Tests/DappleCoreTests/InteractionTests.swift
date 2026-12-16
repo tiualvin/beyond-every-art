@@ -1,0 +1,221 @@
+import Foundation
+import XCTest
+@testable import DappleCore
+
+final class InteractionTests: XCTestCase {
+    private let small = EditorLayout(size: CGSize(width: 320, height: 548))
+    private let pad = EditorLayout(size: CGSize(width: 1194, height: 790))
+    private let kit = BrushKit()
+    private let tools = ToolState()
+    private func input() throws -> CanvasInput {
+        CanvasInput(painting: try Painting(guide: Fixture.guide), layout: small)
+    }
+
+    private func contact(_ id: Int, _ x: CGFloat, _ y: CGFloat, _ time: TimeInterval,
+                         pencil: Bool = false, force: Float? = nil) -> Contact {
+        Contact(id: id, point: CGPoint(x: x, y: y), time: time, pencil: pencil, force: force)
+    }
+
+    private func equal(_ a: CGPoint, _ b: CGPoint, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(a.x, b.x, accuracy: 0.0001, file: file, line: line)
+        XCTAssertEqual(a.y, b.y, accuracy: 0.0001, file: file, line: line)
+    }
+
+    func testViewportMatrixAllFittedCornersAndControlsClearInsets() {
+        // Full viewport, then top, right, bottom and left safe-area insets.
+        let frames: [[CGFloat]] = [
+            [320, 568, 20, 0, 0, 0], [375, 667, 20, 0, 0, 0],
+            [375, 812, 50, 0, 34, 0], [390, 844, 47, 0, 34, 0],
+            [402, 874, 62, 0, 34, 0], [440, 956, 62, 0, 34, 0],
+            [568, 320, 0, 0, 0, 0], [640, 360, 24, 48, 0, 0],
+            [812, 375, 0, 44, 21, 44], [874, 402, 0, 62, 21, 62],
+            [834, 1194, 24, 0, 20, 0], [1194, 834, 24, 0, 20, 0],
+            [1366, 1024, 24, 0, 20, 0], [320, 1024, 24, 0, 20, 0],
+        ]
+        for f in frames {
+            for large in [false, true] {
+                let size = CGSize(width: f[0] - f[3] - f[5], height: f[1] - f[2] - f[4])
+                let viewport = EditorLayout(size: size, largeText: large)
+                let frame = viewport.frame
+                for r in [viewport.header, viewport.quickTools, viewport.history, viewport.showTools, viewport.tray] {
+                    XCTAssertTrue(frame.contains(r), "Clipped controls in \\(f)")
+                }
+                XCTAssertGreaterThanOrEqual(viewport.quickTools.width / 4, 44)
+                XCTAssertGreaterThanOrEqual(viewport.history.width / 2, 44)
+                XCTAssertGreaterThanOrEqual(viewport.quickTools.height, 56)
+                XCTAssertGreaterThanOrEqual(viewport.contentHeight, 88)
+                XCTAssertFalse(viewport.quickTools.intersects(viewport.history))
+                let fit = viewport.fitted
+                for x in [CGFloat(0), 360] {
+                    for y in [CGFloat(0), 535] {
+                        let point = CGPoint(x: x, y: y)
+                        let p = fit.screen(point)
+                        XCTAssertTrue(viewport.workspace.contains(p))
+                        XCTAssertFalse(viewport.tray.contains(p))
+                        XCTAssertFalse(viewport.header.contains(p))
+                        equal(fit.paper(p), point)
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(small.quickTools.width / 4, 49.5)
+        XCTAssertEqual(small.history.width / 2, 49)
+        XCTAssertTrue(pad.side)
+        XCTAssertFalse(small.side)
+    }
+
+    func testPinchUsesMidpointEvenAtClampsAndCoincidentContacts() {
+        let start = small.fitted
+        let a = CGPoint(x: 140, y: 40), b = CGPoint(x: 180, y: 40)
+        let u = CGPoint(x: -20, y: 110), v = CGPoint(x: -20, y: 190)
+        let pinch = start.pinch(startA: a, startB: b, nowA: u, nowB: v)
+        XCTAssertEqual(pinch.angle, start.angle + .pi / 2, accuracy: 0.0001)
+        XCTAssertEqual(pinch.scale, start.scale * 2, accuracy: 0.0001)
+        equal(start.paper(CGPoint(x: 160, y: 40)), pinch.paper(CGPoint(x: -20, y: 150)))
+        let diagonal = start.pinch(startA: a, startB: a, nowA: u, nowB: u)
+        equal(start.paper(a), diagonal.paper(u))
+        let zoom = start.transformed(anchor: a, to: u, factor: 100, turn: 1)
+        XCTAssertEqual(zoom.scale, 4)
+        equal(start.paper(a), zoom.paper(u))
+        XCTAssertFalse(start.transformed(anchor: a, to: a, factor: 1, turn: 2 * .pi).differs(from: start))
+    }
+
+    func testPinchCancelsFirstDotAndCannotAccidentallyResumeInking() throws {
+        let engine = try input()
+        let snapshot = engine.painting.surface.copyPixels()
+        let a = contact(1, 160, 220, 1), b = contact(2, 200, 220, 1.015)
+        engine.begin(a, tools: tools, kit: kit)
+        XCTAssertTrue(engine.drawing)
+        engine.begin(b, tools: tools, kit: kit)
+        XCTAssertFalse(engine.drawing)
+        engine.move(contact(2, 250, 270, 1.04))
+        XCTAssertTrue(engine.needsFit)
+        XCTAssertNil(engine.end(contact(2, 250, 270, 1.06)))
+        engine.move(contact(1, 130, 220, 1.1))
+        XCTAssertNil(engine.end(contact(1, 130, 220, 1.15)))
+        XCTAssertEqual(snapshot, engine.painting.surface.copyPixels())
+        XCTAssertFalse(engine.painting.document.canUndo)
+        engine.display(engine.target(.fit))
+        XCTAssertFalse(engine.needsFit)
+    }
+
+    func testHiddenTwoFingerTapDistinctFromRoundTripPinchAndLongHold() throws {
+        let engine = try input()
+        var hidden = tools
+        hidden.hide()
+        for mode in 0..<3 {
+            let before = engine.pose
+            engine.begin(contact(1, 150, 190, 1), tools: hidden, kit: kit)
+            engine.begin(contact(2, 220, 190, 1.01), tools: hidden, kit: kit)
+            if mode == 1 { engine.move(contact(2, 270, 190, 1.04)) }
+            engine.move(contact(2, 221, 192, 1.06))
+            _ = engine.end(contact(1, 150, 190, 1.12))
+            let event = engine.end(contact(2, 221, 192, mode == 2 ? 1.5 : 1.14))
+            if mode == 0 {
+                guard case .revealTools? = event else { return XCTFail("Expected reveal") }
+                XCTAssertEqual(engine.pose, before)
+            } else {
+                XCTAssertNil(event)
+            }
+            XCTAssertFalse(engine.painting.document.canUndo)
+        }
+    }
+
+    func testRotationPreservesFocusAndRegionAtTiltAndMagnification() throws {
+        let engine = try input()
+        engine.resize(pad)
+        XCTAssertEqual(engine.pose, pad.fitted)
+        engine.display(engine.target(.zoomIn))
+        engine.display(engine.target(.rotateLeft))
+        let original = engine.pose.paper(pad.workspace.center)
+        engine.resize(small)
+        equal(engine.pose.paper(small.workspace.center), original)
+        XCTAssertTrue(engine.needsFit)
+        var lines = kit
+        lines.insideLines = true
+        let point = engine.pose.screen(CGPoint(x: 63, y: 36))
+        let begin = Contact(id: 1, point: point, time: 2)
+        engine.begin(begin, tools: tools, kit: lines)
+        guard case .committed(let stroke)? = engine.end(begin) else { return XCTFail() }
+        XCTAssertEqual(stroke.style.region, 190)
+        XCTAssertEqual(stroke.points.first?.x ?? 0, 63, accuracy: 0.001)
+        XCTAssertEqual(stroke.points.first?.y ?? 0, 36, accuracy: 0.001)
+    }
+
+    func testPanFitLockAndTrayCannotMakeAMark() throws {
+        let engine = try input()
+        var t = tools
+        XCTAssertFalse(t.select(.move))
+        let a = contact(1, 180, 210, 1)
+        engine.begin(a, tools: t, kit: kit)
+        _ = engine.end(contact(1, 210, 210, 1.04))
+        XCTAssertTrue(engine.needsFit)
+        let moved = engine.pose
+        t.toggleLock()
+        XCTAssertEqual(t.selected, .brush)
+        engine.begin(a, tools: t, kit: kit)
+        engine.begin(contact(2, 230, 210, 1.01), tools: t, kit: kit)
+        engine.move(contact(2, 250, 160, 1.02))
+        engine.cancel()
+        XCTAssertEqual(moved, engine.pose)
+        t.select(.brush, via: .options)
+        engine.begin(a, tools: t, kit: kit)
+        XCTAssertNil(engine.end(a))
+        XCTAssertFalse(engine.painting.document.canUndo)
+        XCTAssertEqual(moved, engine.pose)
+    }
+
+    func testOneHapticRouteAndAccessibleOptions() {
+        var t = ToolState()
+        XCTAssertFalse(t.select(.erase))
+        XCTAssertFalse(t.select(.brush))
+        XCTAssertNil(t.tray)
+        XCTAssertFalse(t.select(.brush))
+        XCTAssertEqual(t.tray, .brushes)
+        t.adjust()
+        XCTAssertEqual(t.tray, .adjust)
+        t.brushes()
+        XCTAssertEqual(t.tray, .brushes)
+        t.close()
+        XCTAssertTrue(t.select(.move, via: .hold))
+        XCTAssertFalse(t.select(.move, via: .hold))
+        t.close()
+        XCTAssertFalse(t.select(.brush, via: .options))
+        XCTAssertEqual(t.tray, .brushes)
+        t.close()
+        XCTAssertFalse(t.select(.erase, via: .hold))
+        XCTAssertNil(t.tray)
+        t.colors()
+        XCTAssertEqual(t.tray, .color)
+        t.hide()
+        XCTAssertNil(t.tray)
+        t.show()
+        XCTAssertEqual(t.selected, .erase)
+    }
+
+    func testFingerPausePressureOffAndPencilPriority() throws {
+        let engine = try input()
+        let finger = contact(1, 160, 222, 1)
+        engine.begin(finger, tools: tools, kit: kit)
+        XCTAssertTrue(engine.needsHoldSampling)
+        for tick in 1...12 { engine.hold(at: 1 + Double(tick) * 0.06) }
+        XCTAssertGreaterThan(engine.painting.draft?.points[0].pressure ?? 0, 0.9)
+        let pencil = contact(2, 162, 220, 2, pencil: true, force: 0.1)
+        engine.begin(pencil, tools: tools, kit: kit)
+        engine.begin(contact(3, 105, 110, 2.01), tools: tools, kit: kit)
+        engine.move(contact(2, 171, 223, 2.04, pencil: true, force: 1))
+        let up = contact(2, 171, 223, 2.1, pencil: true)
+        guard case .committed(let stroke)? = engine.end(up) else { return XCTFail() }
+        XCTAssertEqual(stroke.points[0].pressure, 0.1)
+        XCTAssertGreaterThan(stroke.points[1].pressure, 0.5)
+        XCTAssertFalse(engine.needsFit)
+        XCTAssertEqual(engine.painting.document.cursor, 1)
+        var fixed = kit
+        fixed.pressure = false
+        engine.begin(finger, tools: tools, kit: fixed)
+        XCTAssertFalse(engine.needsHoldSampling)
+        XCTAssertFalse(engine.hold(at: 1.5))
+        guard case .committed(let dot)? = engine.end(finger) else { return XCTFail() }
+        XCTAssertEqual(dot.points[0].pressure, 0.5)
+    }
+}

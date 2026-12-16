@@ -1,0 +1,39 @@
+import Foundation
+
+enum Tool: String, CaseIterable { case brush = "Brush", move = "Move", erase = "Erase" }
+enum Tray: Equatable { case brushes, adjust, move, color }
+enum Activation { case tap, hold, options }
+enum PaperCommand { case fit, straighten, zoomIn, zoomOut, rotateLeft, rotateRight }
+
+struct ToolState: Equatable {
+    private(set) var selected: Tool = .brush
+    private(set) var tray: Tray?
+    private(set) var hidden = false
+    private(set) var locked = false
+
+    /// Returns true for the one interaction that should emit a light haptic.
+    @discardableResult
+    mutating func select(_ tool: Tool, via activation: Activation = .tap) -> Bool {
+        guard !hidden, tray == nil, tool != .move || !locked else { return false }
+        let show = selected == tool || activation != .tap
+        selected = tool
+        if show && tool != .erase { tray = tool == .brush ? .brushes : .move }
+        return activation == .hold && tray != nil
+    }
+
+    mutating func colors() { if !hidden && tray == nil { tray = .color } }
+
+    mutating func adjust() { if tray == .brushes { tray = .adjust } }
+    mutating func brushes() { if tray == .adjust { tray = .brushes } }
+    mutating func close() { tray = nil }
+    mutating func hide() { close(); hidden = true }
+    mutating func show() { hidden = false }
+
+    mutating func toggleLock() {
+        locked.toggle()
+        if locked && selected == .move { selected = .brush }
+        close()
+    }
+
+    var effective: Tool { hidden && selected == .move ? .brush : selected }
+}
