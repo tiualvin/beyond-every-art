@@ -78,6 +78,7 @@ final class StudioTests: XCTestCase {
         try await settle(studio)
         XCTAssertFalse(studio.editing)
         XCTAssertFalse(studio.pageError)
+        XCTAssertFalse(studio.saving)
         let cold = try launch()
         XCTAssertTrue(cold.started)
         XCTAssertEqual(cold.kit, studio.kit)

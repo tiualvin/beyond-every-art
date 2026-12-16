@@ -25,6 +25,18 @@ final class InteractionTests: XCTestCase {
         XCTAssertEqual(a.y, b.y, accuracy: 0.0001, file: file, line: line)
     }
 
+    func testZeroSizedLayoutPassCanRecoverToFit() throws {
+        let empty = EditorLayout(size: .zero)
+        for box in [empty.header, empty.tray, empty.quickTools, empty.workspace] {
+            XCTAssertGreaterThanOrEqual(box.size.width, 0)
+            XCTAssertGreaterThanOrEqual(box.size.height, 0)
+        }
+        let engine = CanvasInput(painting: try Painting(guide: Fixture.guide), layout: empty)
+        engine.resize(small)
+        XCTAssertEqual(engine.pose, small.fitted)
+        XCTAssertFalse(engine.needsFit)
+    }
+
     func testViewportMatrixAllFittedCornersAndControlsClearInsets() {
         // Full viewport, then top, right, bottom and left safe-area insets.
         let frames: [[CGFloat]] = [

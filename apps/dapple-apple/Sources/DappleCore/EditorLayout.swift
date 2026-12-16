@@ -28,9 +28,10 @@ struct EditorLayout: Equatable {
         let bottom: CGFloat = wide || height > 900 ? 20 : 6
         let buttonHeight: CGFloat = wide || width >= 700 ? 64 : 56
         let gap: CGFloat = width >= 360 ? 12 : 8
-        let column = side ? min(max(304, floor(width * 0.36)), 456) : min(width - 2 * outside, 476)
+        let availableWidth = max(0, width - 2 * outside)
+        let column = side ? min(max(304, floor(width * 0.36)), 456) : min(availableWidth, 476)
         let anchorX = side ? width - outside - column : (width - column) / 2
-        let headerWidth = side ? column : min(width - outside * 2, 760)
+        let headerWidth = side ? column : min(availableWidth, 760)
         header = CGRect(x: side ? anchorX : (width - headerWidth) / 2,
                         y: top, width: headerWidth, height: 48)
         let rowY = height - bottom - buttonHeight

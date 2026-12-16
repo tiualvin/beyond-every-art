@@ -1,4 +1,5 @@
 import MetalKit
+import QuartzCore
 import SwiftUI
 import UIKit
 import os
@@ -213,6 +214,8 @@ final class PaperView: UIView {
         }
         trajectory = (input.pose, next, CACurrentMediaTime())
         let link = CADisplayLink(target: self, selector: #selector(advance(_:)))
+        let hz = Float(window?.screen.maximumFramesPerSecond ?? 60)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, hz), maximum: hz, preferred: hz)
         link.add(to: .main, forMode: .common)
         motion = link
     }

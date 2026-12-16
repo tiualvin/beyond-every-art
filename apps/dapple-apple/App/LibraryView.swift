@@ -96,7 +96,7 @@ struct LibraryView: View {
             .primaryAction()
             .padding(.top, compact ? 7 : 15)
             if studio.started && !studio.pageError {
-                Text("Saved on this device")
+                Text(studio.saving ? "Saving…" : "Saved on this device")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

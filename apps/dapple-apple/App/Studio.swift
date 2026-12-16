@@ -78,6 +78,7 @@ final class Studio {
     private(set) var closing = false
     private(set) var canUndo = false
     private(set) var canRedo = false
+    private(set) var saving = false
     private(set) var pageError = false
     private(set) var kitError = false
     var needsFit = false
@@ -137,6 +138,7 @@ final class Studio {
     }
 
     private func saveState(_ state: SaveQueue.Status) {
+        if saving != state.busy { saving = state.busy }
         if pageError != state.pageFailed { pageError = state.pageFailed }
         if kitError != state.settingsFailed { kitError = state.settingsFailed }
         guard !state.busy else { return }
