@@ -4,7 +4,7 @@ export type { Point } from './paper'
 
 export type Brush = 'Pencil' | 'Ink' | 'Marker' | 'Pastel' | 'Wash'
 export type BrushSettings = { size: number; opacity: number }
-export type Feedback = 'selection' | 'stroke' | 'pressure'
+export type Feedback = 'selection' | 'options'
 
 export type Stroke = {
   color: string
