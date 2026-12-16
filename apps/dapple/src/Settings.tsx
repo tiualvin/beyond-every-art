@@ -330,13 +330,15 @@ export function Settings() {
           </Text>
           <Text style={[styles.about, { color: theme.ink }]}>
             In the Library, choose Levels to browse by difficulty. On a page,
-            tap Brush to change tools, size or opacity. Turn on Lines to keep a
-            stroke inside its starting shape.
+            tap the selected brush or hold Brush to see the five brushes. In
+            Adjust, set size and opacity for each brush. Pressure and Stay
+            inside the lines apply to all five.
           </Text>
           <Text style={[styles.about, { color: theme.ink }]}>
-            Tap Fit to hide the tools. Tap with two fingers to bring them back.
-            In Paper mode, pinch or twist to zoom and rotate. Hold Move to
-            center and straighten the page.
+            Tap the diagonal arrows to hide the tools. Tap the brush bubble or
+            tap with two fingers to bring them back. In Paper mode, pinch or
+            twist to zoom and rotate. Tap the four corners to fit the page or
+            hold Move to center and straighten it.
           </Text>
           <Text style={[styles.about, { color: theme.ink }]}>
             Hold a drawing in the Library to save it to Favorites or hide its

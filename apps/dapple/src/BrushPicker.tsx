@@ -1,371 +1,684 @@
 import { useRef, useState } from 'react'
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
-import type { GestureResponderEvent } from 'react-native'
-import { Canvas } from '@shopify/react-native-skia'
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-
+import type { ComponentRef, RefObject } from 'react'
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native'
+import Feather from '@expo/vector-icons/Feather'
+import {
+  Canvas,
+  Group,
+  LinearGradient,
+  Path,
+  RoundedRect,
+  vec,
+} from '@shopify/react-native-skia'
 import { BrushStroke } from './BrushStroke'
-import type { Brush, BrushSettings } from './model'
+import { brushPreview, stepSize } from './brushPreview'
+import type { EditorLayout, Tray } from './editorTools'
 import { brushDefaults, brushNames } from './preferences'
-import { paperColor } from './theme'
-import { Sheet, useDapple } from './ui'
+import { useDapple } from './ui'
 
-const icons = {
-  Pencil: 'pencil-outline',
-  Ink: 'fountain-pen-tip',
-  Marker: 'marker',
-  Pastel: 'draw',
-  Wash: 'water-outline',
-} as const
-
-function Sample({
-  brush,
-  color,
-  settings,
-}: {
-  brush: Brush
+type Props = {
+  panel: Tray
+  layout: EditorLayout
   color: string
-  settings: BrushSettings
+  focus: RefObject<ComponentRef<typeof View> | null>
+  onPanel: (panel: Tray | null) => void
+  onMove: (factor: number, turn: number) => void
+}
+
+const moves = [
+  ['Center and straighten', 'maximize', 'Center', 0, 0],
+  ['Rotate left', 'rotate-ccw', 'Left', 1, -1],
+  ['Rotate right', 'rotate-cw', 'Right', 1, 1],
+  ['Zoom out', 'zoom-out', 'Out', 1 / 1.2, 0],
+  ['Zoom in', 'zoom-in', 'In', 1.2, 0],
+] as const
+
+// A single continuous surface bends around the history pill. Coordinates
+// are relative to the 136 pt anchor, including the 6 pt bottom inset.
+function trayOutline(width: number, tools: number, top: number) {
+  return [
+    'M22',
+    top,
+    'H',
+    width - 22,
+    'q22 0 22 22 V61 q0 21 -21 21 H',
+    tools + 25,
+    'q-25 0 -25 25 V108 q0 22 -22 22 H22 Q0 130 0 108 V',
+    top + 22,
+    'q0 -22 22 -22 Z',
+  ].join(' ')
+}
+
+function Opacity({
+  width,
+  value,
+  onChange,
+  ink,
+  edge,
+  accent,
+}: {
+  width: number
+  value: number
+  onChange: (v: number) => void
+  ink: string
+  edge: string
+  accent: string
 }) {
-  const { preferences, theme } = useDapple()
-  const [width, setWidth] = useState(0)
-  const points = Array.from({ length: 65 }, (_, i) => {
-    const t = i / 64
-    return {
-      x: 28 + t * (width - 56),
-      y: 42 + 12 * Math.cos(3 * Math.PI * t),
-      pressure: preferences.pressure
-        ? 0.06 + 0.74 * Math.sin(Math.PI * t)
-        : undefined,
-    }
-  })
+  const left = useRef(0)
+  const pending = useRef(value)
+  const [dragging, setDragging] = useState<number | null>(null)
+  const percent = dragging ?? value
+  const span = Math.max(width - 38, 1)
+  const x = ((percent - 5) * span) / 95
+
+  function slide({ nativeEvent }: GestureResponderEvent) {
+    pending.current = Math.round(
+      Math.max(
+        5,
+        Math.min(
+          100,
+          5 + (95 * (nativeEvent.pageX - left.current - 19)) / span,
+        ),
+      ),
+    )
+    setDragging(pending.current)
+  }
   return (
     <View
-      style={[styles.paper, { borderColor: theme.edge }]}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel="Opacity"
+      accessibilityValue={{
+        min: 5,
+        max: 100,
+        now: percent,
+        text: percent + '%',
+      }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={({ nativeEvent }) =>
+        onChange(
+          Math.max(
+            5,
+            Math.min(
+              100,
+              value + (nativeEvent.actionName === 'increment' ? 5 : -5),
+            ),
+          ),
+        )
+      }
+      style={[styles.opacity, { width }]}
+      onStartShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(event) => {
+        left.current = event.nativeEvent.pageX - event.nativeEvent.locationX
+        slide(event)
+      }}
+      onResponderMove={slide}
+      onResponderRelease={() => {
+        setDragging(null)
+        onChange(pending.current)
+      }}
+      onResponderTerminate={() => setDragging(null)}
     >
-      {width > 0 && (
-        <Canvas
-          accessible={false}
-          style={StyleSheet.absoluteFill}
-          colorSpace="srgb"
+      <View pointerEvents="none" style={styles.opacityLabel}>
+        <Text
+          maxFontSizeMultiplier={1.2}
+          style={[styles.small, { color: ink }]}
         >
-          <BrushStroke stroke={{ brush, color, ...settings, points }} />
-        </Canvas>
-      )}
+          Opacity
+        </Text>
+        <Text
+          maxFontSizeMultiplier={1.2}
+          style={[styles.value, { color: ink }]}
+        >
+          {percent}%
+        </Text>
+      </View>
+      <View
+        pointerEvents="none"
+        style={[styles.track, { backgroundColor: edge }]}
+      >
+        <View style={[styles.progress, { backgroundColor: ink, width: x }]} />
+        <View
+          style={[
+            styles.thumb,
+            { left: x - 7.5, backgroundColor: accent, borderColor: ink },
+          ]}
+        />
+      </View>
     </View>
   )
 }
 
-type RangeProps = {
-  label: string
-  value: number
-  unit: string
-  minimum: number
-  maximum: number
-  onChange: (value: number) => void
-  onCommit: (value: number) => void
-}
-
-function Range({
+function Toggle({
   label,
-  value,
-  unit,
-  minimum,
-  maximum,
-  onChange,
-  onCommit,
-}: RangeProps) {
-  const { theme, feedback } = useDapple()
-  const [width, setWidth] = useState(0)
-  const span = Math.max(1, width - 26)
-  const position = ((value - minimum) / (maximum - minimum)) * span
-  const left = useRef(0)
-  const last = useRef(value)
-  function clamp(v: number) {
-    return Math.round(Math.max(minimum, Math.min(maximum, v)))
-  }
-  function drag({ nativeEvent }: GestureResponderEvent) {
-    const next = clamp(
-      minimum +
-        ((nativeEvent.pageX - left.current - 13) / span) * (maximum - minimum),
-    )
-    if (next === last.current) return
-    if (Math.floor(next / 10) !== Math.floor(last.current / 10))
-      feedback('stroke')
-    last.current = next
-    onChange(next)
-  }
+  on,
+  change,
+  width,
+  ink,
+  face,
+}: {
+  label: string
+  on: boolean
+  change: () => void
+  width: number
+  ink: string
+  face: string
+}) {
+  const fg = on ? face : 'white'
   return (
-    <View style={styles.range}>
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      aria-checked={on}
+      onPress={change}
+      style={[styles.toggle, { width }]}
+    >
       <Text
-        maxFontSizeMultiplier={1.45}
-        style={[styles.label, { color: theme.ink }]}
+        numberOfLines={2}
+        maxFontSizeMultiplier={1.15}
+        adjustsFontSizeToFit
+        style={[styles.toggleTitle, { color: ink }]}
       >
         {label}
       </Text>
       <View
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={label}
-        accessibilityValue={{
-          min: minimum,
-          max: maximum,
-          now: value,
-          text: value + unit,
-        }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={({ nativeEvent }) => {
-          const next = clamp(
-            value +
-              (nativeEvent.actionName === 'increment' ? 1 : -1) *
-                (unit === '%' ? 5 : 1),
-          )
-          onChange(next)
-          onCommit(next)
-          feedback()
-        }}
-        style={styles.drag}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        onStartShouldSetResponder={() => true}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={(e) => {
-          last.current = value
-          left.current = e.nativeEvent.pageX - e.nativeEvent.locationX
-          drag(e)
-        }}
-        onResponderMove={drag}
-        onResponderRelease={() => onCommit(last.current)}
-        onResponderTerminate={() => onCommit(last.current)}
+        style={[
+          styles.switch,
+          {
+            backgroundColor: on ? ink : '#706974',
+            flexDirection: on ? 'row' : 'row-reverse',
+          },
+        ]}
       >
-        <View
-          pointerEvents="none"
-          style={[styles.track, { backgroundColor: theme.edge }]}
-        >
-          <View
-            style={[
-              styles.track,
-              { backgroundColor: theme.accent, width: position + 13 },
-            ]}
-          />
-        </View>
-        <View
-          pointerEvents="none"
-          style={[
-            styles.thumb,
-            {
-              left: position,
-              borderColor: theme.accent,
-              boxShadow: '0px 2px 5px ' + theme.shadow,
-            },
-          ]}
-        />
+        <Text allowFontScaling={false} style={[styles.onOff, { color: fg }]}>
+          {on ? 'On' : 'Off'}
+        </Text>
+        <View style={[styles.knob, { backgroundColor: fg }]} />
       </View>
-      <Text
-        maxFontSizeMultiplier={1.3}
-        style={[styles.value, { color: theme.accent }]}
-      >
-        {value}
-        {unit}
-      </Text>
-    </View>
+    </Pressable>
   )
 }
 
 export function BrushPicker({
+  panel,
+  layout,
   color,
-  onClose,
-}: {
-  color: string
-  onClose: () => void
-}) {
-  const { theme, preferences, feedback, update } = useDapple()
-  const { brush, brushes, pressure } = preferences
-  const [preview, setPreview] = useState(brushes[brush])
-  function save(next: BrushSettings) {
-    setPreview(next)
+  focus,
+  onPanel,
+  onMove,
+}: Props) {
+  const { theme, preferences, update, reduceTransparency } = useDapple()
+  const { pressure, brush, brushes, insideLines } = preferences
+  const settings = brushes[brush]
+  const { tools, dock } = layout
+  const adjust = panel === 'adjust'
+  const dark = theme.dark
+  const ink = dark ? '#F6F6F7' : '#29242C'
+  const face = dark ? '#19191C' : '#FFFFFF'
+  const edge = dark ? '#56565C' : '#DED2DC'
+  const tint = dark ? '#4B4B50' : '#EEE5EA'
+  const outline = trayOutline(dock, tools, adjust ? 2 : 20)
+  const position = (i: number) => dock / 2 + ((i - 2) * (dock - 6)) / 5
+  function save(next: typeof settings) {
     update({ brushes: { ...brushes, [brush]: next } })
   }
+
   return (
-    <Sheet title="Brushes" onClose={onClose} done>
-      <Sample brush={brush} color={color} settings={preview} />
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Brush type"
-        style={styles.brushes}
+    <View
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+      accessibilityLabel={
+        adjust ? 'Adjust ' + brush : panel === 'move' ? 'Move paper' : 'Brushes'
+      }
+    >
+      <Canvas
+        pointerEvents="none"
+        accessible={false}
+        colorSpace="srgb"
+        style={StyleSheet.absoluteFill}
       >
-        {brushNames.map((name) => {
-          const active = brush === name
-          const tint = active ? theme.accent : theme.muted
-          return (
+        <Path path={outline} opacity={reduceTransparency ? 1 : 0.96}>
+          <LinearGradient
+            start={vec(0, 0)}
+            end={vec(0, 130)}
+            colors={dark ? ['#36363B', '#242428'] : ['#FFFCFB', '#FBF4F9']}
+          />
+        </Path>
+        <Path
+          path={outline}
+          color={dark ? '#55555B' : '#FFFDFF'}
+          style="stroke"
+          strokeWidth={1}
+        />
+        <Path
+          path={'M14 82 H' + (tools - 11)}
+          color={edge}
+          style="stroke"
+          strokeWidth={0.8}
+        />
+        {panel === 'brushes' &&
+          brushNames.map((name, i) => {
+            const x = position(i)
+            return (
+              <Group key={name}>
+                {brush === name && (
+                  <RoundedRect
+                    x={x - 26}
+                    y={26}
+                    width={52}
+                    height={49}
+                    r={12}
+                    color={tint}
+                  />
+                )}
+                {brush === name && (
+                  <RoundedRect
+                    x={x - 26}
+                    y={26}
+                    width={52}
+                    height={49}
+                    r={12}
+                    color={ink}
+                    style="stroke"
+                    strokeWidth={1.1}
+                  />
+                )}
+                <Group
+                  transform={[
+                    { translateX: x - 23.5 },
+                    { translateY: 31 },
+                    { scaleX: 47 / 88 },
+                    { scaleY: 21 / 64 },
+                  ]}
+                >
+                  <BrushStroke
+                    stroke={brushPreview(
+                      name,
+                      color,
+                      brushes[name],
+                      pressure,
+                      88,
+                      64,
+                    )}
+                  />
+                </Group>
+              </Group>
+            )
+          })}
+      </Canvas>
+      {panel === 'brushes' && (
+        <View
+          style={styles.samples}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Brush type"
+        >
+          {brushNames.map((name) => (
             <Pressable
               key={name}
+              ref={brush === name ? focus : undefined}
               accessibilityRole="radio"
-              accessibilityState={{ checked: active }}
               accessibilityLabel={name}
-              style={[
-                styles.choice,
-                active && { backgroundColor: theme.selected },
-              ]}
-              onPress={() => {
-                feedback()
-                setPreview(brushes[name])
-                update({ brush: name })
-              }}
+              aria-checked={brush === name}
+              style={styles.choice}
+              onPress={() => update({ brush: name })}
             >
-              <MaterialCommunityIcons
-                name={icons[name]}
-                color={tint}
-                size={24}
-              />
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                maxFontSizeMultiplier={1.35}
-                style={{
-                  color: tint,
-                  fontSize: 12,
-                  fontWeight: active ? '700' : '500',
-                }}
+                maxFontSizeMultiplier={1.2}
+                style={[
+                  styles.name,
+                  { color: ink, fontWeight: name === brush ? '600' : '500' },
+                ]}
               >
                 {name}
               </Text>
             </Pressable>
-          )
-        })}
-      </View>
-      <Range
-        label="Size"
-        value={preview.size}
-        unit=" pt"
-        minimum={1}
-        maximum={56}
-        onChange={(size) => setPreview({ ...preview, size })}
-        onCommit={(size) => save({ ...preview, size })}
-      />
-      <Range
-        label="Opacity"
-        value={Math.round(preview.opacity * 100)}
-        unit="%"
-        minimum={5}
-        maximum={100}
-        onChange={(percent) =>
-          setPreview({ ...preview, opacity: percent / 100 })
-        }
-        onCommit={(percent) => save({ ...preview, opacity: percent / 100 })}
-      />
-      <View style={[styles.setting, { borderColor: theme.edge }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.heading, { color: theme.heading }]}>
-            Pressure
-          </Text>
-          <Text style={[styles.detail, { color: theme.muted }]}>
-            {pressure
-              ? 'Press harder with a sensitive pen. With a finger, spread your touch or pause to widen the stroke.'
-              : 'Keep a steady width as you draw.'}
-          </Text>
+          ))}
         </View>
-        <Switch
-          accessibilityLabel="Pressure"
-          thumbColor="#FFFCF8"
-          value={pressure}
-          trackColor={{ true: theme.accent, false: theme.edge }}
-          onValueChange={(value) => {
-            feedback()
-            update({ pressure: value })
-          }}
-        />
-      </View>
-      <View style={[styles.setting, { borderColor: theme.edge }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.heading, { color: theme.heading }]}>
-            Stay inside the lines
-          </Text>
-          <Text style={[styles.detail, { color: theme.muted }]}>
-            Each stroke stays in the shape where it starts. Lift to color a
-            different shape.
-          </Text>
+      )}
+      {panel === 'move' && (
+        <View style={styles.samples}>
+          {moves.map(([label, icon, title, factor, turn], i) => (
+            <Pressable
+              key={label}
+              ref={i === 0 ? focus : undefined}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              style={styles.move}
+              onPress={() => onMove(factor, turn)}
+            >
+              <Feather name={icon} size={18} color={ink} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.2}
+                style={[styles.small, { color: ink }]}
+              >
+                {title}
+              </Text>
+            </Pressable>
+          ))}
         </View>
-        <Switch
-          accessibilityLabel="Stay inside the lines"
-          thumbColor="#FFFCF8"
-          value={preferences.insideLines}
-          trackColor={{ true: theme.accent, false: theme.edge }}
-          onValueChange={(insideLines) => {
-            feedback()
-            update({ insideLines })
-          }}
-        />
+      )}
+      {adjust && (
+        <>
+          <View style={[styles.row, { paddingRight: 2 }]}>
+            <View style={styles.size}>
+              <Pressable
+                ref={focus}
+                accessibilityRole="button"
+                accessibilityLabel="Decrease brush size"
+                accessibilityValue={{ text: settings.size + ' pt' }}
+                disabled={settings.size <= 1}
+                onPress={() =>
+                  save({ ...settings, size: stepSize(settings.size, -1) })
+                }
+                style={styles.step}
+              >
+                <View style={[styles.stepIcon, { backgroundColor: tint }]}>
+                  <Feather name="minus" size={16} color={ink} />
+                </View>
+              </Pressable>
+              <View style={styles.sizeValue}>
+                <Text
+                  maxFontSizeMultiplier={1.2}
+                  style={[styles.small, { color: ink }]}
+                >
+                  Size
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={1.2}
+                  style={[styles.value, { color: ink }]}
+                >
+                  {settings.size} pt
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Increase brush size"
+                accessibilityValue={{ text: settings.size + ' pt' }}
+                disabled={settings.size >= 56}
+                onPress={() =>
+                  save({ ...settings, size: stepSize(settings.size, 1) })
+                }
+                style={styles.step}
+              >
+                <View style={[styles.stepIcon, { backgroundColor: tint }]}>
+                  <Feather name="plus" size={16} color={ink} />
+                </View>
+              </Pressable>
+            </View>
+            <Opacity
+              key={brush}
+              width={dock / 2 - 2}
+              value={Math.round(settings.opacity * 100)}
+              onChange={(value) => save({ ...settings, opacity: value / 100 })}
+              ink={ink}
+              edge={edge}
+              accent={face}
+            />
+          </View>
+          <View
+            pointerEvents="none"
+            style={[styles.divider, { backgroundColor: edge }]}
+          />
+          <View
+            pointerEvents="none"
+            style={[styles.vertical, { top: 8, backgroundColor: edge }]}
+          />
+          <View
+            pointerEvents="none"
+            style={[styles.vertical, { top: 49, backgroundColor: edge }]}
+          />
+          <View style={[styles.row, { paddingHorizontal: 1 }]}>
+            <Toggle
+              label="Pressure"
+              width={dock / 2 - 5}
+              on={pressure}
+              change={() => update({ pressure: !pressure })}
+              ink={ink}
+              face={face}
+            />
+            <Toggle
+              label="Stay inside the lines"
+              width={dock / 2 + 3}
+              on={insideLines}
+              change={() => update({ insideLines: !insideLines })}
+              ink={ink}
+              face={face}
+            />
+          </View>
+        </>
+      )}
+      <View style={[styles.footer, { width: tools }]}>
+        {panel === 'brushes' && (
+          <>
+            <View style={styles.readout}>
+              <Text
+                maxFontSizeMultiplier={1.1}
+                style={[styles.small, { color: ink }]}
+              >
+                {settings.size} pt
+              </Text>
+              <Text
+                maxFontSizeMultiplier={1.1}
+                style={[styles.small, { color: ink }]}
+              >
+                {Math.round(settings.opacity * 100)}%
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Adjust"
+              accessibilityValue={{ text: brush }}
+              onPress={() => onPanel('adjust')}
+              style={styles.footerButton}
+            >
+              <Feather name="sliders" size={14} color={ink} />
+              <Text
+                maxFontSizeMultiplier={1.15}
+                style={[styles.cta, { color: ink }]}
+              >
+                Adjust
+              </Text>
+            </Pressable>
+          </>
+        )}
+        {adjust && (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Brushes"
+              onPress={() => onPanel('brushes')}
+              style={styles.footerButton}
+            >
+              <Feather name="chevron-left" size={16} color={ink} />
+              <Text
+                maxFontSizeMultiplier={1.12}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.cta, { color: ink }]}
+              >
+                Brushes
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={'Reset ' + brush}
+              onPress={() => save(brushDefaults[brush])}
+              style={styles.reset}
+            >
+              <Text
+                maxFontSizeMultiplier={1.16}
+                style={[styles.small, { color: ink }]}
+              >
+                Reset
+              </Text>
+            </Pressable>
+          </>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={() => onPanel(null)}
+          style={styles.close}
+        >
+          <View style={[styles.closeFace, { backgroundColor: ink }]}>
+            <Text
+              maxFontSizeMultiplier={1.16}
+              style={[styles.cta, { color: face }]}
+            >
+              Close
+            </Text>
+          </View>
+        </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={'Reset ' + brush}
-        style={styles.reset}
-        onPress={() => {
-          feedback()
-          save(brushDefaults[brush])
-        }}
-      >
-        <Text style={{ color: theme.accent, fontWeight: '600' }}>
-          Reset {brush.toLowerCase()}
-        </Text>
-      </Pressable>
-    </Sheet>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  paper: {
-    height: 84,
-    backgroundColor: paperColor,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
+  samples: {
+    position: 'absolute',
+    top: 19,
+    left: 0,
+    right: 0,
+    height: 62,
+    flexDirection: 'row',
   },
-  brushes: { flexDirection: 'row', marginVertical: 12, gap: 2 },
   choice: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 11,
+  },
+  name: { fontSize: 12.4, lineHeight: 15 },
+  move: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  row: { height: 44, flexDirection: 'row' },
+  divider: { position: 'absolute', top: 42, height: 1, left: 12, right: 12 },
+  vertical: {
+    position: 'absolute',
+    height: 27,
+    left: '49%',
+    width: StyleSheet.hairlineWidth,
+  },
+  size: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 3,
+    paddingRight: 8,
+  },
+  sizeValue: { alignItems: 'center' },
+  step: {
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    minHeight: 63,
-    paddingHorizontal: 2,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
   },
-  range: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  label: { minWidth: 64, fontSize: 15, fontWeight: '500' },
-  value: {
-    minWidth: 49,
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  drag: { height: 49, flex: 1, justifyContent: 'center' },
-  track: { height: 6, borderRadius: 3 },
-  thumb: {
+  stepIcon: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    position: 'absolute',
-    top: 11.5,
-    borderWidth: 2,
-    backgroundColor: '#FFFCF8',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  setting: {
+  small: { fontSize: 12, lineHeight: 15, fontWeight: '500' },
+  value: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    lineHeight: 16,
+    fontVariant: ['tabular-nums'],
+  },
+  opacity: { height: 44, paddingTop: 6 },
+  opacityLabel: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 11,
+  },
+  track: {
+    position: 'absolute',
+    left: 19,
+    right: 19,
+    top: 29,
+    height: 4,
+    borderRadius: 2,
+  },
+  progress: { height: 4, borderRadius: 2 },
+  thumb: {
+    position: 'absolute',
+    top: -5.5,
+    borderRadius: 8,
+    width: 15,
+    height: 15,
+    borderWidth: 1.5,
+  },
+  toggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 56,
-    gap: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 11,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingBottom: 6,
   },
-  heading: { fontWeight: '600', fontSize: 16 },
-  detail: { fontSize: 13, lineHeight: 18, marginTop: 3 },
-  reset: {
-    alignSelf: 'center',
+  toggleTitle: { fontWeight: '500', fontSize: 12.9, lineHeight: 15, flex: 1 },
+  switch: {
+    alignItems: 'center',
+    height: 22,
+    width: 48,
+    borderRadius: 11,
+    paddingHorizontal: 3,
+  },
+  onOff: { flex: 1, fontWeight: '600', fontSize: 11, textAlign: 'center' },
+  knob: { height: 16, width: 16, borderRadius: 8 },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    height: 48,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  readout: {
+    width: 51,
+    alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: 12,
+    paddingBottom: 8,
+  },
+  footerButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingBottom: 8,
+  },
+  cta: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  reset: {
+    width: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 8,
+  },
+  close: {
+    width: 74,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 8,
+  },
+  closeFace: {
+    width: 62,
+    height: 31,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 })

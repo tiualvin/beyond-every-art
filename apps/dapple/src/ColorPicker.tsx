@@ -275,7 +275,6 @@ function Slider({
 }
 
 type PickerProps = ColorControl & {
-  onHeight: (height: number) => void
   width: number
   beside: boolean
   bottom: number
@@ -285,7 +284,6 @@ type PickerProps = ColorControl & {
 }
 
 export function ColorPicker({
-  onHeight,
   width,
   beside,
   bottom,
@@ -308,6 +306,7 @@ export function ColorPicker({
   const selected = colorHex(color)
   const swatches = recent ? preferences.recent : palette.colors
   const size = Math.min(38, Math.floor(inner / 7) - 7)
+  const swatchWidth = Math.min((width - 2) / 7, Math.max(44, (inner + 10) / 7))
   const closeY = useRef(0)
 
   return (
@@ -319,7 +318,6 @@ export function ColorPicker({
         beside && styles.side,
       ]}
       accessibilityLabel="Color picker"
-      onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
       <Material radius={beside ? 26 : 35} />
       {!beside && (
@@ -467,6 +465,7 @@ export function ColorPicker({
             styles.swatches,
             {
               marginTop: beside ? 0 : small ? 4 : 11,
+              marginHorizontal: (inner - swatchWidth * 7) / 2,
               justifyContent: recent ? 'flex-start' : 'space-between',
             },
           ]}
@@ -488,7 +487,7 @@ export function ColorPicker({
               }}
               style={[
                 styles.swatch,
-                { width: (inner + 10) / 7, height: Math.max(44, size + 8) },
+                { width: swatchWidth, height: Math.max(44, size + 8) },
               ]}
             >
               <View
@@ -612,7 +611,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 44,
-    marginHorizontal: -5,
   },
   swatch: { alignItems: 'center', justifyContent: 'center' },
   ring: { padding: 2, borderWidth: 2, borderRadius: 36 },

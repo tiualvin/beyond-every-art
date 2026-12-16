@@ -1,224 +1,375 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
-import type { ReactNode } from 'react'
+import { memo, useEffect, useRef } from 'react'
+import type { ComponentRef } from 'react'
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
+import FontAwesome from '@expo/vector-icons/FontAwesome'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
+import {
+  Canvas,
+  Circle,
+  Group,
+  Path,
+  RoundedRect,
+} from '@shopify/react-native-skia'
 
-import { android } from './theme'
+import { BrushPicker } from './BrushPicker'
+import { toolOptions } from './editorTools'
+import type {
+  Activation,
+  DockItem,
+  EditorLayout,
+  Tool,
+  Tray,
+} from './editorTools'
+import { glyphs } from './toolGlyphs'
 import { Material, rim, useDapple } from './ui'
 
-export type Tool = 'draw' | 'move' | 'erase'
-
-export function EditorHeader({
-  paper,
-  compact,
-  rail,
-  onBack,
-  onMode,
-  onFit,
-}: {
-  paper: boolean
-  compact: boolean
-  rail: boolean
-  onBack: () => void
-  onMode: (paper: boolean) => void
-  onFit: () => void
-}) {
+function Glass({ width, height }: { width: number; height: number }) {
   const { theme } = useDapple()
   return (
     <View
-      pointerEvents="box-none"
+      pointerEvents="none"
       style={[
-        styles.header,
-        compact && { paddingHorizontal: 4, gap: 3 },
-        rail && styles.headerRail,
+        styles.glass,
+        rim(theme),
+        { width, height, borderRadius: height / 2 },
+        height === 40 && { top: 2 },
       ]}
     >
-      <Pressable
-        accessibilityLabel="Back"
-        accessibilityRole="button"
-        onPress={onBack}
-        style={({ pressed }) => [
-          styles.button,
-          styles.back,
-          rim(theme),
-          pressed && styles.pressed,
-        ]}
-      >
-        <Material />
-        <Feather
-          name={android ? 'arrow-left' : 'chevron-left'}
-          size={24}
-          color={theme.heading}
-        />
-      </Pressable>
-      <View
-        style={[
-          styles.button,
-          styles.modes,
-          rail && styles.modesRail,
-          rim(theme),
-        ]}
-      >
-        <Material />
-        {(['Paper', 'Fixed'] as const).map((label) => {
-          const movable = label === 'Paper'
-          const selected = paper === movable
-          const color = selected
-            ? android
-              ? theme.accent
-              : theme.onAccent
-            : theme.muted
-          return (
-            <Pressable
-              key={label}
-              accessibilityRole="button"
-              accessibilityLabel={label + ' mode'}
-              accessibilityState={{ selected }}
-              onPress={() => onMode(movable)}
-              style={[
-                styles.mode,
-                rail && styles.modeRail,
-                selected && {
-                  backgroundColor: android ? theme.selected : theme.accent,
-                },
-              ]}
-            >
-              {movable ? (
-                <MaterialCommunityIcons
-                  name="note-outline"
-                  size={18}
-                  color={color}
-                  style={styles.sheetIcon}
-                />
-              ) : (
-                <Feather name="lock" size={15} color={color} />
-              )}
-              {!compact && (
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  maxFontSizeMultiplier={1.3}
-                  style={[
-                    styles.modeLabel,
-                    { color, fontWeight: selected ? '600' : '500' },
-                  ]}
-                >
-                  {label}
-                </Text>
-              )}
-            </Pressable>
-          )
-        })}
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Fit paper"
-        accessibilityHint="Fit the page and hide all tools. Tap with two fingers to bring them back."
-        style={({ pressed }) => [
-          styles.button,
-          compact ? styles.back : styles.fit,
-          rim(theme),
-          pressed && styles.pressed,
-        ]}
-        onPress={onFit}
-      >
-        <Material />
-        <Feather name="maximize" size={18} color={theme.heading} />
-        {!compact && (
-          <Text
-            style={[styles.modeLabel, { color: theme.heading }]}
-            maxFontSizeMultiplier={1.25}
-          >
-            Fit
-          </Text>
-        )}
-      </Pressable>
+      <Material radius={height / 2} />
     </View>
   )
 }
 
-function Action({
-  title,
-  checked,
-  rail,
-  disabled,
-  selected,
-  onPress,
-  onLongPress,
-  children,
-}: {
-  title: string
-  rail: boolean
-  checked?: boolean
-  disabled?: boolean
-  selected?: boolean
-  onPress: () => void
-  onLongPress?: () => void
-  children: ReactNode
-}) {
-  const { theme, feedback } = useDapple()
-  return (
-    <Pressable
-      accessibilityRole={checked === undefined ? 'button' : 'switch'}
-      accessibilityLabel={
-        checked === undefined ? title : 'Stay inside the lines'
-      }
-      accessibilityHint={
-        onLongPress ? 'Hold for zoom and rotation controls.' : undefined
-      }
-      accessibilityState={{ selected, disabled, checked }}
-      disabled={disabled}
-      onPress={() => {
-        feedback()
-        onPress()
-      }}
-      onLongPress={onLongPress}
-      style={({ pressed }) => [
-        styles.action,
-        rail && { minHeight: 0, marginHorizontal: 0 },
-        selected && !android && { backgroundColor: theme.tool },
-        disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}
-    >
-      <View
+type ButtonRef = ComponentRef<typeof View>
+
+// Wait for the replacement surface to mount. Use the native focus event,
+// rather than an announcement that leaves focus on a removed control.
+function useControlFocus(target: string) {
+  const button = useRef<ButtonRef>(null)
+  const previous = useRef(target)
+  useEffect(() => {
+    if (previous.current === target) return
+    previous.current = target
+    const frame = requestAnimationFrame(() => {
+      const node = button.current
+      if (!node) return
+      if (Platform.OS === 'web') node.focus()
+      else AccessibilityInfo.sendAccessibilityEvent(node, 'focus')
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [target])
+  return button
+}
+
+type HeaderProps = {
+  layout: EditorLayout
+  paper: boolean
+  onBack: () => void
+  onMode: (paper: boolean) => void
+  onHide: () => void
+  onShow: () => void
+  onFit: () => void
+  showFit: boolean
+  hidden: boolean
+}
+
+export function EditorHeader({
+  layout,
+  paper,
+  onBack,
+  onMode,
+  onHide,
+  onShow,
+  onFit,
+  showFit,
+  hidden,
+}: HeaderProps) {
+  const { theme } = useDapple()
+  const focus = useControlFocus(hidden ? 'show' : 'hide')
+  const { column, left, top, bottom } = layout
+  if (hidden)
+    return (
+      <Pressable
+        ref={focus}
+        accessibilityLabel="Show tools"
+        accessibilityRole="button"
+        onPress={onShow}
         style={[
-          styles.icon,
-          android && selected && { backgroundColor: theme.tool },
+          styles.circleButton,
+          {
+            position: 'absolute',
+            right: layout.safeRight + 12,
+            bottom: layout.safeBottom + 17,
+          },
         ]}
       >
-        {children}
+        <Glass width={36} height={36} />
+        <FontAwesome name="paint-brush" size={18} color={theme.heading} />
+      </Pressable>
+    )
+  return (
+    <>
+      <View
+        pointerEvents="box-none"
+        style={[styles.header, { left, top, width: column }]}
+      >
+        <Pressable
+          accessibilityLabel="Back"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={styles.circleButton}
+        >
+          <Glass width={36} height={36} />
+          <Feather name="chevron-left" size={20} color={theme.heading} />
+        </Pressable>
+        <View style={styles.modes}>
+          <Glass width={104} height={34} />
+          {(['Paper', 'Fixed'] as const).map((label) => {
+            const movable = label === 'Paper'
+            const selected = paper === movable
+            const color = selected ? theme.onAccent : theme.muted
+            return (
+              <Pressable
+                key={label}
+                accessibilityRole="button"
+                accessibilityLabel={label + ' mode'}
+                aria-selected={selected}
+                onPress={() => onMode(movable)}
+                style={[
+                  styles.mode,
+                  { alignItems: movable ? 'flex-end' : 'flex-start' },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.modeFace,
+                    selected && { backgroundColor: theme.accent },
+                  ]}
+                >
+                  {movable ? (
+                    <MaterialCommunityIcons
+                      name="note-outline"
+                      size={17}
+                      color={color}
+                      style={styles.sheetIcon}
+                    />
+                  ) : (
+                    <Feather name="lock" size={15.5} color={color} />
+                  )}
+                </View>
+              </Pressable>
+            )
+          })}
+        </View>
+        <Pressable
+          ref={focus}
+          accessibilityLabel="Hide tools"
+          accessibilityHint="Enter full screen without moving the paper."
+          accessibilityRole="button"
+          onPress={onHide}
+          style={styles.circleButton}
+        >
+          <Glass width={36} height={36} />
+          <Feather name="maximize-2" size={18} color={theme.heading} />
+        </Pressable>
       </View>
-      {!rail && (
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={1.3}
+      {showFit && (
+        <Pressable
+          accessibilityLabel="Fit paper"
+          accessibilityHint="Restore the whole page and keep tools visible."
+          accessibilityRole="button"
+          onPress={onFit}
           style={[
-            styles.actionLabel,
-            { color: selected && android ? theme.accent : theme.heading },
+            styles.circleButton,
+            {
+              position: 'absolute',
+              width: 68,
+              left: left + column - 72,
+              bottom: bottom + 81,
+            },
           ]}
         >
-          {title}
-        </Text>
+          <Glass width={36} height={36} />
+          <Feather name="maximize" size={19} color={theme.heading} />
+        </Pressable>
       )}
-    </Pressable>
+    </>
   )
 }
 
-const tools = [
-  { tool: 'draw', title: 'Brush', image: require('../assets/icons/draw.png') },
-  { tool: 'move', title: 'Move', image: require('../assets/icons/move.png') },
-  {
-    tool: 'erase',
-    title: 'Erase',
-    image: require('../assets/icons/erase.png'),
-  },
-] as const
+function Glyph({
+  name,
+  x,
+  color,
+  size = 19.5,
+}: {
+  name: keyof typeof glyphs
+  x: number
+  color: string
+  size?: number
+}) {
+  return (
+    <Group
+      transform={[
+        { translateX: x - size / 2 },
+        { translateY: 22 - size / 2 },
+        { scale: size / 24 },
+      ]}
+    >
+      <Path
+        path={glyphs[name]}
+        color={color}
+        style="stroke"
+        strokeWidth={(1.72 * 24) / size}
+        strokeCap="round"
+        strokeJoin="round"
+      />
+    </Group>
+  )
+}
+
+// React Native Web waits 50 ms before tracking movement by default.
+// Match native so even an immediate drag away cancels a pending hold.
+const pressTiming =
+  Platform.OS === 'web' ? { delayPressIn: 0, delayLongPress: 500 } : undefined
+
+const tools = {
+  draw: 'Brush',
+  move: 'Move',
+  erase: 'Erase',
+  color: 'Color',
+} as const
+const order = Object.keys(tools) as (keyof typeof tools)[]
+
+type ToolbarProps = {
+  layout: EditorLayout
+  tool: Tool
+  tray: Tray | null
+  paper: boolean
+  color: string
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
+  onTool: (item: DockItem, via: Activation) => void
+  onTray: (tray: Tray | null) => void
+  onMove: (factor: number, turn: number) => void
+}
+
+// Draft samples update the editor on every frame. Keep static Skia
+// pictures intact until the tool, color, history or geometry changes.
+const ToolIcons = memo(function ToolIcons({
+  width,
+  tool,
+  paper,
+  color,
+  ink,
+  inverse,
+}: {
+  width: number
+  tool: Tool
+  paper: boolean
+  color: string
+  ink: string
+  inverse: string
+}) {
+  const cell = width / 4
+  return (
+    <Canvas
+      pointerEvents="none"
+      accessible={false}
+      style={StyleSheet.absoluteFill}
+      colorSpace="srgb"
+    >
+      {order.map((key, i) => {
+        const x = cell * (i + 0.5)
+        if (key === 'color')
+          return (
+            <Group key={key}>
+              <Circle
+                cx={x}
+                cy={22}
+                r={10.8}
+                style="stroke"
+                strokeWidth={1.05}
+                color={ink}
+              />
+              <Circle cx={x} cy={22} r={8.55} color={color} />
+            </Group>
+          )
+        const selected = tool === key
+        const expand = selected && key === 'draw'
+        const tint = selected ? inverse : ink
+        const span = Math.min(45, cell - 4)
+        return (
+          <Group key={key} opacity={!paper && key === 'move' ? 0.4 : 1}>
+            {selected && (
+              <RoundedRect
+                x={x - span / 2}
+                y={5.5}
+                width={span}
+                height={33}
+                r={16.5}
+                color={ink}
+              />
+            )}
+            <Glyph name={key} x={expand ? x - 6 : x} color={tint} />
+            {expand && (
+              <Path
+                path={'M' + (x + 8) + ' 24 l4 -4 4 4'}
+                style="stroke"
+                color={tint}
+                strokeWidth={1.65}
+                strokeCap="round"
+                strokeJoin="round"
+              />
+            )}
+          </Group>
+        )
+      })}
+    </Canvas>
+  )
+})
+
+const HistoryIcons = memo(function HistoryIcons({
+  history,
+  ink,
+  canUndo,
+  canRedo,
+}: {
+  history: number
+  ink: string
+  canUndo: boolean
+  canRedo: boolean
+}) {
+  return (
+    <Canvas
+      pointerEvents="none"
+      accessible={false}
+      style={StyleSheet.absoluteFill}
+      colorSpace="srgb"
+    >
+      <Group opacity={canUndo ? 1 : 0.42}>
+        <Glyph name="undo" x={history / 4} color={ink} size={21.6} />
+      </Group>
+      <Group opacity={canRedo ? 1 : 0.42}>
+        <Glyph name="redo" x={(3 * history) / 4} color={ink} size={21.6} />
+      </Group>
+    </Canvas>
+  )
+})
 
 export function Toolbar({
+  layout,
   tool,
-  rail,
+  tray,
   paper,
   color,
   canUndo,
@@ -226,167 +377,166 @@ export function Toolbar({
   onUndo,
   onRedo,
   onTool,
-  onAdjust,
-  onColor,
-}: {
-  tool: Tool
-  rail: boolean
-  paper: boolean
-  color: string
-  canUndo: boolean
-  canRedo: boolean
-  onUndo: () => void
-  onRedo: () => void
-  onTool: (tool: Tool) => void
-  onAdjust: () => void
-  onColor: () => void
-}) {
-  const { theme, preferences, update } = useDapple()
-  const locked = preferences.insideLines
+  onTray,
+  onMove,
+}: ToolbarProps) {
+  const { theme, preferences } = useDapple()
+  const { tools: width, history, dock, left, gutter, bottom } = layout
+  const ink = theme.dark ? '#F6F6F7' : '#29242C'
+  const inverse = theme.dark ? '#19191C' : '#FFFFFF'
+  const button = useControlFocus(tray ?? 'tools')
   return (
     <View
-      style={[
-        styles.toolbar,
-        rail && styles.toolbarRail,
-        rim(theme),
-        { boxShadow: '0px 6px 18px ' + theme.shadow },
-      ]}
+      pointerEvents="box-none"
+      style={[styles.anchor, { left: left + gutter, width: dock, bottom }]}
+      onAccessibilityEscape={tray ? () => onTray(null) : undefined}
     >
-      <Material radius={rail || android ? 28 : 40} />
-      <Action rail={rail} title="Undo" disabled={!canUndo} onPress={onUndo}>
-        <Feather name="corner-up-left" size={24} color={theme.heading} />
-      </Action>
-      <Action rail={rail} title="Redo" disabled={!canRedo} onPress={onRedo}>
-        <Feather name="corner-up-right" size={24} color={theme.heading} />
-      </Action>
-      {tools.map((item) => (
-        <Action
-          key={item.tool}
-          rail={rail}
-          title={item.title}
-          selected={tool === item.tool}
-          disabled={item.tool === 'move' && !paper}
-          onPress={() => onTool(item.tool)}
-          onLongPress={item.tool === 'move' ? onAdjust : undefined}
-        >
-          <Image
-            accessible={false}
-            source={item.image}
-            style={styles.sticker}
+      {tray ? (
+        <BrushPicker
+          panel={tray}
+          layout={layout}
+          color={color}
+          focus={button}
+          onPanel={onTray}
+          onMove={onMove}
+        />
+      ) : (
+        <View style={[styles.pill, { width }]}>
+          <Glass width={width} height={40} />
+          <ToolIcons
+            width={width}
+            tool={tool}
+            color={color}
+            ink={ink}
+            inverse={inverse}
+            paper={paper}
           />
-        </Action>
-      ))}
-      <Action
-        title="Lines"
-        rail={rail}
-        checked={locked}
-        selected={locked}
-        onPress={() => update({ insideLines: !locked })}
-      >
-        <MaterialCommunityIcons
-          name={locked ? 'selection-ellipse-arrow-inside' : 'selection-ellipse'}
-          size={25}
-          color={locked ? theme.accent : theme.heading}
+          {order.map((key) => {
+            const selected = tool === key
+            const disabled = !paper && key === 'move'
+            const options = toolOptions[key] && !disabled
+            const label =
+              key === 'draw' ? 'Show brush options' : 'Show move options'
+            return (
+              <Pressable
+                key={key}
+                ref={selected ? button : undefined}
+                accessibilityRole="button"
+                accessibilityLabel={tools[key]}
+                aria-valuetext={
+                  key === 'draw'
+                    ? preferences.brush
+                    : key === 'color'
+                      ? color
+                      : undefined
+                }
+                aria-selected={key === 'color' ? undefined : selected}
+                accessibilityHint={
+                  options
+                    ? selected
+                      ? 'Tap for options.'
+                      : 'Tap to select or hold for options.'
+                    : undefined
+                }
+                accessibilityActions={
+                  options && !disabled
+                    ? [{ name: 'showOptions', label }]
+                    : undefined
+                }
+                onAccessibilityAction={
+                  options
+                    ? (e) => {
+                        if (e.nativeEvent.actionName === 'showOptions')
+                          onTool(key, 'options')
+                      }
+                    : undefined
+                }
+                disabled={disabled}
+                {...pressTiming}
+                pressRetentionOffset={0}
+                onPress={() => onTool(key, 'tap')}
+                onLongPress={options ? () => onTool(key, 'hold') : undefined}
+                style={pressStyle}
+              />
+            )
+          })}
+        </View>
+      )}
+      <View style={[styles.pill, { width: history, right: 0 }]}>
+        <Glass width={history} height={40} />
+        <HistoryIcons
+          history={history}
+          ink={ink}
+          canUndo={canUndo}
+          canRedo={canRedo}
         />
-      </Action>
-      <Action rail={rail} title="Color" onPress={onColor}>
-        <View
-          style={[
-            styles.swatch,
-            {
-              backgroundColor: color,
-              borderColor: theme.dark ? '#FFD4C9' : '#8F313E',
-            },
-          ]}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Undo"
+          accessibilityState={{ disabled: !canUndo }}
+          disabled={!canUndo}
+          onPress={onUndo}
+          style={pressStyle}
         />
-      </Action>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Redo"
+          accessibilityState={{ disabled: !canRedo }}
+          disabled={!canRedo}
+          onPress={onRedo}
+          style={pressStyle}
+        />
+      </View>
     </View>
   )
 }
 
+function pressStyle({ pressed }: { pressed: boolean }) {
+  return [styles.action, pressed && styles.pressed]
+}
+
 const styles = StyleSheet.create({
+  glass: { position: 'absolute', overflow: 'hidden' },
   header: {
-    width: '100%',
-    maxWidth: 600,
-    alignSelf: 'center',
-    paddingHorizontal: 14,
-    gap: 7,
+    position: 'absolute',
+    paddingHorizontal: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  button: {
-    height: android ? 48 : 46,
-    borderRadius: 26,
-    overflow: 'hidden',
-    flexDirection: 'row',
+  circleButton: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerRail: {
-    flexDirection: 'column',
-    width: 52,
-    paddingHorizontal: 0,
-    gap: 10,
-  },
-  back: { width: android ? 48 : 45 },
-  fit: { width: 68, gap: 6 },
-  modes: { width: 190, maxWidth: '55%', flexShrink: 1, padding: 3 },
-  modesRail: { flexDirection: 'column', height: 100, width: 48, maxWidth: 48 },
-  modeRail: { width: '100%', height: undefined },
-  mode: {
-    flex: 1,
-    height: '100%',
-    borderRadius: 24,
+  modes: {
+    width: 164,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 3,
+    alignItems: 'center',
   },
-  modeLabel: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  mode: { width: 82, height: 48, justifyContent: 'center' },
+  modeFace: {
+    width: 49,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   sheetIcon: { transform: [{ rotate: '-15deg' }] },
-  toolbar: {
-    minHeight: 66,
-    width: '100%',
-    maxWidth: 580,
-    alignSelf: 'center',
-    borderRadius: android ? 28 : 44,
-    padding: 5,
+  anchor: { position: 'absolute', height: 136 },
+  pill: {
+    position: 'absolute',
+    bottom: 0,
+    height: 48,
     flexDirection: 'row',
-    alignItems: 'stretch',
-    overflow: 'hidden',
+    alignItems: 'center',
   },
   action: {
     flex: 1,
-    minHeight: 54,
-    borderRadius: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: android ? 2 : 1,
+    height: 48,
+    borderRadius: 24,
   },
-  toolbarRail: {
-    flexDirection: 'column',
-    width: 58,
-    height: '100%',
-    maxHeight: 414,
-    borderRadius: 29,
-    padding: 4,
-  },
-  icon: {
-    width: '100%',
-    height: 29,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sticker: { width: 28, height: 28 },
-  swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1 },
-  actionLabel: {
-    fontSize: android ? 12 : 11.5,
-    lineHeight: 15,
-    fontWeight: '500',
-  },
-  disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.7 },
+  pressed: { backgroundColor: 'rgba(127,127,127,0.2)' },
 })

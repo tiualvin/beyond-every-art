@@ -42,13 +42,10 @@ const artworkIds = artworks.map(({ id }) => id)
 function androidHaptic(kind: Feedback) {
   const patterns = Haptics.AndroidHaptics
   const sdk = Number(Platform.Version)
-  // Android rejects unsupported patterns. Gesture feedback arrived in
-  // Android 11 and the finer ticks are only available from Android 14.
-  if (kind === 'pressure')
-    return sdk >= 30 ? patterns.Gesture_Start : patterns.Context_Click
+  // The more subtle segment ticks are only available from Android 14.
   if (sdk < 34)
-    return kind === 'stroke' ? patterns.Clock_Tick : patterns.Keyboard_Tap
-  return kind === 'stroke'
+    return kind === 'options' ? patterns.Clock_Tick : patterns.Keyboard_Tap
+  return kind === 'options'
     ? patterns.Segment_Frequent_Tick
     : patterns.Segment_Tick
 }
@@ -108,23 +105,15 @@ export default function App() {
     }
   }, [loadAttempt])
 
-  const lastPulse = useRef(-Infinity)
   function feedback(kind: Feedback = 'selection') {
     if (!currentPreferences.current.haptics || Platform.OS === 'web') return
-    if (kind !== 'selection') {
-      const now = performance.now()
-      if (now - lastPulse.current < (kind === 'pressure' ? 150 : 75)) return
-      lastPulse.current = now
-    }
+    // Picker taps (including nested palettes) and drawing are quiet.
+    if (artwork && kind !== 'options') return
     const response = android
       ? Haptics.performAndroidHapticsAsync(androidHaptic(kind))
-      : kind === 'selection'
-        ? Haptics.selectionAsync()
-        : Haptics.impactAsync(
-            kind === 'pressure'
-              ? Haptics.ImpactFeedbackStyle.Light
-              : Haptics.ImpactFeedbackStyle.Soft,
-          )
+      : kind === 'options'
+        ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        : Haptics.selectionAsync()
     void response.catch(() => undefined)
   }
 
