@@ -1,3 +1,5 @@
+import CoreGraphics
+import UIKit
 import XCTest
 
 /// Each test owns a new book in the Debug app's test directory. Relaunching
@@ -44,6 +46,26 @@ final class DappleUITests: XCTestCase {
         add(screenshot)
     }
 
+    /// A small central patch contains only art. Comparing raw RGBA avoids
+    /// false changes from the clock, controls, file headers or PNG encoding.
+    private func paperPixels() throws -> Data {
+        let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+        let width = screen.width / 5, height = screen.height / 6
+        let rect = CGRect(x: (screen.width - width) / 2, y: screen.height * 2 / 5,
+                          width: width, height: height)
+        let image = try XCTUnwrap(screen.cropping(to: rect))
+        var result = Data(count: width * height * 4)
+        try result.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(
+                data: bytes.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return result
+    }
+
     private func draw(_ y: CGFloat = 0.47) {
         let paper = find("paper")
         let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: y))
@@ -51,15 +73,18 @@ final class DappleUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    func testLibraryPaintHistoryAndColdResume() {
+    func testLibraryPaintHistoryAndColdResume() throws {
         app.launch()
         XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
         record("01 Library")
         tap("open-bakery")
         XCTAssertFalse(find("undo").isEnabled)
         record("02 Bakery Nap")
+        let blank = try paperPixels()
         draw()
         XCTAssertTrue(find("undo").isEnabled)
+        let painted = try paperPixels()
+        XCTAssertFalse(painted == blank, "The first contact left no visible pigment")
         let initialHistory = find("undo").frame
         tap("tool-brush")
         for name in ["pencil", "ink", "marker", "pastel", "wash"] {
@@ -67,9 +92,11 @@ final class DappleUITests: XCTestCase {
             XCTAssertTrue(find("adjust").exists)
         }
         record("03 Brushes")
+        XCTAssertTrue(try paperPixels() == painted, "The paper moved while changing brushes")
         XCTAssertEqual(find("undo").frame, initialHistory)
         tap("undo")
         XCTAssertTrue(find("redo").isEnabled)
+        XCTAssertTrue(try paperPixels() == blank, "Undo left pigment behind")
         tap("redo")
         tap("brush-ink")
         tap("adjust")
@@ -78,6 +105,7 @@ final class DappleUITests: XCTestCase {
         tap("pressure")
         tap("stay-inside")
         record("04 Adjust")
+        XCTAssertTrue(try paperPixels() == painted, "Adjust moved or covered the paper")
         XCTAssertEqual(find("undo").frame, initialHistory)
         tap("brushes")
         tap("close-tray")
@@ -94,10 +122,19 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("redo").isEnabled)
         tap("redo")
         XCTAssertTrue(find("undo").isEnabled)
+        XCTAssertTrue(try paperPixels() == painted, "Cold redo differed from the original drawing")
         record("05 Reopened")
+        tap("tool-brush")
+        XCTAssertTrue(find("brush-ink").isSelected)
+        tap("adjust")
+        XCTAssertEqual(find("larger").value as? String, "14 points")
+        tap("stay-inside")
+        tap("close-tray")
         tap("tool-erase")
         draw()
+        XCTAssertFalse(try paperPixels() == painted, "The eraser had no visible effect")
         tap("undo")
+        XCTAssertTrue(try paperPixels() == painted)
         tap("redo")
     }
 
@@ -140,6 +177,13 @@ final class DappleUITests: XCTestCase {
         find("paper").twoFingerTap()
         XCTAssertTrue(find("hide-tools").exists)
         XCTAssertFalse(find("undo").isEnabled)
+        let left = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.26, dy: 0.48))
+        let right = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.51))
+        left.press(forDuration: 0.05, thenDragTo: right)
+        XCTAssertTrue(find("undo").isEnabled)
+        tap("undo")
+        XCTAssertTrue(find("redo").isEnabled)
+        record("09 Landscape history")
     }
 
     func testLargeTypeDarkControls() {
@@ -148,9 +192,9 @@ final class DappleUITests: XCTestCase {
         app.launch()
         tap("open-bakery")
         tap("tool-brush")
-        record("09 Large text brushes")
+        record("10 Large text brushes")
         tap("adjust")
-        record("10 Large text adjust")
+        record("11 Large text adjust")
         tap("close-tray")
         tap("hide-tools")
         tap("show-tools")
