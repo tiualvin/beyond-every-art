@@ -362,6 +362,7 @@ export function GalleryView({
     width,
     height,
     firstDrawing,
+    daily: featured,
     fontScale,
     android,
     tab,

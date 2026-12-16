@@ -6,6 +6,7 @@ import { artworks } from './artwork'
 import type { Artwork } from './artwork'
 import { isStarted } from './catalog'
 import { pageForDay, untilTomorrow } from './daily'
+import { dailyRow } from './galleryLayout'
 import { ArtworkPreview } from './Drawing'
 import type { Projects } from './model'
 import { headline, paperColor } from './theme'
@@ -96,13 +97,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: dailyRow.padding,
     borderRadius: 18,
-    marginTop: 13,
+    marginTop: dailyRow.marginTop,
   },
   thumb: {
     width: 48,
-    height: 58,
+    height: dailyRow.thumbnail,
     borderRadius: 5,
     backgroundColor: paperColor,
     overflow: 'hidden',

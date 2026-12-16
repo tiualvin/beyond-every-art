@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fitDesk, PAPER_WIDTH } from '../src/paper.ts'
 import { editorLayout } from '../src/editorLayout.ts'
-import { easyRowHeight, galleryLayout } from '../src/galleryLayout.ts'
+import {
+  dailyRowHeight,
+  easyRowHeight,
+  galleryLayout,
+} from '../src/galleryLayout.ts'
 
 function library(width, height, android = false, firstDrawing = false) {
   return galleryLayout({
@@ -171,4 +175,34 @@ test('the 568 × 320 reference keeps the tilted bakery page centered at 155,160'
   assert.equal((frame.height + controls.top - controls.bottom) / 2, 160)
   const { scale } = fitDesk(frame, controls, 535, -Math.PI / 63)
   assert.equal(Math.round(535 * scale), 272)
+})
+
+test('a free daily row leaves complete captions above the floating tabs', () => {
+  for (const [width, height, android, rows] of [
+    [402, 874 - 66 - 103, false, 2],
+    [393, 852 - 63 - 103, false, 2],
+    [412, 915 - 45 - 125, true, 2],
+    [360, 800 - 45 - 125, true, 1],
+  ]) {
+    const layout = galleryLayout({
+      width: width - 32,
+      height,
+      android,
+      fontScale: 1,
+      tab: 'Library',
+      hasHero: true,
+      firstDrawing: true,
+      daily: true,
+    })
+    const bottom =
+      (android ? 62 : 0) +
+      easyRowHeight +
+      dailyRowHeight +
+      layout.heroHeight +
+      layout.filterHeight +
+      layout.gridTop +
+      (rows - 1) * layout.rowGap +
+      rows * (layout.tileHeight + 27)
+    assert.ok(bottom <= height - 10, width + ' ' + bottom + ' / ' + height)
+  }
 })
