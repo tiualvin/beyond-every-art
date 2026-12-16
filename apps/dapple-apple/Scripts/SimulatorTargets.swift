@@ -24,20 +24,28 @@ let list = try JSONDecoder().decode(Inventory.self, from: raw)
 var options: [Candidate] = []
 for (runtime, devices) in list.devices {
     guard let os = runtime.split(separator: ".").last, os.hasPrefix("iOS-"),
-          let first = os.dropFirst(4).split(separator: "-").first, let major = Int(first), major >= 17 else { continue }
+        let first = os.dropFirst(4).split(separator: "-").first, let major = Int(first), major >= 17
+    else { continue }
     for item in devices where item.isAvailable && UUID(uuidString: item.udid) != nil {
         let model = (item.deviceTypeIdentifier ?? item.name).lowercased()
         let kind: String, score: Int
         if model.contains("iphone") {
             kind = "phone"
-            if model.contains("se-") || model.contains("se (") { score = 0 }
-            else if model.contains("mini") { score = 1 }
-            else if model.contains("max") || model.contains("plus") { score = 3 }
-            else { score = 2 }
+            if model.contains("se-") || model.contains("se (") {
+                score = 0
+            } else if model.contains("mini") {
+                score = 1
+            } else if model.contains("max") || model.contains("plus") {
+                score = 3
+            } else {
+                score = 2
+            }
         } else if model.contains("ipad") {
             kind = "pad"
             score = model.contains("11-inch") ? 0 : (model.contains("mini") ? 2 : 1)
-        } else { continue }
+        } else {
+            continue
+        }
         options.append(Candidate(kind: kind, score: score, version: String(os), device: item))
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 #if canImport(FoundationXML)
-import FoundationXML
+    import FoundationXML
 #endif
 
 // Validate the actual, checked-in Xcode project without an SDK or a generator.
@@ -56,7 +56,9 @@ let inventory = [
     "DappleTests": sources(["Tests", "NativeTests"]),
     "DappleUITests": sources(["UITests"]),
 ]
-let resources: Set<String> = ["App/Assets.xcassets", "App/Resources/bakery-nap.jpg", "App/Resources/bakery-nap.regions"]
+let resources: Set<String> = [
+    "App/Assets.xcassets", "App/Resources/bakery-nap.jpg", "App/Resources/bakery-nap.regions",
+]
 let targetIDs = root["targets"] as! [String]
 check(targetIDs.count == inventory.count, "Expected one app, a unit target and a UI target")
 for id in targetIDs {
@@ -74,7 +76,8 @@ for id in targetIDs {
         }
     }
     let expected = inventory[name] ?? []
-    check(!expected.isEmpty && Set(code) == expected && code.count == expected.count, "Source membership in \(name)")
+    check(
+        !expected.isEmpty && Set(code) == expected && code.count == expected.count, "Source membership in \(name)")
     check(Set(bundled) == (name == "Dapple" ? resources : []), "Resource membership in \(name)")
     print("\(name) · \(code.count) source files · \(bundled.count) resource references")
 }
@@ -96,7 +99,8 @@ check((info["UISupportedInterfaceOrientations"] as? [String])?.count == 3, "iPho
 let scheme = try XMLDocument(contentsOf: URL(fileURLWithPath: project + "/xcshareddata/xcschemes/Dapple.xcscheme"))
 let tests = try scheme.nodes(forXPath: "/Scheme/TestAction/Testables/TestableReference[@skipped='NO']")
 check(tests.count == 2, "Both test suites must run")
-let runs = try scheme.nodes(forXPath: "/Scheme/LaunchAction/BuildableProductRunnable/BuildableReference[@BlueprintName='Dapple']")
+let runs = try scheme.nodes(
+    forXPath: "/Scheme/LaunchAction/BuildableProductRunnable/BuildableReference[@BlueprintName='Dapple']")
 check(runs.count == 1, "Dapple must be runnable")
 let profile = try scheme.nodes(forXPath: "/Scheme/ProfileAction[@buildConfiguration='Release']")
 check(profile.count == 1, "Profile should use Release")

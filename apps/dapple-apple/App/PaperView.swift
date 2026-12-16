@@ -139,14 +139,14 @@ final class PaperView: UIView {
     }
 
     func render() {
-        if let metal { metal.setNeedsDisplay() }
-        else { setNeedsDisplay() }
+        if let metal { metal.setNeedsDisplay() } else { setNeedsDisplay() }
     }
 
     override func draw(_ rect: CGRect) {
         guard metal == nil, let context = UIGraphicsGetCurrentContext() else { return }
         let page = input.painting
-        if fallbackImage == nil || fallbackStarter != page.document.starter || !page.surface.dirtyRegions().isEmpty {
+        if fallbackImage == nil || fallbackStarter != page.document.starter || !page.surface.dirtyRegions().isEmpty
+        {
             if let image = try? ArtResources.cover(page, printLayer: studio.printLayer) {
                 fallbackImage = UIImage(cgImage: image)
                 fallbackStarter = page.document.starter
@@ -163,7 +163,8 @@ final class PaperView: UIView {
         context.translateBy(x: -BakeryNap.paper.midX, y: -BakeryNap.paper.midY)
         let paper = UIBezierPath(roundedRect: BakeryNap.paper, cornerRadius: 5)
         context.saveGState()
-        context.setShadow(offset: CGSize(width: 0, height: 5), blur: 12, color: UIColor.black.withAlphaComponent(0.18).cgColor)
+        context.setShadow(
+            offset: CGSize(width: 0, height: 5), blur: 12, color: UIColor.black.withAlphaComponent(0.18).cgColor)
         UIColor.white.setFill()
         paper.fill()
         context.restoreGState()
@@ -240,8 +241,9 @@ final class PaperView: UIView {
         let hasForce = pencil || traitCollection.forceTouchCapability == .available
         let maximum = touch.maximumPossibleForce
         let pressure: Float? = hasForce && maximum > 0 && touch.force > 0 ? Float(touch.force / maximum) : nil
-        return Contact(id: id, point: touch.preciseLocation(in: self), time: touch.timestamp,
-                       pencil: pencil, force: pressure, diameter: pencil ? nil : Float(touch.majorRadius * 2))
+        return Contact(
+            id: id, point: touch.preciseLocation(in: self), time: touch.timestamp,
+            pencil: pencil, force: pressure, diameter: pencil ? nil : Float(touch.majorRadius * 2))
     }
 
     private func key(_ touch: UITouch) -> Int { Int(bitPattern: ObjectIdentifier(touch)) }
@@ -256,7 +258,8 @@ final class PaperView: UIView {
     private func updateHoldTimer() {
         if input.needsHoldSampling {
             if holdTimer == nil {
-                let timer = Timer(timeInterval: 0.06, target: self, selector: #selector(sampleHold), userInfo: nil, repeats: true)
+                let timer = Timer(
+                    timeInterval: 0.06, target: self, selector: #selector(sampleHold), userInfo: nil, repeats: true)
                 RunLoop.main.add(timer, forMode: .common)
                 holdTimer = timer
             }
@@ -282,7 +285,9 @@ final class PaperView: UIView {
             input.begin(contact(touch, id: key(touch)), tools: studio.tools, kit: studio.kit)
             if input.drawing, input.tracks(key(touch)), metal != nil {
                 firstPendingTouch = firstPendingTouch ?? touch.timestamp
-            } else if !input.drawing { firstPendingTouch = nil }
+            } else if !input.drawing {
+                firstPendingTouch = nil
+            }
         }
         updateHoldTimer()
         render()

@@ -17,8 +17,8 @@ struct RegionGuide {
         // which part of a saved drawing may receive paint.
         let bytes = Array(data)
         guard bytes.count == 139_395,
-              bytes.prefix(4).elementsEqual("DPR1".utf8),
-              data.dappleChecksum == 0xb350e5d8afa88f77
+            bytes.prefix(4).elementsEqual("DPR1".utf8),
+            data.dappleChecksum == 0xb350e5d8afa88f77
         else { throw Error.invalidGuide }
         width = Int(bytes[4]) + 256 * Int(bytes[5])
         height = Int(bytes[6]) + 256 * Int(bytes[7])
@@ -26,15 +26,17 @@ struct RegionGuide {
         let sourceCount = Int(bytes[9])
         let source = bytes[10..<42].map { String(format: "%02x", $0) }.joined()
         guard width == BakeryNap.width, height == BakeryNap.height,
-              scale == BakeryNap.scale, sourceCount == 214,
-              source == BakeryNap.sourceGuideHash else { throw Error.invalidGuide }
+            scale == BakeryNap.scale, sourceCount == 214,
+            source == BakeryNap.sourceGuideHash
+        else { throw Error.invalidGuide }
         var grid: [UInt8] = []
         grid.reserveCapacity(width * height)
         for i in stride(from: 42, to: bytes.count, by: 3) {
             let length = Int(bytes[i]) + 256 * Int(bytes[i + 1])
             let tag = bytes[i + 2]
             guard length > 0, length <= width * height - grid.count,
-                  tag == Self.line || tag <= sourceCount else { throw Error.invalidGuide }
+                tag == Self.line || tag <= sourceCount
+            else { throw Error.invalidGuide }
             grid.append(contentsOf: repeatElement(tag, count: length))
         }
         guard grid.count == width * height else { throw Error.invalidGuide }
@@ -50,7 +52,8 @@ struct RegionGuide {
             while left > 600, grid[row + left - 1] == 170 { left -= 1 }
             while right < 665, grid[row + right + 1] == 170 { right += 1 }
             guard grid[row + 631] == 170, grid[row + left - 1] == Self.line,
-                  grid[row + right + 1] == Self.line else { throw Error.invalidGuide }
+                grid[row + right + 1] == Self.line
+            else { throw Error.invalidGuide }
             for x in left...right { grid[row + x] = hole }
             changed += right - left + 1
         }

@@ -93,7 +93,8 @@ final class CanvasInput {
             painting.cancel()
             pressure = nil
             guard contacts.count == 2, starts.count == 2,
-                  let first = contacts.values.first(where: { $0.id != contact.id }) else {
+                let first = contacts.values.first(where: { $0.id != contact.id })
+            else {
                 mode = .blocked
                 tapPossible = false
                 return
@@ -120,8 +121,10 @@ final class CanvasInput {
     }
 
     private func inkPoint(_ contact: Contact, speed: Float, heldMS: Float) -> Sample {
-        let value = pressure?.sample(force: contact.force, diameter: contact.diameter,
-                                     heldMS: heldMS, speed: speed) ?? 0.5
+        let value =
+            pressure?.sample(
+                force: contact.force, diameter: contact.diameter,
+                heldMS: heldMS, speed: speed) ?? 0.5
         let p = pose.paper(contact.point)
         return Sample(Float(p.x), Float(p.y), pressure: value)
     }
@@ -140,8 +143,9 @@ final class CanvasInput {
             let travel = distance(contact, last)
             let elapsed = Float((contact.time - last.time) * 1000)
             if travel >= 0.45 { lastMotion = contact }
-            let next = inkPoint(contact, speed: Float(travel) / max(8, elapsed),
-                                heldMS: travel >= 0.45 ? 0 : elapsed)
+            let next = inkPoint(
+                contact, speed: Float(travel) / max(8, elapsed),
+                heldMS: travel >= 0.45 ? 0 : elapsed)
             lastSampleTime = contact.time
             painting.extend(to: next)
         case .drag(let initial, let startPose):
@@ -163,7 +167,8 @@ final class CanvasInput {
     @discardableResult
     func hold(at time: TimeInterval) -> Bool {
         guard needsHoldSampling, case .ink(let id) = mode,
-              let contact = contacts[id], let last = lastMotion else { return false }
+            let contact = contacts[id], let last = lastMotion
+        else { return false }
         let elapsed = Float((time - last.time) * 1000)
         if elapsed >= 120 && time >= lastSampleTime {
             painting.extend(to: inkPoint(contact, speed: 0, heldMS: min(720, elapsed)))
@@ -188,7 +193,8 @@ final class CanvasInput {
         }
         if contacts.isEmpty {
             if trackingPair && tapPossible && starts.count == 2,
-               let first = starts.values.map(\.time).min(), contact.time - first <= 0.33 {
+                let first = starts.values.map(\.time).min(), contact.time - first <= 0.33
+            {
                 // A little natural finger jitter should not move the sheet.
                 if case .pair(_, _, let original) = mode { pose = original }
                 result = .revealTools

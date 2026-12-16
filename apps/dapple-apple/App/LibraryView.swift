@@ -60,7 +60,9 @@ struct LibraryView: View {
         .alert("Bakery Nap", isPresented: $info) {
             Button("Done", role: .cancel) {}
         } message: {
-            Text("Little Companions\nFrom Beyond Every Art\n\nYour drawings stay on this device. Removing the app can remove your work.\n\nDisplay · \(studio.gpu == nil ? "Software" : "Metal")")
+            Text(
+                "Little Companions\nFrom Beyond Every Art\n\nYour drawings stay on this device. Removing the app can remove your work.\n\nDisplay · \(studio.gpu == nil ? "Software" : "Metal")"
+            )
         }
         .onAppear { cardFocused = true }
     }
@@ -107,16 +109,29 @@ struct LibraryView: View {
 
     private var options: some View {
         Menu {
-            Picker("Appearance", selection: Binding(get: { studio.kit.appearance }, set: { next in
-                studio.editKit { $0.appearance = next }
-            })) {
+            Picker(
+                "Appearance",
+                selection: Binding(
+                    get: { studio.kit.appearance },
+                    set: { next in
+                        studio.editKit { $0.appearance = next }
+                    })
+            ) {
                 ForEach(Appearance.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
             }
             Toggle("Starter colors", isOn: Binding(get: { studio.starter }, set: studio.setStarter))
-            Toggle("Haptic on hold", isOn: Binding(get: { studio.kit.haptics }, set: { enabled in
-                studio.editKit { $0.haptics = enabled }
-            }))
-            Button { info = true } label: { Label("About this page", systemImage: "info.circle") }
+            Toggle(
+                "Haptic on hold",
+                isOn: Binding(
+                    get: { studio.kit.haptics },
+                    set: { enabled in
+                        studio.editKit { $0.haptics = enabled }
+                    }))
+            Button {
+                info = true
+            } label: {
+                Label("About this page", systemImage: "info.circle")
+            }
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(size: 21, weight: .medium))

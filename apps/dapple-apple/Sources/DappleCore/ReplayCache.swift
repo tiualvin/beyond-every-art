@@ -24,23 +24,27 @@ struct ReplayCache {
 
     func store(_ pixels: Data, for document: Drawing) throws {
         guard document.cursor >= Self.threshold,
-              pixels.count == BakeryNap.width * BakeryNap.height * 4 else { return }
+            pixels.count == BakeryNap.width * BakeryNap.height * 4
+        else { return }
         var file = pixels
         file.append(try signature(document, pixels: pixels))
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try file.write(to: url, options: .atomic)
     }
 
     @discardableResult
     func restore(_ document: Drawing, into surface: PaintSurface) -> Int {
         guard document.cursor >= Self.threshold, surface.guide.width == BakeryNap.width,
-              surface.guide.height == BakeryNap.height,
-              let file = try? Data(contentsOf: url, options: .mappedIfSafe),
-              file.count > surface.byteCount, file.count <= surface.byteCount + 256 else { return 0 }
+            surface.guide.height == BakeryNap.height,
+            let file = try? Data(contentsOf: url, options: .mappedIfSafe),
+            file.count > surface.byteCount, file.count <= surface.byteCount + 256
+        else { return 0 }
         let image = file.prefix(surface.byteCount)
         guard let expected = try? signature(document, pixels: image),
-              file.dropFirst(surface.byteCount).elementsEqual(expected),
-              surface.restore(image) else { return 0 }
+            file.dropFirst(surface.byteCount).elementsEqual(expected),
+            surface.restore(image)
+        else { return 0 }
         return document.cursor - Self.tailCount
     }
 }

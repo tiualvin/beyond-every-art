@@ -1,9 +1,9 @@
 import Foundation
 import XCTest
 #if SWIFT_PACKAGE
-@testable import DappleCore
+    @testable import DappleCore
 #else
-@testable import Dapple
+    @testable import Dapple
 #endif
 
 private final class ControlledDisk: PageWriting {
@@ -65,8 +65,7 @@ final class SaveQueueTests: XCTestCase {
         let recovered = expectation(description: "retried")
         disk.reject = true
         queue.changed = { state in
-            if !state.busy && state.pageFailed { failure.fulfill() }
-            else if !state.busy { recovered.fulfill() }
+            if !state.busy && state.pageFailed { failure.fulfill() } else if !state.busy { recovered.fulfill() }
         }
         let page = Drawing(starter: false)
         queue.enqueue(page: page)

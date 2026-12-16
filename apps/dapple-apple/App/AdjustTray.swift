@@ -26,9 +26,11 @@ struct AdjustTray: View {
                 }
                 .frame(maxHeight: .infinity)
                 Divider()
-                HStack(spacing: 12) { pressure; lines }
-                    .frame(maxHeight: .infinity)
-                    .padding(.horizontal, 6)
+                HStack(spacing: 12) {
+                    pressure; lines
+                }
+                .frame(maxHeight: .infinity)
+                .padding(.horizontal, 6)
             }
             .padding(.horizontal, 8)
         }
@@ -36,12 +38,16 @@ struct AdjustTray: View {
 
     private var sizeControl: some View {
         HStack(spacing: 0) {
-            Button { step(-1) } label: { stepIcon("minus") }
-                .disabled(settings.size == 1)
-                .accessibilityIdentifier("smaller")
-                .accessibilityLabel("Decrease brush size")
-                .accessibilityValue("\(settings.size) points")
-                .accessibilityFocused(focus, equals: .size)
+            Button {
+                step(-1)
+            } label: {
+                stepIcon("minus")
+            }
+            .disabled(settings.size == 1)
+            .accessibilityIdentifier("smaller")
+            .accessibilityLabel("Decrease brush size")
+            .accessibilityValue("\(settings.size) points")
+            .accessibilityFocused(focus, equals: .size)
             VStack(spacing: 0) {
                 Text("Size").font(layout.largeText ? .callout : .caption)
                 Text("\(settings.size) pt").font(layout.largeText ? .headline : .subheadline.weight(.semibold))
@@ -51,11 +57,15 @@ struct AdjustTray: View {
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("size-value")
-            Button { step(1) } label: { stepIcon("plus") }
-                .disabled(settings.size == 56)
-                .accessibilityIdentifier("larger")
-                .accessibilityLabel("Increase brush size")
-                .accessibilityValue("\(settings.size) points")
+            Button {
+                step(1)
+            } label: {
+                stepIcon("plus")
+            }
+            .disabled(settings.size == 56)
+            .accessibilityIdentifier("larger")
+            .accessibilityLabel("Increase brush size")
+            .accessibilityValue("\(settings.size) points")
         }
         .frame(maxWidth: .infinity)
     }
@@ -74,25 +84,37 @@ struct AdjustTray: View {
     }
 
     private var opacity: some View {
-        LevelControl(name: "Opacity", range: 5...100, suffix: "%", large: layout.largeText,
-                     value: Binding(get: { settings.opacity }, set: { value in
-                         studio.editKit { $0.settings.opacity = value }
-                     }))
+        LevelControl(
+            name: "Opacity", range: 5...100, suffix: "%", large: layout.largeText,
+            value: Binding(
+                get: { settings.opacity },
+                set: { value in
+                    studio.editKit { $0.settings.opacity = value }
+                }))
     }
 
     private var pressure: some View {
-        Toggle("Pressure", isOn: Binding(get: { studio.kit.pressure }, set: { on in
-            studio.editKit { $0.pressure = on }
-        }))
+        Toggle(
+            "Pressure",
+            isOn: Binding(
+                get: { studio.kit.pressure },
+                set: { on in
+                    studio.editKit { $0.pressure = on }
+                })
+        )
         .font(layout.largeText ? .body : .footnote.weight(.medium))
         .toggleStyle(TraySwitch())
         .accessibilityIdentifier("pressure")
     }
 
     private var lines: some View {
-        Toggle(isOn: Binding(get: { studio.kit.insideLines }, set: { on in
-            studio.editKit { $0.insideLines = on }
-        })) {
+        Toggle(
+            isOn: Binding(
+                get: { studio.kit.insideLines },
+                set: { on in
+                    studio.editKit { $0.insideLines = on }
+                })
+        ) {
             Text("Stay inside the lines")
                 .font(layout.largeText ? .body : .caption.weight(.medium))
                 .fixedSize(horizontal: false, vertical: true)
@@ -110,7 +132,9 @@ private struct TraySwitch: ToggleStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
             HStack(spacing: 6) {
                 configuration.label
                     .multilineTextAlignment(.leading)
@@ -176,11 +200,13 @@ struct LevelControl: View {
         .overlay {
             GeometryReader { proxy in
                 Color.clear.contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                        let u = min(1, max(0, (drag.location.x - 12) / max(1, proxy.size.width - 24)))
-                        let next = range.lowerBound + Int((CGFloat(range.upperBound - range.lowerBound) * u).rounded())
-                        if next != value { value = next }
-                    })
+                    .gesture(
+                        DragGesture(minimumDistance: 0).onChanged { drag in
+                            let u = min(1, max(0, (drag.location.x - 12) / max(1, proxy.size.width - 24)))
+                            let next =
+                                range.lowerBound + Int((CGFloat(range.upperBound - range.lowerBound) * u).rounded())
+                            if next != value { value = next }
+                        })
             }
         }
         .accessibilityElement(children: .ignore)

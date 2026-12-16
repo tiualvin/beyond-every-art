@@ -24,13 +24,23 @@ struct PaletteMenu: View {
                 } label: {
                     if mode == .palette && studio.kit.palette == index {
                         Label(Palette.all[index].name, systemImage: "checkmark")
-                    } else { Text(Palette.all[index].name) }
+                    } else {
+                        Text(Palette.all[index].name)
+                    }
                 }
             }
             Divider()
-            Button { mode = .recent } label: { Label("Recent", systemImage: "clock") }
-                .disabled(studio.kit.recent.isEmpty)
-            Button { mode = .mix } label: { Label("Mix color", systemImage: "paintpalette") }
+            Button {
+                mode = .recent
+            } label: {
+                Label("Recent", systemImage: "clock")
+            }
+            .disabled(studio.kit.recent.isEmpty)
+            Button {
+                mode = .mix
+            } label: {
+                Label("Mix color", systemImage: "paintpalette")
+            }
         } label: {
             HStack(spacing: 4) {
                 if large {
@@ -72,7 +82,9 @@ struct ColorTray: View {
                 if colors.count > columns {
                     swatchRow(colors.dropFirst(columns), size: side)
                 } else {
-                    Button { mode = .mix } label: {
+                    Button {
+                        mode = .mix
+                    } label: {
                         HStack(spacing: 7) {
                             Image(systemName: "paintpalette")
                             Text("Mix color").font(.subheadline.weight(.medium))
@@ -147,11 +159,13 @@ private struct MixerView: View {
     }
 
     private func level(_ label: String, _ key: WritableKeyPath<Mixer, Double>, limit: Int = 100) -> some View {
-        LevelControl(name: label, range: 0...limit, suffix: limit == 360 ? "°" : "%",
-                     large: layout.largeText, value: Binding(
-                        get: { Int((mix[keyPath: key] * Double(limit)).rounded()) },
-                        set: { mix[keyPath: key] = Double($0) / Double(limit) }
-                     ))
+        LevelControl(
+            name: label, range: 0...limit, suffix: limit == 360 ? "°" : "%",
+            large: layout.largeText,
+            value: Binding(
+                get: { Int((mix[keyPath: key] * Double(limit)).rounded()) },
+                set: { mix[keyPath: key] = Double($0) / Double(limit) }
+            ))
     }
 
     private var wheel: some View {
@@ -160,29 +174,39 @@ private struct MixerView: View {
         let hues = (0...12).map { Color(hue: Double($0) / 12, saturation: 1, brightness: 1) }
         return Circle()
             .fill(AngularGradient(colors: hues, center: .center))
-            .overlay(Circle().fill(RadialGradient(colors: [.white, .white.opacity(0)],
-                                                  center: .center, startRadius: 0, endRadius: radius)))
+            .overlay(
+                Circle().fill(
+                    RadialGradient(
+                        colors: [.white, .white.opacity(0)],
+                        center: .center, startRadius: 0, endRadius: radius))
+            )
             .overlay(Circle().fill(.black.opacity(1 - mix.brightness)))
             .overlay {
                 Circle().stroke(.white, lineWidth: 2)
                     .frame(width: 13, height: 13).shadow(radius: 1)
-                    .offset(x: radius * CGFloat(cos(angle) * mix.saturation),
-                            y: radius * CGFloat(sin(angle) * mix.saturation))
+                    .offset(
+                        x: radius * CGFloat(cos(angle) * mix.saturation),
+                        y: radius * CGFloat(sin(angle) * mix.saturation))
             }
             .frame(width: size, height: size)
             .contentShape(Circle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                let x = Double(v.location.x - radius), y = Double(v.location.y - radius)
-                let angle = atan2(y, x) / (2 * Double.pi)
-                mix.hue = angle < 0 ? angle + 1 : angle
-                mix.saturation = min(1, hypot(x, y) / Double(radius))
-            })
+            .gesture(
+                DragGesture(minimumDistance: 0).onChanged { v in
+                    let x = Double(v.location.x - radius), y = Double(v.location.y - radius)
+                    let angle = atan2(y, x) / (2 * Double.pi)
+                    mix.hue = angle < 0 ? angle + 1 : angle
+                    mix.saturation = min(1, hypot(x, y) / Double(radius))
+                }
+            )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Saturation")
             .accessibilityValue("\(Int((mix.saturation * 100).rounded()))%")
             .accessibilityAdjustableAction { direction in
-                if direction == .increment { mix.saturation = min(1, mix.saturation + 0.05) }
-                else { mix.saturation = max(0, mix.saturation - 0.05) }
+                if direction == .increment {
+                    mix.saturation = min(1, mix.saturation + 0.05)
+                } else {
+                    mix.saturation = max(0, mix.saturation - 0.05)
+                }
             }
     }
 }

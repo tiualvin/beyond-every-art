@@ -19,9 +19,12 @@ struct Palette: Equatable {
     let name: String
     let colors: [UInt32]
     static let all = [
-        Palette(name: "Sunday Morning", colors: [0x7A243D, 0xED8178, 0xF4B35D, 0xFADA91, 0x9CAF86, 0x83B3C7, 0xBBA6CB]),
-        Palette(name: "Flower Market", colors: [0x5D345D, 0xDA667B, 0xEE9CA9, 0xF6CC7F, 0x71A87B, 0x58847C, 0x9C86B5]),
-        Palette(name: "After Hours", colors: [0x31244D, 0x605C9C, 0x899AE0, 0xBCCEE6, 0x83B7B5, 0xFDCB72, 0xCF808F]),
+        Palette(
+            name: "Sunday Morning", colors: [0x7A243D, 0xED8178, 0xF4B35D, 0xFADA91, 0x9CAF86, 0x83B3C7, 0xBBA6CB]),
+        Palette(
+            name: "Flower Market", colors: [0x5D345D, 0xDA667B, 0xEE9CA9, 0xF6CC7F, 0x71A87B, 0x58847C, 0x9C86B5]),
+        Palette(
+            name: "After Hours", colors: [0x31244D, 0x605C9C, 0x899AE0, 0xBCCEE6, 0x83B7B5, 0xFDCB72, 0xCF808F]),
     ]
 }
 
@@ -137,8 +140,9 @@ struct Stroke: Codable, Equatable, Identifiable {
 
     func valid(in guide: RegionGuide) -> Bool {
         guard style.settings.valid, style.color <= 0xFFFFFF,
-              let start = points.first, points.allSatisfy(\.valid),
-              guide.onPaper(x: start.x, y: start.y) else { return false }
+            let start = points.first, points.allSatisfy(\.valid),
+            guide.onPaper(x: start.x, y: start.y)
+        else { return false }
         if let region = style.region {
             return region != 0 && guide.region(x: start.x, y: start.y) == region
         }

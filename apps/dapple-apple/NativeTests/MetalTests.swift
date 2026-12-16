@@ -19,8 +19,9 @@ final class MetalTests: XCTestCase {
         let page = try Painting(guide: guide)
         let gpu = try PaperGPU(artwork: art)
         let width = guide.width, height = guide.height
-        let config = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width,
-                                                              height: height, mipmapped: false)
+        let config = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm, width: width,
+            height: height, mipmapped: false)
         config.storageMode = .shared
         config.usage = .renderTarget
         let destination = try XCTUnwrap(gpu.device.makeTexture(descriptor: config))
@@ -32,8 +33,9 @@ final class MetalTests: XCTestCase {
             pass.colorAttachments[0].loadAction = .dontCare
             pass.colorAttachments[0].storeAction = .store
             let pose = PaperPose(center: BakeryNap.paper.center, scale: 1, angle: 0)
-            let scene = PaperGPU.Scene(size: BakeryNap.paper.size, transform: pose,
-                                       scale: CGFloat(guide.scale), dark: true, starter: starter)
+            let scene = PaperGPU.Scene(
+                size: BakeryNap.paper.size, transform: pose,
+                scale: CGFloat(guide.scale), dark: true, starter: starter)
             try gpu.encodeChanges(from: page.surface, command: command, staging: &staging)
             try gpu.encodePaper(scene: scene, pass: pass, command: command)
             page.surface.markClean()
@@ -43,13 +45,15 @@ final class MetalTests: XCTestCase {
             let cpu = page.surface.composite(with: art, starter: starter)
             var pixels = [UInt8](repeating: 0, count: width * height * 4)
             pixels.withUnsafeMutableBytes { bytes in
-                destination.getBytes(bytes.baseAddress!, bytesPerRow: width * 4,
-                                     from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+                destination.getBytes(
+                    bytes.baseAddress!, bytesPerRow: width * 4,
+                    from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
             }
             for (x, y) in [(63, 36), (106, 36), (190, 205), (180, 357), (270, 480)] {
                 let p = 4 * (y * guide.scale * width + x * guide.scale)
                 for i in 0..<3 {
-                    XCTAssertLessThanOrEqual(abs(Int(pixels[p + 2 - i]) - Int(cpu[p + i])), 2, "Mismatch at \(x),\(y)")
+                    XCTAssertLessThanOrEqual(
+                        abs(Int(pixels[p + 2 - i]) - Int(cpu[p + i])), 2, "Mismatch at \(x),\(y)")
                 }
             }
         }

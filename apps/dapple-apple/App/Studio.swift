@@ -17,28 +17,33 @@ struct OpenBook {
 
     static func load() throws -> OpenBook {
         let manager = FileManager.default
-        let base = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                   appropriateFor: nil, create: true)
+        let base = try manager.url(
+            for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: true)
         var root = base.appendingPathComponent("DappleApple-v1", isDirectory: true)
         #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if let i = arguments.firstIndex(of: "-DappleTestBook"), i + 1 < arguments.count,
-           let id = UUID(uuidString: arguments[i + 1]) {
-            root = base.appendingPathComponent("DappleTestBooks").appendingPathComponent(id.uuidString)
-        }
+            let arguments = ProcessInfo.processInfo.arguments
+            if let i = arguments.firstIndex(of: "-DappleTestBook"), i + 1 < arguments.count,
+                let id = UUID(uuidString: arguments[i + 1])
+            {
+                root = base.appendingPathComponent("DappleTestBooks").appendingPathComponent(id.uuidString)
+            }
         #endif
         let (guide, art) = try ArtResources.load()
         let store = PageStore(root: root, guide: guide)
         let document = try store.open()
         let cache = manager.urls(for: .cachesDirectory, in: .userDomainMask).first.map {
-            ReplayCache(url: $0.appendingPathComponent("DappleApple-v1", isDirectory: true)
-                .appendingPathComponent(root.lastPathComponent + "-bakery-nap.pigment"))
+            ReplayCache(
+                url: $0.appendingPathComponent("DappleApple-v1", isDirectory: true)
+                    .appendingPathComponent(root.lastPathComponent + "-bakery-nap.pigment"))
         }
-        let painting = try Painting(guide: guide, document: document.drawing,
-                                    replayCache: document.recovery == nil ? cache : nil)
+        let painting = try Painting(
+            guide: guide, document: document.drawing,
+            replayCache: document.recovery == nil ? cache : nil)
         let cover = try ArtResources.cover(painting, printLayer: art)
-        return OpenBook(store: store, replayCache: cache, recovery: document.recovery, kit: store.loadKit(),
-                        art: art, cover: cover, painting: painting, gpu: try? PaperGPU(artwork: art))
+        return OpenBook(
+            store: store, replayCache: cache, recovery: document.recovery, kit: store.loadKit(),
+            art: art, cover: cover, painting: painting, gpu: try? PaperGPU(artwork: art))
     }
 }
 
@@ -49,7 +54,9 @@ final class Studio {
         var id: String { rawValue }
         var detail: String {
             switch self {
-            case .recovery: return "The original files are still in place. Free some space and try keeping the recovered copy again."
+            case .recovery:
+                return
+                    "The original files are still in place. Free some space and try keeping the recovered copy again."
             case .undo: return "There wasn’t enough memory to rebuild the page. Your drawing is unchanged."
             case .cover: return "The drawing was saved. Try closing it again to refresh the Library preview."
             }
@@ -145,8 +152,7 @@ final class Studio {
         finishBackgroundTask()
         guard closing, !refreshingCover else { return }
         if state.pageFailed { closing = false; return }
-        if previewDirty { refreshCover() }
-        else { closing = false; editing = false }
+        if previewDirty { refreshCover() } else { closing = false; editing = false }
     }
 
     private func refreshCover() {
@@ -179,7 +185,8 @@ final class Studio {
     func suspend() {
         canvas?.cancelContact()
         if backgroundTask == .invalid {
-            backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish local coloring save") { [weak self] in
+            backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish local coloring save") {
+                [weak self] in
                 Task { @MainActor in self?.finishBackgroundTask() }
             }
         }
@@ -286,7 +293,8 @@ final class Studio {
     func hideTools() {
         canvas?.cancelContact()
         tools.hide()
-        UIAccessibility.post(notification: .announcement, argument: "Tools hidden. Tap with two fingers to show them again.")
+        UIAccessibility.post(
+            notification: .announcement, argument: "Tools hidden. Tap with two fingers to show them again.")
     }
 
     func showTools() { tools.show() }

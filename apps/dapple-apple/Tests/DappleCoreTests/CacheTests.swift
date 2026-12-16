@@ -1,9 +1,9 @@
 import Foundation
 import XCTest
 #if SWIFT_PACKAGE
-@testable import DappleCore
+    @testable import DappleCore
 #else
-@testable import Dapple
+    @testable import Dapple
 #endif
 
 final class CacheTests: XCTestCase {

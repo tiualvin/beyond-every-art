@@ -63,8 +63,9 @@ enum BrushPreview {
             case .marker: pressure = 0.45 + 0.12 * sin(a)
             default: pressure = 0.12 + 0.6 * sin(a)
             }
-            let p = Sample(margin + t * (Float(width) - 2 * margin), Float(height) / 2 + amplitude * profile,
-                           pressure: kit.pressure ? pressure : 0.5)
+            let p = Sample(
+                margin + t * (Float(width) - 2 * margin), Float(height) / 2 + amplitude * profile,
+                pressure: kit.pressure ? pressure : 0.5)
             surface.sweep(prev ?? p, p)
             prev = p
         }

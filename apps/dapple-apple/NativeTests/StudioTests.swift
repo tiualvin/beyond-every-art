@@ -22,8 +22,10 @@ final class StudioTests: XCTestCase {
         let document = try store.open()
         let page = try Painting(guide: guide, document: document.drawing)
         let cover = try ArtResources.cover(page, printLayer: art)
-        return Studio(OpenBook(store: store, replayCache: nil, recovery: document.recovery,
-                               kit: store.loadKit(), art: art, cover: cover, painting: page, gpu: nil))
+        return Studio(
+            OpenBook(
+                store: store, replayCache: nil, recovery: document.recovery,
+                kit: store.loadKit(), art: art, cover: cover, painting: page, gpu: nil))
     }
 
     @MainActor

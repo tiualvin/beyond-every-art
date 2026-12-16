@@ -107,8 +107,9 @@ struct ToolTray: View {
                         if selected {
                             RoundedRectangle(cornerRadius: 13, style: .continuous)
                                 .fill(Color.primary.opacity(0.07))
-                                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                    .stroke(Color.primary, lineWidth: 1.4))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                        .stroke(Color.primary, lineWidth: 1.4))
                         }
                     }
                     .frame(width: cell, height: height)
@@ -133,9 +134,13 @@ struct ToolTray: View {
         }
     }
 
-    private func moveButton(_ command: PaperCommand, _ icon: String, _ name: String,
-                            _ label: String, _ width: CGFloat) -> some View {
-        Button { studio.paper(command) } label: {
+    private func moveButton(
+        _ command: PaperCommand, _ icon: String, _ name: String,
+        _ label: String, _ width: CGFloat
+    ) -> some View {
+        Button {
+            studio.paper(command)
+        } label: {
             VStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 23, weight: .medium))
                 Text(name).font(.caption.weight(.medium))
@@ -177,8 +182,11 @@ struct ToolTray: View {
             }
             Button(action: studio.dismissTray) {
                 Group {
-                    if namesFit { Text("Close").font(.footnote.weight(.semibold)) }
-                    else { Image(systemName: "xmark").font(.system(size: 19, weight: .semibold)) }
+                    if namesFit {
+                        Text("Close").font(.footnote.weight(.semibold))
+                    } else {
+                        Image(systemName: "xmark").font(.system(size: 19, weight: .semibold))
+                    }
                 }
                 .foregroundStyle(Color.desk(scheme))
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -198,8 +206,11 @@ struct ToolTray: View {
     private func footerAction(_ name: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Group {
-                if namesFit { Text(name).font(.footnote.weight(.semibold)) }
-                else { Image(systemName: icon).font(.system(size: 21, weight: .medium)) }
+                if namesFit {
+                    Text(name).font(.footnote.weight(.semibold))
+                } else {
+                    Image(systemName: icon).font(.system(size: 21, weight: .medium))
+                }
             }
             .frame(minWidth: 44, maxWidth: .infinity, minHeight: 48)
             .contentShape(Rectangle())
@@ -219,7 +230,9 @@ private struct StrokeSample: View {
         Group {
             if let image {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
-            } else { Color.clear }
+            } else {
+                Color.clear
+            }
         }
         .background(
             Color(white: BrushPreview.darkBackground(color: kit.color, darkChrome: scheme == .dark) ? 0.19 : 0.98),
@@ -228,11 +241,15 @@ private struct StrokeSample: View {
         .accessibilityHidden(true)
         .task(id: BrushPreview.Key(brush: brush, kit: kit)) {
             let brush = brush, kit = kit
-            if let data = try? await Task.detached(priority: .userInitiated, operation: {
-                try BrushPreview.image(brush: brush, kit: kit)
-            }).value, !Task.isCancelled {
-                image = ArtResources.image(data, width: BrushPreview.width * BrushPreview.scale,
-                                           height: BrushPreview.height * BrushPreview.scale)
+            if let data = try? await Task.detached(
+                priority: .userInitiated,
+                operation: {
+                    try BrushPreview.image(brush: brush, kit: kit)
+                }
+            ).value, !Task.isCancelled {
+                image = ArtResources.image(
+                    data, width: BrushPreview.width * BrushPreview.scale,
+                    height: BrushPreview.height * BrushPreview.scale)
             }
         }
     }

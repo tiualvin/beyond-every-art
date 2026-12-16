@@ -32,25 +32,33 @@ struct EditorLayout: Equatable {
         let column = side ? min(max(304, floor(width * 0.36)), 456) : min(availableWidth, 476)
         let anchorX = side ? width - outside - column : (width - column) / 2
         let headerWidth = side ? column : min(availableWidth, 760)
-        header = CGRect(x: side ? anchorX : (width - headerWidth) / 2,
-                        y: top, width: headerWidth, height: 48)
+        header = CGRect(
+            x: side ? anchorX : (width - headerWidth) / 2,
+            y: top, width: headerWidth, height: 48)
         let rowY = height - bottom - buttonHeight
         let rowWidth = max(0, column - gap)
         let historyWidth = min(144, max(88, floor(rowWidth / 3)))
         let needsStack = rowWidth - historyWidth < 176
         let quickWidth = needsStack ? column : rowWidth - historyWidth
         quickTools = CGRect(x: anchorX, y: rowY, width: quickWidth, height: buttonHeight)
-        history = CGRect(x: anchorX + column - historyWidth,
-                         y: needsStack ? rowY - buttonHeight - 4 : rowY,
-                         width: historyWidth, height: buttonHeight)
-        showTools = CGRect(x: width - outside - buttonHeight, y: rowY,
-                           width: buttonHeight, height: buttonHeight)
+        history = CGRect(
+            x: anchorX + column - historyWidth,
+            y: needsStack ? rowY - buttonHeight - 4 : rowY,
+            width: historyWidth, height: buttonHeight)
+        showTools = CGRect(
+            x: width - outside - buttonHeight, y: rowY,
+            width: buttonHeight, height: buttonHeight)
         let preferred: CGFloat
-        if largeText { preferred = side ? 280 : (height > 680 ? 230 : 188) }
-        else if side { preferred = wide ? 210 : 158 }
-        else { preferred = height > 880 ? 196 : (height > 630 ? 172 : 154) }
-        let trayHeight = min(preferred + (needsStack ? buttonHeight + 4 : 0),
-                             max(buttonHeight, height - bottom - header.maxY - 6))
+        if largeText {
+            preferred = side ? 280 : (height > 680 ? 230 : 188)
+        } else if side {
+            preferred = wide ? 210 : 158
+        } else {
+            preferred = height > 880 ? 196 : (height > 630 ? 172 : 154)
+        }
+        let trayHeight = min(
+            preferred + (needsStack ? buttonHeight + 4 : 0),
+            max(buttonHeight, height - bottom - header.maxY - 6))
         tray = CGRect(x: anchorX, y: height - bottom - trayHeight, width: column, height: trayHeight)
         if side {
             workspace = CGRect(x: 0, y: 0, width: max(1, anchorX - 6), height: height)
@@ -83,15 +91,17 @@ struct PaperPose: Equatable {
     func screen(_ p: CGPoint) -> CGPoint {
         let d = CGPoint(x: p.x - BakeryNap.paper.midX, y: p.y - BakeryNap.paper.midY)
         let c = cos(angle), s = sin(angle)
-        return CGPoint(x: center.x + scale * (d.x * c - d.y * s),
-                       y: center.y + scale * (d.x * s + d.y * c))
+        return CGPoint(
+            x: center.x + scale * (d.x * c - d.y * s),
+            y: center.y + scale * (d.x * s + d.y * c))
     }
 
     func paper(_ p: CGPoint) -> CGPoint {
         let dx = (p.x - center.x) / scale, dy = (p.y - center.y) / scale
         let c = cos(angle), s = sin(angle)
-        return CGPoint(x: BakeryNap.paper.midX + dx * c + dy * s,
-                       y: BakeryNap.paper.midY - dx * s + dy * c)
+        return CGPoint(
+            x: BakeryNap.paper.midX + dx * c + dy * s,
+            y: BakeryNap.paper.midY - dx * s + dy * c)
     }
 
     func differs(from other: PaperPose) -> Bool {
@@ -118,24 +128,28 @@ struct PaperPose: Equatable {
         let u = nowB.x - nowA.x, v = nowB.y - nowA.y
         let before = hypot(x, y), after = hypot(u, v)
         let distinct = before > 0.01 && after > 0.01
-        return transformed(anchor: midpoint(startA, startB), to: midpoint(nowA, nowB),
-                           factor: distinct ? after / before : 1,
-                           turn: distinct ? atan2(x * v - y * u, x * u + y * v) : 0)
+        return transformed(
+            anchor: midpoint(startA, startB), to: midpoint(nowA, nowB),
+            factor: distinct ? after / before : 1,
+            turn: distinct ? atan2(x * v - y * u, x * u + y * v) : 0)
     }
 
     /// On rotation retain the paper point at the workspace center, and its
     /// magnification relative to Fit. A fitted sheet remains fitted.
     func resized(from old: EditorLayout, to new: EditorLayout) -> PaperPose {
         guard differs(from: old.fitted) else { return new.fitted }
-        return transformed(anchor: old.workspace.center, to: new.workspace.center,
-                           factor: new.fitted.scale / old.fitted.scale, turn: 0)
+        return transformed(
+            anchor: old.workspace.center, to: new.workspace.center,
+            factor: new.fitted.scale / old.fitted.scale, turn: 0)
     }
 
     func interpolated(to other: PaperPose, progress t: CGFloat) -> PaperPose {
         let da = other.angle - angle
-        return PaperPose(center: CGPoint(x: center.x + t * (other.center.x - center.x),
-                                         y: center.y + t * (other.center.y - center.y)),
-                         scale: scale + (other.scale - scale) * t,
-                         angle: angle + atan2(sin(da), cos(da)) * t)
+        return PaperPose(
+            center: CGPoint(
+                x: center.x + t * (other.center.x - center.x),
+                y: center.y + t * (other.center.y - center.y)),
+            scale: scale + (other.scale - scale) * t,
+            angle: angle + atan2(sin(da), cos(da)) * t)
     }
 }

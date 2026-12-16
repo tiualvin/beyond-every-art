@@ -1,9 +1,9 @@
 import Foundation
 import XCTest
 #if SWIFT_PACKAGE
-@testable import DappleCore
+    @testable import DappleCore
 #else
-@testable import Dapple
+    @testable import Dapple
 #endif
 
 final class StoreTests: XCTestCase {
@@ -17,7 +17,8 @@ final class StoreTests: XCTestCase {
     private func newStore() -> PageStore { PageStore(root: directory, guide: Fixture.guide) }
 
     override func setUpWithError() throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("Dapple-Tests-" + UUID().uuidString)
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "Dapple-Tests-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         store = newStore()
         XCTAssertEqual(try store.open().drawing, Drawing())
@@ -77,11 +78,13 @@ final class StoreTests: XCTestCase {
         XCTAssertThrowsError(try store.save(Drawing()))
         XCTAssertEqual(try Data(contentsOf: index), before)
         try store.keepRecoveredCopy()
-        let archives = try FileManager.default.contentsOfDirectory(at: directory.appendingPathComponent("Recovery"),
-                                                                  includingPropertiesForKeys: nil)
+        let archives = try FileManager.default.contentsOfDirectory(
+            at: directory.appendingPathComponent("Recovery"),
+            includingPropertiesForKeys: nil)
         let copy = try XCTUnwrap(archives.first)
         XCTAssertEqual(try Data(contentsOf: copy.appendingPathComponent("page.json")), before)
-        XCTAssertEqual(try Data(contentsOf: copy.appendingPathComponent("marks/" + damaged.lastPathComponent)), malformed)
+        XCTAssertEqual(
+            try Data(contentsOf: copy.appendingPathComponent("marks/" + damaged.lastPathComponent)), malformed)
         let reopened = try newStore().open()
         XCTAssertNil(reopened.recovery)
         XCTAssertEqual(reopened.drawing, restored.drawing)

@@ -52,7 +52,10 @@ struct EditorView: View {
                     if let tray = studio.tools.tray {
                         ToolTray(studio: studio, layout: layout, tray: tray, focus: $focus)
                             .placed(in: layout.tray)
-                            .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97, anchor: .bottomLeading)))
+                            .transition(
+                                reduceMotion
+                                    ? .identity
+                                    : .opacity.combined(with: .scale(scale: 0.97, anchor: .bottomLeading)))
                     } else {
                         quickTools(layout)
                             .placed(in: layout.quickTools)
@@ -81,9 +84,13 @@ struct EditorView: View {
                 }
             }
             .accessibilityAction(.escape) {
-                if studio.tools.tray != nil { studio.dismissTray() }
-                else if studio.tools.hidden { studio.showTools() }
-                else { studio.close() }
+                if studio.tools.tray != nil {
+                    studio.dismissTray()
+                } else if studio.tools.hidden {
+                    studio.showTools()
+                } else {
+                    studio.close()
+                }
             }
         }
     }
@@ -106,7 +113,9 @@ struct EditorView: View {
             .frosted(Capsule())
             Spacer(minLength: 0)
             if studio.needsFit {
-                Button { studio.paper(.fit) } label: {
+                Button {
+                    studio.paper(.fit)
+                } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "viewfinder").font(.system(size: 21, weight: .medium))
                         if !layout.largeText { Text("Fit").font(.subheadline.weight(.semibold)) }
@@ -224,7 +233,9 @@ private struct QuickButton: View {
     }
 
     private var button: some View {
-        Button { studio.select(tool) } label: {
+        Button {
+            studio.select(tool)
+        } label: {
             HStack(spacing: 2) {
                 Image(systemName: icon)
                     .font(.system(size: 24, weight: .medium))
@@ -254,8 +265,10 @@ private struct QuickButton: View {
             button
         } else {
             button
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.38, maximumDistance: 12)
-                    .onEnded { _ in studio.select(tool, via: .hold) })
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.38, maximumDistance: 12)
+                        .onEnded { _ in studio.select(tool, via: .hold) }
+                )
                 .accessibilityHint(chosen ? "Tap for options." : "Tap to select or hold for options.")
                 .accessibilityAction(named: Text(tool == .brush ? "Show brush options" : "Show move options")) {
                     studio.select(tool, via: .options)

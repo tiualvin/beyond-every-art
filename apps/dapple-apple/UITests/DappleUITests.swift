@@ -51,16 +51,18 @@ final class DappleUITests: XCTestCase {
     private func paperPixels() throws -> Data {
         let screen = try XCTUnwrap(app.screenshot().image.cgImage)
         let width = screen.width / 5, height = screen.height / 6
-        let rect = CGRect(x: (screen.width - width) / 2, y: screen.height * 2 / 5,
-                          width: width, height: height)
+        let rect = CGRect(
+            x: (screen.width - width) / 2, y: screen.height * 2 / 5,
+            width: width, height: height)
         let image = try XCTUnwrap(screen.cropping(to: rect))
         var result = Data(count: width * height * 4)
         try result.withUnsafeMutableBytes { bytes in
-            let context = try XCTUnwrap(CGContext(
-                data: bytes.baseAddress, width: width, height: height,
-                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
+            let context = try XCTUnwrap(
+                CGContext(
+                    data: bytes.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ))
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
         return result
@@ -187,8 +189,10 @@ final class DappleUITests: XCTestCase {
     }
 
     func testLargeTypeDarkControls() {
-        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
-                                "-AppleInterfaceStyle", "Dark"]
+        app.launchArguments += [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+            "-AppleInterfaceStyle", "Dark",
+        ]
         app.launch()
         tap("open-bakery")
         tap("tool-brush")

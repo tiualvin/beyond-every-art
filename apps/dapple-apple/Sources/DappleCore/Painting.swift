@@ -38,8 +38,10 @@ final class Painting {
     private var patches: [UUID: Patch] = [:]
     private var order: [UUID] = []
 
-    init(guide: RegionGuide, document: Drawing = Drawing(), cacheLimit: Int = 24 * 1024 * 1024,
-         replayCache: ReplayCache? = nil) throws {
+    init(
+        guide: RegionGuide, document: Drawing = Drawing(), cacheLimit: Int = 24 * 1024 * 1024,
+        replayCache: ReplayCache? = nil
+    ) throws {
         self.document = document
         self.cacheLimit = max(0, cacheLimit)
         surface = try PaintSurface(guide: guide)
@@ -87,7 +89,8 @@ final class Painting {
         cancel()
         let guide = surface.guide
         guard point.valid, guide.onPaper(x: point.x, y: point.y),
-              !erasing || document.starter || document.canUndo else { return false }
+            !erasing || document.starter || document.canUndo
+        else { return false }
         let region = kit.insideLines ? guide.region(x: point.x, y: point.y) : nil
         guard !kit.insideLines || region != nil else { return false }
         let style = StrokeStyle(kit: kit, erase: erasing, region: region)
@@ -102,7 +105,8 @@ final class Painting {
         // Mutate in place first. Keeping a local copy of draft across append
         // would force Swift to copy the whole points array on every event.
         guard draft?.append(point) == true, let points = draft?.points,
-              let last = points.last else { return false }
+            let last = points.last
+        else { return false }
         surface.sweep(points.count < 2 ? last : points[points.count - 2], last)
         return true
     }

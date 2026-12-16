@@ -1,9 +1,9 @@
 import Foundation
 import XCTest
 #if SWIFT_PACKAGE
-@testable import DappleCore
+    @testable import DappleCore
 #else
-@testable import Dapple
+    @testable import Dapple
 #endif
 
 final class InteractionTests: XCTestCase {
@@ -15,8 +15,10 @@ final class InteractionTests: XCTestCase {
         CanvasInput(painting: try Painting(guide: Fixture.guide), layout: small)
     }
 
-    private func contact(_ id: Int, _ x: CGFloat, _ y: CGFloat, _ time: TimeInterval,
-                         pencil: Bool = false, force: Float? = nil) -> Contact {
+    private func contact(
+        _ id: Int, _ x: CGFloat, _ y: CGFloat, _ time: TimeInterval,
+        pencil: Bool = false, force: Float? = nil
+    ) -> Contact {
         Contact(id: id, point: CGPoint(x: x, y: y), time: time, pencil: pencil, force: force)
     }
 
@@ -53,7 +55,9 @@ final class InteractionTests: XCTestCase {
                 let size = CGSize(width: f[0] - f[3] - f[5], height: f[1] - f[2] - f[4])
                 let viewport = EditorLayout(size: size, largeText: large)
                 let frame = viewport.frame
-                for r in [viewport.header, viewport.quickTools, viewport.history, viewport.showTools, viewport.tray] {
+                for r in [
+                    viewport.header, viewport.quickTools, viewport.history, viewport.showTools, viewport.tray,
+                ] {
                     XCTAssertTrue(frame.contains(r), "Clipped controls in \(f)")
                 }
                 XCTAssertGreaterThanOrEqual(viewport.quickTools.width / 4, 44)

@@ -26,9 +26,11 @@ struct BookRoot: View {
                 } description: {
                     Text(error)
                 } actions: {
-                    Button("Try again") { self.error = nil; attempt += 1 }
-                        .frame(minHeight: 48)
-                        .accessibilityIdentifier("retry-open")
+                    Button("Try again") {
+                        self.error = nil; attempt += 1
+                    }
+                    .frame(minHeight: 48)
+                    .accessibilityIdentifier("retry-open")
                 }
             } else {
                 ProgressView("Opening Library")
@@ -49,10 +51,10 @@ struct BookRoot: View {
             }
         }
         .onChange(of: scene) { _, phase in
-            if phase != .active { studio?.suspend() }
-            else { studio?.canvas?.render() }
+            if phase != .active { studio?.suspend() } else { studio?.canvas?.render() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) {
+            _ in
             studio?.painting.discardPatches()
         }
     }
@@ -87,10 +89,12 @@ private struct BookContent: View {
         .overlay(alignment: .top) {
             if studio.pageError || studio.kitError {
                 Button(action: studio.retrySave) {
-                    Label(studio.pageError ? "Drawing not saved. Retry" : "Tool settings not saved. Retry",
-                          systemImage: "exclamationmark.circle")
-                        .font(.callout.weight(.semibold))
-                        .padding(.horizontal, 16).frame(minHeight: 48)
+                    Label(
+                        studio.pageError ? "Drawing not saved. Retry" : "Tool settings not saved. Retry",
+                        systemImage: "exclamationmark.circle"
+                    )
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, 16).frame(minHeight: 48)
                 }
                 .buttonStyle(.plain)
                 .frosted(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -122,7 +126,9 @@ private struct RecoveryView: View {
                     Text("This is the last readable save. Your most recent changes may be missing.")
                 }
                 if issue.skipped > 0 {
-                    Text(issue.skipped == 1 ? "One mark couldn’t be read." : "\(issue.skipped) marks couldn’t be read.")
+                    Text(
+                        issue.skipped == 1
+                            ? "One mark couldn’t be read." : "\(issue.skipped) marks couldn’t be read.")
                 }
                 Text("Dapple will keep the original files on this device before saving this copy.")
                     .foregroundStyle(.secondary)

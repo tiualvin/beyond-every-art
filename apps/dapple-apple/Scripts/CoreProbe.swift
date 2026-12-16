@@ -13,11 +13,14 @@ enum CoreProbe {
         func percentile(_ p: Double) -> String {
             String(format: "%.3f", ordered[Int(ceil(p * Double(ordered.count))) - 1])
         }
-        print("\(name) (\(ordered.count)) · median \(percentile(0.5)) · p95 \(percentile(0.95)) · max \(percentile(1)) \(unit)")
+        print(
+            "\(name) (\(ordered.count)) · median \(percentile(0.5)) · p95 \(percentile(0.95)) · max \(percentile(1)) \(unit)"
+        )
     }
 
     static func main() throws {
-        let guide = try RegionGuide(bakery: Data(contentsOf: URL(fileURLWithPath: "App/Resources/bakery-nap.regions")))
+        let guide = try RegionGuide(
+            bakery: Data(contentsOf: URL(fileURLWithPath: "App/Resources/bakery-nap.regions")))
         print("Synthetic CPU work only · \(guide.width) × \(guide.height) pixels")
         for layout in [CGSize(width: 375, height: 647), CGSize(width: 1194, height: 790)] {
             try trial(layout: EditorLayout(size: layout), guide: guide)
@@ -53,8 +56,9 @@ enum CoreProbe {
                 let t = Double(j) / 32
                 let paper = CGPoint(x: x + t * 84, y: y + (clipped ? 5 : 14) * sin(.pi * 2 * t))
                 let force: Float? = pencil ? Float(0.22 + 0.66 * sin(.pi * t)) : nil
-                return Contact(id: i, point: input.pose.screen(paper), time: Double(i) + Double(j) / 240,
-                               pencil: pencil, force: force, diameter: pencil ? nil : 10)
+                return Contact(
+                    id: i, point: input.pose.screen(paper), time: Double(i) + Double(j) / 240,
+                    pencil: pencil, force: force, diameter: pencil ? nil : 10)
             }
             let begin = now()
             input.begin(point(0), tools: ToolState(), kit: kit)
@@ -63,8 +67,7 @@ enum CoreProbe {
                 let start = now()
                 for k in j..<(j + 4) { input.move(point(k)) }
                 let elapsed = ms(start)
-                if heavy { wide.append(elapsed) }
-                else { batch.append(elapsed) }
+                if heavy { wide.append(elapsed) } else { batch.append(elapsed) }
                 let pixels = page.surface.dirtyRegions().reduce(0) { $0 + Int($1.width * $1.height) }
                 dirty.append(Double(pixels) * 100 / Double(guide.labels.count))
                 page.surface.markClean()

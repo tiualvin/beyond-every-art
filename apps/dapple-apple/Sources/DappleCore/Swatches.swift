@@ -29,10 +29,15 @@ struct Mixer {
         let high = max(r, g, b), delta = high - min(r, g, b)
         brightness = high
         saturation = high == 0 ? 0 : delta / high
-        if delta == 0 { hue = 0 }
-        else if high == r { hue = ((g - b) / delta + (g < b ? 6 : 0)) / 6 }
-        else if high == g { hue = ((b - r) / delta + 2) / 6 }
-        else { hue = ((r - g) / delta + 4) / 6 }
+        if delta == 0 {
+            hue = 0
+        } else if high == r {
+            hue = ((g - b) / delta + (g < b ? 6 : 0)) / 6
+        } else if high == g {
+            hue = ((b - r) / delta + 2) / 6
+        } else {
+            hue = ((r - g) / delta + 4) / 6
+        }
     }
 
     var color: UInt32 {

@@ -101,8 +101,9 @@ final class PageStore {
     }
 
     private func read(_ url: URL) throws -> Data? {
-        do { return try Data(contentsOf: url) }
-        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+        do { return try Data(contentsOf: url) } catch let error as CocoaError
+            where error.code == .fileReadNoSuchFile
+        { return nil }
     }
 
     private func decodeIndex(_ bytes: Data?) throws -> Index? {
@@ -113,7 +114,8 @@ final class PageStore {
             // A complete, differently versioned document is not a torn save.
             // Even an explicit recovery must never replace one by accident.
             if let value = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-               value["version"] != nil || value["format"] != nil {
+                value["version"] != nil || value["format"] != nil
+            {
                 throw PageStoreError.incompatiblePage
             }
             return nil
@@ -142,7 +144,8 @@ final class PageStore {
             // interrupted save that left unindexed strokes.
             guard currentBytes == nil, previousBytes == nil else { throw PageStoreError.unreadable }
             if manager.fileExists(atPath: marks.path),
-               try manager.contentsOfDirectory(atPath: marks.path).contains(where: { $0.hasSuffix(".stroke") }) {
+                try manager.contentsOfDirectory(atPath: marks.path).contains(where: { $0.hasSuffix(".stroke") })
+            {
                 throw PageStoreError.unreadable
             }
             writable = true
@@ -152,10 +155,11 @@ final class PageStore {
         var cursor = 0
         for (i, entry) in index.entries.enumerated() {
             guard entries[entry.id] == nil,
-                  let bytes = try read(markURL(entry.id)),
-                  bytes.dappleChecksum == entry.checksum,
-                  let stroke = try? decoder.decode(Stroke.self, from: bytes),
-                  stroke.id == entry.id, stroke.valid(in: guide) else { continue }
+                let bytes = try read(markURL(entry.id)),
+                bytes.dappleChecksum == entry.checksum,
+                let stroke = try? decoder.decode(Stroke.self, from: bytes),
+                stroke.id == entry.id, stroke.valid(in: guide)
+            else { continue }
             entries[entry.id] = entry
             valid.append(stroke)
             if i < index.cursor { cursor += 1 }
@@ -244,7 +248,8 @@ final class PageStore {
 
     func loadKit() -> BrushKit {
         guard let bytes = try? read(tools),
-              let kit = try? decoder.decode(BrushKit.self, from: bytes) else { return BrushKit() }
+            let kit = try? decoder.decode(BrushKit.self, from: bytes)
+        else { return BrushKit() }
         return kit.sanitized
     }
 

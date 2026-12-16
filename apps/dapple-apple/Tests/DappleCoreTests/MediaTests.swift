@@ -1,9 +1,9 @@
 import Foundation
 import XCTest
 #if SWIFT_PACKAGE
-@testable import DappleCore
+    @testable import DappleCore
 #else
-@testable import Dapple
+    @testable import Dapple
 #endif
 
 final class MediaTests: XCTestCase {
@@ -83,8 +83,7 @@ final class MediaTests: XCTestCase {
                 page.extend(to: next)
                 if j.isMultiple(of: 4) { page.extend(to: Sample(next.x, next.y, pressure: 1)) }
             }
-            if i.isMultiple(of: 13) { page.cancel() }
-            else { page.end() }
+            if i.isMultiple(of: 13) { page.cancel() } else { page.end() }
         }
         let replayed = try Painting(guide: guide, document: page.document)
         let original = page.surface.copyPixels()

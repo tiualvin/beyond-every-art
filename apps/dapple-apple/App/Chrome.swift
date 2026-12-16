@@ -6,8 +6,9 @@ extension Color {
     }
 
     init(rgb: UInt32) {
-        self.init(.sRGB, red: Double((rgb >> 16) & 255) / 255,
-                  green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+        self.init(
+            .sRGB, red: Double((rgb >> 16) & 255) / 255,
+            green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
     }
 }
 
@@ -22,8 +23,9 @@ private struct FrostedSurface<S: Shape>: ViewModifier {
             .background {
                 ZStack {
                     if !solid && contrast != .increased { shape.fill(.regularMaterial) }
-                    shape.fill((scheme == .dark ? Color(white: 0.14) : Color.white)
-                        .opacity(solid || contrast == .increased ? 1 : 0.63))
+                    shape.fill(
+                        (scheme == .dark ? Color(white: 0.14) : Color.white)
+                            .opacity(solid || contrast == .increased ? 1 : 0.63))
                     shape.stroke(Color.primary.opacity(contrast == .increased ? 0.48 : 0.14), lineWidth: 0.8)
                 }
                 .shadow(color: .black.opacity(scheme == .dark ? 0.26 : 0.11), radius: 9, x: 0, y: 3)

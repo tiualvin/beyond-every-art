@@ -21,10 +21,11 @@ final class PaperGPU {
 
     init(artwork: PrintLayer) throws {
         guard let gpu = MTLCreateSystemDefaultDevice(),
-              let queue = gpu.makeCommandQueue(),
-              let library = gpu.makeDefaultLibrary(),
-              let vertex = library.makeFunction(name: "paperVertex"),
-              let fragment = library.makeFunction(name: "paperFragment") else { throw Failure.unavailable }
+            let queue = gpu.makeCommandQueue(),
+            let library = gpu.makeDefaultLibrary(),
+            let vertex = library.makeFunction(name: "paperVertex"),
+            let fragment = library.makeFunction(name: "paperFragment")
+        else { throw Failure.unavailable }
         device = gpu
         self.queue = queue
         let descriptor = MTLRenderPipelineDescriptor()
@@ -35,16 +36,18 @@ final class PaperGPU {
         pipeline = try gpu.makeRenderPipelineState(descriptor: descriptor)
 
         let width = BakeryNap.width, height = BakeryNap.height
-        let texture = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
-                                                                width: width, height: height, mipmapped: false)
+        let texture = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba8Unorm,
+            width: width, height: height, mipmapped: false)
         texture.usage = .shaderRead
         texture.storageMode = .shared
         guard let art = gpu.makeTexture(descriptor: texture) else { throw Failure.unavailable }
         art.label = "Bakery Nap • starter RGB, ink alpha"
         artwork.rgba.withUnsafeBytes { bytes in
             if let base = bytes.baseAddress {
-                art.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
-                            withBytes: base, bytesPerRow: width * 4)
+                art.replace(
+                    region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                    withBytes: base, bytesPerRow: width * 4)
             }
         }
         self.art = art
@@ -61,8 +64,10 @@ final class PaperGPU {
         let sheet: SIMD4<Float>
 
         init(size: CGSize, transform: PaperPose, scale: CGFloat, dark: Bool, starter: Bool) {
-            viewport = SIMD4(Float(size.width), Float(size.height), Float(transform.center.x), Float(transform.center.y))
-            pose = SIMD4(Float(cos(transform.angle)), Float(sin(transform.angle)), Float(transform.scale), starter ? 1 : 0)
+            viewport = SIMD4(
+                Float(size.width), Float(size.height), Float(transform.center.x), Float(transform.center.y))
+            pose = SIMD4(
+                Float(cos(transform.angle)), Float(sin(transform.angle)), Float(transform.scale), starter ? 1 : 0)
             desk = dark ? SIMD4(0.067, 0.067, 0.074, Float(scale)) : SIMD4(1, 1, 1, Float(scale))
             sheet = SIMD4(Float(BakeryNap.paper.width), Float(BakeryNap.paper.height), Float(BakeryNap.scale), 5)
         }
@@ -103,11 +108,12 @@ final class PaperGPU {
                 let source = pixels.advanced(by: 4 * ((y + line) * surface.guide.width + x))
                 destination.advanced(by: rowBytes * line).copyMemory(from: source, byteCount: width * 4)
             }
-            encoder.copy(from: staging, sourceOffset: offset, sourceBytesPerRow: rowBytes,
-                         sourceBytesPerImage: rowBytes * height,
-                         sourceSize: MTLSize(width: width, height: height, depth: 1),
-                         to: paint, destinationSlice: 0, destinationLevel: 0,
-                         destinationOrigin: MTLOrigin(x: x, y: y, z: 0))
+            encoder.copy(
+                from: staging, sourceOffset: offset, sourceBytesPerRow: rowBytes,
+                sourceBytesPerImage: rowBytes * height,
+                sourceSize: MTLSize(width: width, height: height, depth: 1),
+                to: paint, destinationSlice: 0, destinationLevel: 0,
+                destinationOrigin: MTLOrigin(x: x, y: y, z: 0))
             offset += rowBytes * height
         }
         encoder.endEncoding()
@@ -143,7 +149,9 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak view] in
                     view?.setNeedsDisplay()
                 }
-            } else { host.useSoftwareDisplay() }
+            } else {
+                host.useSoftwareDisplay()
+            }
             return
         }
         drawableRetries = 0
@@ -152,9 +160,10 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
             return
         }
         let page = host.input.painting
-        let scene = PaperGPU.Scene(size: view.bounds.size, transform: host.input.pose,
-                                   scale: view.drawableSize.width / view.bounds.width, dark: host.dark,
-                                   starter: page.document.starter)
+        let scene = PaperGPU.Scene(
+            size: view.bounds.size, transform: host.input.pose,
+            scale: view.drawableSize.width / view.bounds.width, dark: host.dark,
+            starter: page.document.starter)
         do {
             command.label = "Dapple • display paper"
             try gpu.encodeChanges(from: page.surface, command: command, staging: &buffers[slot])
@@ -171,16 +180,16 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.free.append(slot)
-                if failed { self.host?.useSoftwareDisplay() }
-                else if self.pending { view?.setNeedsDisplay() }
+                if failed { self.host?.useSoftwareDisplay() } else if self.pending { view?.setNeedsDisplay() }
             }
         }
         let sample = host.submittedTouchTime()
         drawable.addPresentedHandler { frame in
             if let sample, frame.presentedTime > sample {
                 let milliseconds = (frame.presentedTime - sample) * 1_000
-                os_signpost(.event, log: InkTrace.log, name: "Ink presented",
-                            "Oldest input age %{public}.2f ms", milliseconds)
+                os_signpost(
+                    .event, log: InkTrace.log, name: "Ink presented",
+                    "Oldest input age %{public}.2f ms", milliseconds)
             } else {
                 os_signpost(.event, log: InkTrace.log, name: "Paper presented")
             }

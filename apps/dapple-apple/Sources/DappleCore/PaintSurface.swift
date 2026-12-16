@@ -48,7 +48,8 @@ final class PaintSurface {
 
     init(guide: RegionGuide) throws {
         self.guide = guide
-        guard let surface = dpCreate(Int32(guide.width), Int32(guide.height), Int32(guide.scale), guide.labels) else {
+        guard let surface = dpCreate(Int32(guide.width), Int32(guide.height), Int32(guide.scale), guide.labels)
+        else {
             throw Failure.allocation
         }
         handle = surface
@@ -70,16 +71,18 @@ final class PaintSurface {
 
     func begin(_ style: StrokeStyle) {
         size = style.settings.size
-        let parameters = DPStyle(nib: style.brush.nib, rgb: style.color,
-                                 opacity: Float(style.settings.opacity) / 100,
-                                 region: style.region ?? 0, erase: style.erase)
+        let parameters = DPStyle(
+            nib: style.brush.nib, rgb: style.color,
+            opacity: Float(style.settings.opacity) / 100,
+            region: style.region ?? 0, erase: style.erase)
         dpBegin(handle, parameters)
     }
 
     func sweep(_ a: Sample, _ b: Sample) {
-        dpSweep(handle,
-                DPTip(x: a.x, y: a.y, radius: a.radius(size: size)),
-                DPTip(x: b.x, y: b.y, radius: b.radius(size: size)))
+        dpSweep(
+            handle,
+            DPTip(x: a.x, y: a.y, radius: a.radius(size: size)),
+            DPTip(x: b.x, y: b.y, radius: b.radius(size: size)))
     }
 
     func cancel() { dpCancel(handle) }
@@ -104,8 +107,9 @@ final class PaintSurface {
         precondition(art.rgba.count == byteCount)
         var data = Data(count: byteCount)
         data.withUnsafeMutableBytes { raw in
-            dpComposite(raw.bindMemory(to: UInt8.self).baseAddress, art.rgba,
-                        pixels, byteCount / 4, starter)
+            dpComposite(
+                raw.bindMemory(to: UInt8.self).baseAddress, art.rgba,
+                pixels, byteCount / 4, starter)
         }
         return data
     }
