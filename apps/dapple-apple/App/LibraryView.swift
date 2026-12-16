@@ -63,7 +63,7 @@ struct LibraryView: View {
             Button("Done", role: .cancel) {}
         } message: {
             Text(
-                "Little Companions\nFrom Beyond Every Art\n\nYour drawings stay on this device. Removing the app can remove your work.\n\nDisplay · \(studio.gpu == nil ? "Software" : "Metal")"
+                "Little Companions\nFrom Beyond Every Art\n\nYour drawings stay on this device. Removing the app can remove your work.\n\nDisplay · \(studio.gpu == nil || studio.softwareDisplay ? "Software" : "Metal")"
             )
         }
         .onAppear { cardFocused = true }

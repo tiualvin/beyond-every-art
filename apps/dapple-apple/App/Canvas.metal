@@ -6,11 +6,12 @@ struct ScreenVertex {
     float2 uv;
 };
 
-// Mirrored by four aligned SIMD4<Float>s in MetalPresenter.swift.
+// Mirrored by five aligned SIMD4<Float>s in MetalPresenter.swift.
 struct Scene {
     float4 viewport; // view width, height and paper center in points
     float4 pose;     // cos, sin, scale, starter visible
     float4 desk;     // RGB, display pixels per point
+    float4 clip;     // fixed painting workspace in view points
     float4 sheet;    // paper width, height, artwork texels per point, corner radius
 };
 
@@ -40,7 +41,9 @@ fragment float4 paperFragment(ScreenVertex in [[stage_in]],
                               constant Scene &scene [[buffer(0)]],
                               texture2d<float> art [[texture(0)]],
                               texture2d<float> paint [[texture(1)]]) {
-    float2 canvas = in.uv * scene.viewport.xy - scene.viewport.zw;
+    float2 screen = in.uv * scene.viewport.xy;
+    if (any(screen < scene.clip.xy) || any(screen >= scene.clip.zw)) return float4(scene.desk.rgb, 1.f);
+    float2 canvas = screen - scene.viewport.zw;
     float2x2 inverseRotation = float2x2(float2(scene.pose.x, -scene.pose.y),
                                         float2(scene.pose.y, scene.pose.x));
     float2 local = inverseRotation * canvas / scene.pose.z;
@@ -55,10 +58,12 @@ fragment float4 paperFragment(ScreenVertex in [[stage_in]],
     float2 uv = local / scene.sheet.xy + 0.5f;
     float footprint = 1.f / (scene.pose.z * scene.desk.w);
     float3 image;
-    if (footprint * scene.sheet.z > 1.25f) {
-        // Four subpixel samples at Fit keep thin outlines from flickering.
-        float2 dx = inverseRotation[0] * 0.25f * footprint / scene.sheet.xy;
-        float2 dy = inverseRotation[1] * 0.25f * footprint / scene.sheet.xy;
+    // Shrink the sample pattern continuously to the center during a pinch.
+    // At the single-sample boundary all four positions coincide.
+    float offset = 0.25f * smoothstep(1.10f, 1.40f, footprint * scene.sheet.z);
+    if (offset > 0.f) {
+        float2 dx = inverseRotation[0] * offset * footprint / scene.sheet.xy;
+        float2 dy = inverseRotation[1] * offset * footprint / scene.sheet.xy;
         image = 0.25f * (pigment(uv + dx + dy, art, paint, scene.pose.w)
                        + pigment(uv + dx - dy, art, paint, scene.pose.w)
                        + pigment(uv - dx + dy, art, paint, scene.pose.w)

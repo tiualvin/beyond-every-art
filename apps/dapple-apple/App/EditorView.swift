@@ -19,10 +19,13 @@ struct EditorView: View {
         GeometryReader { proxy in
             let layout = EditorLayout(size: proxy.size, largeText: type >= .xxLarge)
             ZStack(alignment: .topLeading) {
-                DrawingCanvas(studio: studio, layout: layout, dark: scheme == .dark, reduceMotion: reduceMotion)
-                    .frame(width: proxy.size.width, height: proxy.size.height)
-                    .accessibilityHidden(studio.tools.tray != nil)
-                    .transaction { $0.animation = nil }
+                DrawingCanvas(
+                    studio: studio, layout: layout, dark: scheme == .dark, reduceMotion: reduceMotion,
+                    tools: studio.tools, needsFit: studio.needsFit
+                )
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .accessibilityHidden(studio.tools.tray != nil)
+                .transaction { $0.animation = nil }
 
                 if studio.tools.tray != nil {
                     // Consume the whole dismissal tap. It never reaches UIKit.

@@ -133,6 +133,32 @@ final class PaintSurface {
         return data
     }
 
+    /// Reuse the previous software image. A changed starter or replacement
+    /// surface requires a full pass. Presenter owns the dirty-set lifetime.
+    func updateComposite(_ image: inout Data, with art: PrintLayer, starter: Bool, rebuild: Bool) {
+        precondition(art.rgba.count == byteCount)
+        if rebuild || image.count != byteCount {
+            image = composite(with: art, starter: starter)
+            return
+        }
+        let changes = dirtyRegions()
+        guard !changes.isEmpty else { return }
+        image.withUnsafeMutableBytes { destination in
+            guard let out = destination.bindMemory(to: UInt8.self).baseAddress else { return }
+            art.rgba.withUnsafeBufferPointer { artwork in
+                guard let source = artwork.baseAddress else { return }
+                let paint = pixels
+                for rect in changes {
+                    let width = Int(rect.width)
+                    for row in Int(rect.y)..<Int(rect.y + rect.height) {
+                        let offset = 4 * (row * guide.width + Int(rect.x))
+                        dpComposite(out + offset, source + offset, paint + offset, width, starter)
+                    }
+                }
+            }
+        }
+    }
+
     func copyPixels() -> Data { Data(bytes: pixels, count: byteCount) }
 
     /// Apply undo patches in reverse to a private image. The page stays

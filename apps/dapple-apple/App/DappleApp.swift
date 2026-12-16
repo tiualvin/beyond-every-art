@@ -51,7 +51,7 @@ struct BookRoot: View {
             }
         }
         .onChange(of: scene) { _, phase in
-            if phase != .active { studio?.suspend() } else { studio?.canvas?.render() }
+            if phase != .active { studio?.suspend() } else { studio?.canvas?.resumeDisplay() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) {
             _ in

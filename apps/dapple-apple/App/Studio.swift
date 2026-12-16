@@ -76,7 +76,8 @@ final class Studio {
     @ObservationIgnored private var previewDirty = false
     @ObservationIgnored private var refreshingCover = false
 
-    private(set) var gpu: PaperGPU?
+    @ObservationIgnored let gpu: PaperGPU?
+    @ObservationIgnored var softwareDisplay = false
     private(set) var recovery: OpenedPage.Recovery?
     private(set) var cover: CGImage
     private(set) var started: Bool
@@ -248,8 +249,6 @@ final class Studio {
         UIApplication.shared.endBackgroundTask(backgroundTask)
         backgroundTask = .invalid
     }
-
-    func disableGPU() { gpu = nil }
 
     func editKit(_ edit: (inout BrushKit) -> Void) {
         var next = kit

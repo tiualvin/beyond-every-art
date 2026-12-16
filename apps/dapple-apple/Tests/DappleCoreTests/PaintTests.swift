@@ -259,6 +259,33 @@ final class PaintTests: XCTestCase {
         XCTAssertEqual(outputs.count, 5)
     }
 
+    func testIncrementalSoftwareDisplayMatchesFullPage() throws {
+        let page = try Painting(guide: guide)
+        let art = PrintLayer(pixels: [UInt8](repeating: 201, count: page.surface.byteCount), guide: guide)
+        var image = Data()
+        func check(rebuild: Bool = false) {
+            page.surface.updateComposite(&image, with: art, starter: page.document.starter, rebuild: rebuild)
+            XCTAssertEqual(image, page.surface.composite(with: art, starter: page.document.starter))
+            page.surface.markClean()
+        }
+        check()
+        let lastFrame = image
+        Fixture.draw(page, Sample(52, 31), Sample(52, 31))
+        XCTAssertEqual(page.surface.dirtyRegions().count, 1)
+        check()
+        XCTAssertNotEqual(lastFrame, image)
+        Fixture.draw(page, Sample(290, 350), Sample(349, 521))
+        check()
+        _ = page.undo()
+        check()
+        page.begin(at: Sample(122, 182), kit: BrushKit())
+        check()
+        page.cancel()
+        check()
+        page.setStarter(false)
+        check(rebuild: true)
+    }
+
     func testPressureResponseAndKitParity() {
         var p = PressureResponse()
         XCTAssertEqual(p.sample(force: .nan, diameter: 12, heldMS: 0, speed: 0), 0.5)

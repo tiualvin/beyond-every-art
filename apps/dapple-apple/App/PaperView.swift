@@ -9,13 +9,15 @@ struct DrawingCanvas: UIViewRepresentable {
     let layout: EditorLayout
     let dark: Bool
     let reduceMotion: Bool
+    let tools: ToolState
+    let needsFit: Bool
 
     func makeUIView(context: Context) -> PaperView {
         PaperView(studio: studio, layout: layout, dark: dark)
     }
 
     func updateUIView(_ view: PaperView, context: Context) {
-        view.configure(layout: layout, dark: dark, reduceMotion: reduceMotion)
+        view.configure(layout: layout, dark: dark, reduceMotion: reduceMotion, tools: tools, needsFit: needsFit)
     }
 
     static func dismantleUIView(_ uiView: PaperView, coordinator: ()) {
@@ -34,6 +36,15 @@ final class PaperView: UIView {
     private var metal: MTKView?
     private var presenter: MetalPresenter?
     private var fallbackImage: UIImage?
+    private var fallbackPixels = Data()
+    private var paused = false
+    private var lastTools: ToolState?
+    private var lastFit: Bool?
+    var paintingBounds: CGRect { input.layout.paintingBounds(hidden: studio.tools.hidden) }
+    var displayActive: Bool {
+        !paused && window?.windowScene?.activationState == .foregroundActive
+            && UIApplication.shared.applicationState == .active
+    }
     private var fallbackStarter: Bool?
     private var holdTimer: Timer?
     private var motion: CADisplayLink?
@@ -51,15 +62,17 @@ final class PaperView: UIView {
         isAccessibilityElement = true
         accessibilityIdentifier = "paper"
         accessibilityLabel = "Bakery Nap, drawing canvas"
-        accessibilityHint = "Draw directly. Use two fingers to move, zoom or turn the paper."
         accessibilityTraits = [.allowsDirectInteraction]
-        accessibilityCustomActions = [
-            UIAccessibilityCustomAction(name: "Show tools", target: self, selector: #selector(reveal)),
-            UIAccessibilityCustomAction(name: "Show brush options", target: self, selector: #selector(brushes)),
-            UIAccessibilityCustomAction(name: "Fit paper", target: self, selector: #selector(fit)),
-        ]
         studio.canvas = self
-        if let gpu = studio.gpu {
+        attachMetal()
+    }
+
+    private func attachMetal() {
+        if metal == nil, let gpu = studio.gpu {
+            studio.softwareDisplay = false
+            fallbackImage = nil
+            fallbackPixels = Data()
+            fallbackStarter = nil
             let display = MTKView(frame: bounds, device: gpu.device)
             let renderer = MetalPresenter(gpu: gpu)
             renderer.host = self
@@ -84,11 +97,19 @@ final class PaperView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard let window else {
+        guard window != nil else {
             pauseDisplay()
             return
         }
-        metal?.preferredFramesPerSecond = window.screen.maximumFramesPerSecond
+        resumeDisplay()
+    }
+
+    func resumeDisplay() {
+        paused = false
+        attachMetal()
+        metal?.preferredFramesPerSecond = window?.screen.maximumFramesPerSecond ?? 60
+        input.painting.surface.invalidateAll()
+        refreshFit()
         render()
     }
 
@@ -98,11 +119,40 @@ final class PaperView: UIView {
         render()
     }
 
-    func configure(layout: EditorLayout, dark: Bool, reduceMotion: Bool) {
+    private func updateAccessibility(tools: ToolState, needsFit: Bool) {
+        guard tools != lastTools || needsFit != lastFit else { return }
+        lastTools = tools
+        lastFit = needsFit
+        let action: String
+        switch tools.selected {
+        case .brush: action = "Draw directly."
+        case .erase: action = "Drag to erase."
+        case .move: action = "Drag to move the paper."
+        }
+        let position = tools.locked ? "Paper position locked." : "Use two fingers to move, zoom or turn the paper."
+        let revealHint = tools.hidden ? " Use the Show tools button to return." : ""
+        accessibilityHint = "\(action) \(position)\(revealHint)"
+        var actions: [UIAccessibilityCustomAction] = []
+        if tools.hidden {
+            actions.append(
+                UIAccessibilityCustomAction(name: "Show tools", target: self, selector: #selector(reveal)))
+        }
+        actions.append(
+            UIAccessibilityCustomAction(name: "Show brush options", target: self, selector: #selector(brushes)))
+        if needsFit {
+            actions.append(UIAccessibilityCustomAction(name: "Fit paper", target: self, selector: #selector(fit)))
+        }
+        accessibilityCustomActions = actions
+    }
+
+    func configure(layout: EditorLayout, dark: Bool, reduceMotion: Bool, tools: ToolState, needsFit: Bool) {
         self.reduceMotion = reduceMotion
+        let changedBounds = lastTools?.hidden != tools.hidden
+        updateAccessibility(tools: tools, needsFit: needsFit)
         // Tool selection, opacity and palette state belong to the chrome.
         // They should not consume a drawable or restart a gesture.
-        guard input.layout != layout || dark != self.dark || (reduceMotion && trajectory != nil) else { return }
+        guard changedBounds || input.layout != layout || dark != self.dark || (reduceMotion && trajectory != nil)
+        else { return }
         if reduceMotion, let trajectory {
             stopMotion()
             input.display(trajectory.to)
@@ -125,6 +175,7 @@ final class PaperView: UIView {
         input = CanvasInput(painting: painting, layout: input.layout)
         input.display(lastPose)
         fallbackImage = nil
+        fallbackPixels = Data()
         painting.surface.invalidateAll()
         render()
     }
@@ -134,22 +185,32 @@ final class PaperView: UIView {
         metal.delegate = nil
         metal.removeFromSuperview()
         self.metal = nil
+        presenter?.host = nil
         presenter = nil
         firstPendingTouch = nil
-        studio.disableGPU()
+        // Retry the device on foreground or the next open. Only this view
+        // falls back, and the first software frame always rebuilds in full.
+        studio.softwareDisplay = true
+        input.painting.surface.invalidateAll()
         setNeedsDisplay()
     }
 
     func render() {
+        guard !paused else { return }
         if let metal { metal.setNeedsDisplay() } else { setNeedsDisplay() }
     }
 
     override func draw(_ rect: CGRect) {
-        guard metal == nil, let context = UIGraphicsGetCurrentContext() else { return }
+        guard metal == nil, !paused, let context = UIGraphicsGetCurrentContext() else { return }
         let page = input.painting
         if fallbackImage == nil || fallbackStarter != page.document.starter || !page.surface.dirtyRegions().isEmpty
         {
-            if let image = try? ArtResources.cover(page, printLayer: studio.printLayer) {
+            let rebuild = fallbackStarter != page.document.starter
+            fallbackImage = nil
+            page.surface.updateComposite(
+                &fallbackPixels, with: studio.printLayer,
+                starter: page.document.starter, rebuild: rebuild)
+            if let image = ArtResources.image(fallbackPixels) {
                 fallbackImage = UIImage(cgImage: image)
                 fallbackStarter = page.document.starter
                 page.surface.markClean()
@@ -159,11 +220,12 @@ final class PaperView: UIView {
         context.fill(bounds)
         let pose = input.pose
         context.saveGState()
+        context.clip(to: paintingBounds)
         context.translateBy(x: pose.center.x, y: pose.center.y)
         context.rotate(by: pose.angle)
         context.scaleBy(x: pose.scale, y: pose.scale)
         context.translateBy(x: -BakeryNap.paper.midX, y: -BakeryNap.paper.midY)
-        let paper = UIBezierPath(roundedRect: BakeryNap.paper, cornerRadius: 5)
+        let paper = UIBezierPath(roundedRect: BakeryNap.paper, cornerRadius: BakeryNap.corner)
         context.saveGState()
         context.setShadow(
             offset: CGSize(width: 0, height: 5), blur: 12, color: UIColor.black.withAlphaComponent(0.18).cgColor)
@@ -204,6 +266,7 @@ final class PaperView: UIView {
     }
 
     func pauseDisplay() {
+        paused = true
         finishMotion()
         cancelContact()
         firstPendingTouch = nil

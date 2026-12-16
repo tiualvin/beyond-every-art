@@ -61,15 +61,22 @@ final class PaperGPU {
         let viewport: SIMD4<Float>
         let pose: SIMD4<Float>
         let desk: SIMD4<Float>
+        let clip: SIMD4<Float>
         let sheet: SIMD4<Float>
 
-        init(size: CGSize, transform: PaperPose, scale: CGFloat, dark: Bool, starter: Bool) {
+        init(
+            size: CGSize, transform: PaperPose, scale: CGFloat, dark: Bool, starter: Bool, workspace: CGRect? = nil
+        ) {
+            let area = workspace ?? CGRect(origin: .zero, size: size)
+            clip = SIMD4(Float(area.minX), Float(area.minY), Float(area.maxX), Float(area.maxY))
             viewport = SIMD4(
                 Float(size.width), Float(size.height), Float(transform.center.x), Float(transform.center.y))
             pose = SIMD4(
                 Float(cos(transform.angle)), Float(sin(transform.angle)), Float(transform.scale), starter ? 1 : 0)
             desk = dark ? SIMD4(0.067, 0.067, 0.074, Float(scale)) : SIMD4(1, 1, 1, Float(scale))
-            sheet = SIMD4(Float(BakeryNap.paper.width), Float(BakeryNap.paper.height), Float(BakeryNap.scale), 5)
+            sheet = SIMD4(
+                Float(BakeryNap.paper.width), Float(BakeryNap.paper.height), Float(BakeryNap.scale),
+                Float(BakeryNap.corner))
         }
     }
 
@@ -89,9 +96,12 @@ final class PaperGPU {
 
     /// Staging buffers are exclusively leased to one in-flight frame. Never
     /// write into a shared texture while the GPU may still be sampling it.
-    func encodeChanges(from surface: PaintSurface, command: MTLCommandBuffer, staging: inout MTLBuffer?) throws {
+    @discardableResult
+    func encodeChanges(from surface: PaintSurface, command: MTLCommandBuffer, staging: inout MTLBuffer?) throws
+        -> Bool
+    {
         let regions = surface.dirtyRegions()
-        guard !regions.isEmpty else { return }
+        guard !regions.isEmpty else { return false }
         let total = regions.reduce(0) { $0 + strideBytes($1) * Int($1.height) }
         if (staging?.length ?? 0) < total {
             staging = device.makeBuffer(length: max(256 * 1024, total), options: .storageModeShared)
@@ -110,13 +120,14 @@ final class PaperGPU {
             }
             encoder.copy(
                 from: staging, sourceOffset: offset, sourceBytesPerRow: rowBytes,
-                sourceBytesPerImage: rowBytes * height,
+                sourceBytesPerImage: 0,
                 sourceSize: MTLSize(width: width, height: height, depth: 1),
                 to: paint, destinationSlice: 0, destinationLevel: 0,
                 destinationOrigin: MTLOrigin(x: x, y: y, z: 0))
             offset += rowBytes * height
         }
         encoder.endEncoding()
+        return true
     }
 }
 
@@ -129,6 +140,7 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
     private var buffers = [MTLBuffer?](repeating: nil, count: 3)
     private var pending = false
     private var drawableRetries = 0
+    private var commandRetries = 0
     weak var host: PaperView?
 
     init(gpu: PaperGPU) { self.gpu = gpu }
@@ -138,12 +150,14 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
     }
 
     func draw(in view: MTKView) {
-        guard let host, view.window != nil, view.bounds.width > 0, view.bounds.height > 0 else { return }
+        guard let host, host.displayActive, view.window != nil, view.bounds.width > 0, view.bounds.height > 0,
+            view.drawableSize.width > 0, view.drawableSize.height > 0
+        else { return }
         guard let slot = free.last else { pending = true; return }
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else {
             // During rotation and foregrounding the layer may briefly have
             // no drawable. Leave the dirty bytes intact for the next frame.
-            guard UIApplication.shared.applicationState == .active else { return }
+            guard host.displayActive else { return }
             drawableRetries += 1
             if drawableRetries <= 3 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak view] in
@@ -163,10 +177,11 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
         let scene = PaperGPU.Scene(
             size: view.bounds.size, transform: host.input.pose,
             scale: view.drawableSize.width / view.bounds.width, dark: host.dark,
-            starter: page.document.starter)
+            starter: page.document.starter, workspace: host.paintingBounds)
+        let uploaded: Bool
         do {
             command.label = "Dapple • display paper"
-            try gpu.encodeChanges(from: page.surface, command: command, staging: &buffers[slot])
+            uploaded = try gpu.encodeChanges(from: page.surface, command: command, staging: &buffers[slot])
             try gpu.encodePaper(scene: scene, pass: pass, command: command)
         } catch {
             host.useSoftwareDisplay()
@@ -180,10 +195,22 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.free.append(slot)
-                if failed { self.host?.useSoftwareDisplay() } else if self.pending { view?.setNeedsDisplay() }
+                guard let host = self.host else { return }
+                if failed {
+                    // A failed upload may have left the private texture stale.
+                    // Refresh from the authoritative layer on the next active frame.
+                    host.input.painting.surface.invalidateAll()
+                    guard host.displayActive else { return }
+                    self.commandRetries += 1
+                    if self.commandRetries > 2 { host.useSoftwareDisplay() } else { view?.setNeedsDisplay() }
+                } else {
+                    self.commandRetries = 0
+                    if self.pending { view?.setNeedsDisplay() }
+                }
             }
         }
-        let sample = host.submittedTouchTime()
+        let inputTime = host.submittedTouchTime()
+        let sample = uploaded ? inputTime : nil
         drawable.addPresentedHandler { frame in
             if let sample, frame.presentedTime > sample {
                 let milliseconds = (frame.presentedTime - sample) * 1_000
