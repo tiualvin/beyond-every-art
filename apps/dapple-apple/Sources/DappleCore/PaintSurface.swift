@@ -111,4 +111,28 @@ final class PaintSurface {
     }
 
     func copyPixels() -> Data { Data(bytes: pixels, count: byteCount) }
+
+    /// Apply undo patches in reverse to a private image. The page stays
+    /// visible and unchanged throughout a save and close.
+    func copyPixels(before tail: [Patch]) -> Data? {
+        var image = copyPixels()
+        let success = image.withUnsafeMutableBytes { bytes in
+            tail.allSatisfy { patch in
+                dpCopyBefore(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, patch.handle)
+            }
+        }
+        return success ? image : nil
+    }
+
+    func restore(_ image: Data) -> Bool {
+        image.withUnsafeBytes { bytes in
+            dpRestorePixels(handle, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
+        }
+    }
+}
+
+extension Data {
+    var dappleChecksum: UInt64 {
+        withUnsafeBytes { raw in dpChecksum(raw.bindMemory(to: UInt8.self).baseAddress, raw.count) }
+    }
 }

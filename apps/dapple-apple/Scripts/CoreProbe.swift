@@ -96,6 +96,17 @@ enum CoreProbe {
         let render = ms(replay)
         precondition(reopened.recovery == nil && reopened.drawing.cursor == count)
         precondition(original == restored.surface.copyPixels())
+        let cache = ReplayCache(url: folder.appendingPathComponent("probe.pigment"))
+        let capture = now()
+        guard let tail = page.checkpointTail(), let prefix = page.surface.copyPixels(before: tail) else {
+            fatalError("Missing recent patches")
+        }
+        let copy = ms(capture)
+        try cache.store(prefix, for: page.document)
+        let cachedStart = now()
+        let cached = try Painting(guide: guide, document: reopened.drawing, replayCache: cache)
+        let cachedTime = ms(cachedStart)
+        precondition(original == cached.surface.copyPixels())
         describe("First contact + dab", starts)
         describe("Four moves, default sizes", batch)
         describe("Four moves, 56 pt wash", wide)
@@ -105,5 +116,6 @@ enum CoreProbe {
         describe("Recent undo", undo)
         describe("Recent redo", redo)
         print(String(format: "Cold read %.3f ms · replay %.3f ms · exact pixel match", read, render))
+        print(String(format: "Cache capture %.3f ms · cached replay %.3f ms · exact pixel match", copy, cachedTime))
     }
 }

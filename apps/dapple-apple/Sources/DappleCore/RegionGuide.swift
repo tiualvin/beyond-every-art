@@ -18,7 +18,7 @@ struct RegionGuide {
         let bytes = Array(data)
         guard bytes.count == 139_395,
               bytes.prefix(4).elementsEqual("DPR1".utf8),
-              bytes.reduce(UInt64(14_695_981_039_346_656_037), { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }) == 0xb350e5d8afa88f77
+              data.dappleChecksum == 0xb350e5d8afa88f77
         else { throw Error.invalidGuide }
         width = Int(bytes[4]) + 256 * Int(bytes[5])
         height = Int(bytes[6]) + 256 * Int(bytes[7])

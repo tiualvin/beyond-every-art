@@ -7,6 +7,7 @@ import os
 /// A UI test always uses a disposable, randomly named book across relaunches.
 struct OpenBook {
     let store: PageStore
+    let replayCache: ReplayCache?
     let recovery: OpenedPage.Recovery?
     let kit: BrushKit
     let art: PrintLayer
@@ -29,9 +30,14 @@ struct OpenBook {
         let (guide, art) = try ArtResources.load()
         let store = PageStore(root: root, guide: guide)
         let document = try store.open()
-        let painting = try Painting(guide: guide, document: document.drawing)
+        let cache = manager.urls(for: .cachesDirectory, in: .userDomainMask).first.map {
+            ReplayCache(url: $0.appendingPathComponent("DappleApple-v1", isDirectory: true)
+                .appendingPathComponent(root.lastPathComponent + "-bakery-nap.pigment"))
+        }
+        let painting = try Painting(guide: guide, document: document.drawing,
+                                    replayCache: document.recovery == nil ? cache : nil)
         let cover = try ArtResources.cover(painting, printLayer: art)
-        return OpenBook(store: store, recovery: document.recovery, kit: store.loadKit(),
+        return OpenBook(store: store, replayCache: cache, recovery: document.recovery, kit: store.loadKit(),
                         art: art, cover: cover, painting: painting, gpu: try? PaperGPU(artwork: art))
     }
 }
@@ -54,6 +60,7 @@ final class Studio {
     @ObservationIgnored private(set) var painting: Painting
     @ObservationIgnored weak var canvas: PaperView?
     @ObservationIgnored private let store: PageStore
+    @ObservationIgnored private let replayCache: ReplayCache?
     @ObservationIgnored private let writer: SaveQueue
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var previewDirty = false
@@ -80,6 +87,7 @@ final class Studio {
         printLayer = book.art
         painting = book.painting
         store = book.store
+        replayCache = book.replayCache
         writer = SaveQueue(store: book.store)
         recovery = book.recovery
         cover = book.cover
@@ -144,11 +152,16 @@ final class Studio {
         // Keep thumbnail work off the animation and stroke paths.
         refreshingCover = true
         busy = true
-        let page = painting, art = printLayer
+        let page = painting, art = printLayer, cache = replayCache
+        let tail = closing && cache != nil ? page.checkpointTail() : nil
         Task {
             do {
                 cover = try await Task.detached(priority: .userInitiated) {
-                    try ArtResources.cover(page, printLayer: art)
+                    let image = try ArtResources.cover(page, printLayer: art)
+                    if let cache, let tail, let prefix = page.surface.copyPixels(before: tail) {
+                        cache.enqueue(prefix, for: page.document)
+                    }
+                    return image
                 }.value
                 previewDirty = false
                 if closing { editing = false }

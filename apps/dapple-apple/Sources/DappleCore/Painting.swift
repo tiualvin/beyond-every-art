@@ -38,14 +38,26 @@ final class Painting {
     private var patches: [UUID: Patch] = [:]
     private var order: [UUID] = []
 
-    init(guide: RegionGuide, document: Drawing = Drawing(), cacheLimit: Int = 24 * 1024 * 1024) throws {
+    init(guide: RegionGuide, document: Drawing = Drawing(), cacheLimit: Int = 24 * 1024 * 1024,
+         replayCache: ReplayCache? = nil) throws {
         self.document = document
         self.cacheLimit = max(0, cacheLimit)
         surface = try PaintSurface(guide: guide)
-        for stroke in document.strokes.prefix(document.cursor) {
-            guard stroke.valid(in: guide) else { throw PaintSurface.Failure.invalidStroke }
+        let visible = document.strokes.prefix(document.cursor)
+        guard visible.allSatisfy({ $0.valid(in: guide) }) else { throw PaintSurface.Failure.invalidStroke }
+        let restored = replayCache?.restore(document, into: surface) ?? 0
+        for stroke in visible.dropFirst(restored) {
             cache(surface.replay(stroke), for: stroke.id)
         }
+    }
+
+    /// Capture strong references on the owner thread. A memory warning can
+    /// evict the dictionary while a non-interactive cover is being rendered.
+    func checkpointTail() -> [Patch]? {
+        guard draft == nil, document.cursor >= ReplayCache.threshold else { return nil }
+        let recent = document.strokes.prefix(document.cursor).suffix(ReplayCache.tailCount)
+        let tail = recent.reversed().compactMap { patches[$0.id] }
+        return tail.count == ReplayCache.tailCount ? tail : nil
     }
 
     private func cache(_ patch: Patch?, for id: UUID) {

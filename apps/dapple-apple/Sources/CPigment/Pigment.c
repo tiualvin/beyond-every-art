@@ -238,6 +238,36 @@ DPPatch *dpFinish(DPPaint *s) {
 void dpDestroyPatch(DPPatch *patch) { free(patch); }
 size_t dpPatchCost(const DPPatch *p) { return sizeof(*p) + p->count * sizeof(p->tiles[0]); }
 
+bool dpCopyBefore(uint8_t *destination, size_t count, const DPPatch *patch) {
+    if (!destination || !patch || count != (size_t)patch->width * patch->height * 4) return false;
+    int columns = (patch->width + tileSize - 1) / tileSize;
+    for (int i = 0; i < patch->count; ++i) {
+        int x = patch->tiles[i].index % columns * tileSize;
+        int y = patch->tiles[i].index / columns * tileSize;
+        int rows = lesser(tileSize, patch->height - y);
+        int bytes = lesser(tileSize, patch->width - x) * 4;
+        for (int j = 0; j < rows; ++j) {
+            size_t p = 4 * ((size_t)(y + j) * patch->width + x);
+            memcpy(destination + p, patch->tiles[i].bytes + j * rowBytes, bytes);
+        }
+    }
+    return true;
+}
+
+bool dpRestorePixels(DPPaint *s, const uint8_t *pixels, size_t count) {
+    if (!pixels || count != (size_t)s->width * s->height * 4) return false;
+    memcpy(s->paint, pixels, count);
+    dpInvalidate(s);
+    return true;
+}
+
+uint64_t dpChecksum(const uint8_t *data, size_t count) {
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (size_t i = 0; i < count; ++i)
+        hash = (hash ^ data[i]) * UINT64_C(1099511628211);
+    return hash;
+}
+
 // An undo patch becomes its own redo patch after a swap.
 void dpSwap(DPPaint *s, DPPatch *patch) {
     if (patch->width != s->width || patch->height != s->height) return;

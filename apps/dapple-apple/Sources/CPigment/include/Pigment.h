@@ -33,6 +33,12 @@ void dpDestroyPatch(DPPatch *patch);
 size_t dpPatchCost(const DPPatch *patch);
 void dpSwap(DPPaint *surface, DPPatch *patch);
 
+// A disposable cache can reconstruct an earlier image without touching the
+// live surface, undo history or authoritative stroke files.
+bool dpCopyBefore(uint8_t *destination, size_t count, const DPPatch *patch);
+bool dpRestorePixels(DPPaint *surface, const uint8_t *pixels, size_t count);
+uint64_t dpChecksum(const uint8_t *data, size_t count);
+
 int dpMaxRegions(const DPPaint *surface);
 int dpDirtyRegions(const DPPaint *surface, DPRect *out);
 void dpMarkClean(DPPaint *surface);

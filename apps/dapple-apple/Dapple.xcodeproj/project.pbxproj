@@ -27,12 +27,14 @@
 		43060D016DC40EE0C05D1602 /* Painting.swift in Sources */ = { isa = PBXBuildFile; fileRef = 55CF7DF31DBF05A20B0235E8 /* Painting.swift */; };
 		35D92244485B4677622346E7 /* Preview.swift in Sources */ = { isa = PBXBuildFile; fileRef = 16DBCA42875750A830933367 /* Preview.swift */; };
 		8B4CA22F28E50893667F636C /* RegionGuide.swift in Sources */ = { isa = PBXBuildFile; fileRef = 731A23104F25DE535E983665 /* RegionGuide.swift */; };
+		2800CDF0B1925533888CA09F /* ReplayCache.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0633E478B3301BBF149AE36E /* ReplayCache.swift */; };
 		5670C1FCD1B5DA16EAB02E3C /* SaveQueue.swift in Sources */ = { isa = PBXBuildFile; fileRef = B17634D387B06B7933F8EEE4 /* SaveQueue.swift */; };
 		36C5E86D4E68C95A52CD2DA9 /* Swatches.swift in Sources */ = { isa = PBXBuildFile; fileRef = 8A074A81AE5C278DE45CBA26 /* Swatches.swift */; };
 		4CEA4E774FB3D555FD19D575 /* ToolState.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0BB8444C9AEDA9939F2B32B1 /* ToolState.swift */; };
 		14D0514823D98B36614C0ED6 /* Assets.xcassets in Resources */ = { isa = PBXBuildFile; fileRef = 7B5CDB74405226901D380795 /* Assets.xcassets */; };
 		3CD75B6634C72B3185396787 /* bakery-nap.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 21ED3B707791A46B092B34A0 /* bakery-nap.jpg */; };
 		F5558B62B53A88B132EEDA20 /* bakery-nap.regions in Resources */ = { isa = PBXBuildFile; fileRef = 8DE6D19C5FC41B4D5F68EB0D /* bakery-nap.regions */; };
+		FEFF565956B1AC650858FC09 /* CacheTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A5237CDAF8B423EB507B8DFD /* CacheTests.swift */; };
 		10EFE4FA030220C235B3D580 /* InteractionTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 5A7A42DE5003B14E3F174992 /* InteractionTests.swift */; };
 		7F90E0149ED91345C388F45E /* MediaTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 5A321601252324FAD8DE1879 /* MediaTests.swift */; };
 		5F6C37DE71CCB2FB6AC3F49C /* PaintTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 428FD7BAB4FCDF7C81873949 /* PaintTests.swift */; };
@@ -88,9 +90,11 @@
 		55CF7DF31DBF05A20B0235E8 /* Painting.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Painting.swift; sourceTree = "<group>"; };
 		16DBCA42875750A830933367 /* Preview.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preview.swift; sourceTree = "<group>"; };
 		731A23104F25DE535E983665 /* RegionGuide.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegionGuide.swift; sourceTree = "<group>"; };
+		0633E478B3301BBF149AE36E /* ReplayCache.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplayCache.swift; sourceTree = "<group>"; };
 		B17634D387B06B7933F8EEE4 /* SaveQueue.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveQueue.swift; sourceTree = "<group>"; };
 		8A074A81AE5C278DE45CBA26 /* Swatches.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Swatches.swift; sourceTree = "<group>"; };
 		0BB8444C9AEDA9939F2B32B1 /* ToolState.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolState.swift; sourceTree = "<group>"; };
+		A5237CDAF8B423EB507B8DFD /* CacheTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheTests.swift; sourceTree = "<group>"; };
 		5A7A42DE5003B14E3F174992 /* InteractionTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractionTests.swift; sourceTree = "<group>"; };
 		5A321601252324FAD8DE1879 /* MediaTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTests.swift; sourceTree = "<group>"; };
 		428FD7BAB4FCDF7C81873949 /* PaintTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaintTests.swift; sourceTree = "<group>"; };
@@ -190,6 +194,7 @@
 				55CF7DF31DBF05A20B0235E8 /* Painting.swift */,
 				16DBCA42875750A830933367 /* Preview.swift */,
 				731A23104F25DE535E983665 /* RegionGuide.swift */,
+				0633E478B3301BBF149AE36E /* ReplayCache.swift */,
 				B17634D387B06B7933F8EEE4 /* SaveQueue.swift */,
 				8A074A81AE5C278DE45CBA26 /* Swatches.swift */,
 				0BB8444C9AEDA9939F2B32B1 /* ToolState.swift */,
@@ -209,6 +214,7 @@
 		8EDA272FBADA321A9FDEBDE9 /* DappleCoreTests */ = {
 			isa = PBXGroup;
 			children = (
+				A5237CDAF8B423EB507B8DFD /* CacheTests.swift */,
 				5A7A42DE5003B14E3F174992 /* InteractionTests.swift */,
 				5A321601252324FAD8DE1879 /* MediaTests.swift */,
 				428FD7BAB4FCDF7C81873949 /* PaintTests.swift */,
@@ -417,6 +423,7 @@
 				43060D016DC40EE0C05D1602 /* Painting.swift in Sources */,
 				35D92244485B4677622346E7 /* Preview.swift in Sources */,
 				8B4CA22F28E50893667F636C /* RegionGuide.swift in Sources */,
+				2800CDF0B1925533888CA09F /* ReplayCache.swift in Sources */,
 				5670C1FCD1B5DA16EAB02E3C /* SaveQueue.swift in Sources */,
 				36C5E86D4E68C95A52CD2DA9 /* Swatches.swift in Sources */,
 				4CEA4E774FB3D555FD19D575 /* ToolState.swift in Sources */,
@@ -427,6 +434,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FEFF565956B1AC650858FC09 /* CacheTests.swift in Sources */,
 				10EFE4FA030220C235B3D580 /* InteractionTests.swift in Sources */,
 				7F90E0149ED91345C388F45E /* MediaTests.swift in Sources */,
 				5F6C37DE71CCB2FB6AC3F49C /* PaintTests.swift in Sources */,

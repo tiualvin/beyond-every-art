@@ -81,10 +81,6 @@ final class PageStore {
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
     }
 
-    private func checksum(_ data: Data) -> UInt64 {
-        data.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
-    }
-
     private func decodeIndex(_ bytes: Data?) throws -> Index? {
         guard let bytes else { return nil }
         // Detect a future envelope before asking the v1 decoder to interpret
@@ -126,7 +122,7 @@ final class PageStore {
         for (i, entry) in index.entries.enumerated() {
             guard entries[entry.id] == nil,
                   let bytes = try read(markURL(entry.id)),
-                  checksum(bytes) == entry.checksum,
+                  bytes.dappleChecksum == entry.checksum,
                   let stroke = try? decoder.decode(Stroke.self, from: bytes),
                   stroke.id == entry.id, stroke.valid(in: guide) else { continue }
             entries[entry.id] = entry
@@ -192,7 +188,7 @@ final class PageStore {
             } else {
                 try bytes.write(to: url, options: .atomic)
             }
-            let entry = Entry(id: stroke.id, checksum: checksum(bytes))
+            let entry = Entry(id: stroke.id, checksum: bytes.dappleChecksum)
             entries[stroke.id] = entry
             list.append(entry)
         }
