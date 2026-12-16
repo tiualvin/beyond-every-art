@@ -11,7 +11,8 @@ enum BakeryNap {
     static let scale = 3
     static let width = Int(paper.width) * scale
     static let height = Int(paper.height) * scale
-    static let guideVersion = "a50a1e0586207046ffcedd6c96d179640de323ae331c7515fc2fed8be5d6d1aa"
+    static let sourceGuideHash = "a50a1e0586207046ffcedd6c96d179640de323ae331c7515fc2fed8be5d6d1aa"
+    static let guideVersion = sourceGuideHash + "/apple-1"
 }
 
 struct Palette: Equatable {

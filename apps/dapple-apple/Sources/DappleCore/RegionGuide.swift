@@ -23,21 +23,39 @@ struct RegionGuide {
         width = Int(bytes[4]) + 256 * Int(bytes[5])
         height = Int(bytes[6]) + 256 * Int(bytes[7])
         scale = Int(bytes[8])
-        count = Int(bytes[9])
+        let sourceCount = Int(bytes[9])
         let source = bytes[10..<42].map { String(format: "%02x", $0) }.joined()
         guard width == BakeryNap.width, height == BakeryNap.height,
-              scale == BakeryNap.scale, count == 214,
-              source == BakeryNap.guideVersion else { throw Error.invalidGuide }
+              scale == BakeryNap.scale, sourceCount == 214,
+              source == BakeryNap.sourceGuideHash else { throw Error.invalidGuide }
         var grid: [UInt8] = []
         grid.reserveCapacity(width * height)
         for i in stride(from: 42, to: bytes.count, by: 3) {
             let length = Int(bytes[i]) + 256 * Int(bytes[i + 1])
             let tag = bytes[i + 2]
             guard length > 0, length <= width * height - grid.count,
-                  tag == Self.line || tag <= count else { throw Error.invalidGuide }
+                  tag == Self.line || tag <= sourceCount else { throw Error.invalidGuide }
             grid.append(contentsOf: repeatElement(tag, count: length))
         }
         guard grid.count == width * height else { throw Error.invalidGuide }
+        // The short break at the top of the right doughnut joins its hole to
+        // the icing in source component 170. For this exact raster, take only
+        // the interior run between the two ink edges on each enclosed row.
+        // Keep every printed texel, the JPEG and the source guide unchanged.
+        let hole = UInt8(sourceCount + 1)
+        var changed = 0
+        for y in 1298...1314 {
+            let row = y * width
+            var left = 631, right = 631
+            while left > 600, grid[row + left - 1] == 170 { left -= 1 }
+            while right < 665, grid[row + right + 1] == 170 { right += 1 }
+            guard grid[row + 631] == 170, grid[row + left - 1] == Self.line,
+                  grid[row + right + 1] == Self.line else { throw Error.invalidGuide }
+            for x in left...right { grid[row + x] = hole }
+            changed += right - left + 1
+        }
+        guard changed == 598 else { throw Error.invalidGuide }
+        count = sourceCount + 1
         labels = grid
     }
 

@@ -13,3 +13,5 @@ The following files are unchanged from `apps/dapple` at `c649472ebe9d15ceacfa9dd
 | `assets/icon.png`                | `637c397ed4509c347aa6e9b84540c9446a8d6556086b6a54b752bbbe1eb61c60` |
 
 The native app reuses the three palettes, pressure response, paper dimensions, ink isolation and brush defaults from the same revision. The guide generator samples the 214 original paths with the same CanvasKit version used in the baseline tests. It produces a compact local file for the native engine. The app has no Skia, Expo, JavaScript, third-party font or icon dependency.
+
+The Apple guide revision `apple-1` splits the right doughnut’s hole from the icing at load time. It relabels 598 pixels in region 170 as region 215 for clipping and leaves the printed linework intact. The save format records this revision so replay cannot silently use a different boundary.

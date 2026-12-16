@@ -33,7 +33,7 @@ final class PaintTests: XCTestCase {
     let guide = Fixture.guide
 
     func testRealAwningAndBackgroundHoles() throws {
-        XCTAssertEqual(guide.count, 214)
+        XCTAssertEqual(guide.count, 215)
         // #270 clips the illustration to a rounded rectangle with radius 10.
         // These four components lie entirely beyond those rounded corners.
         let missing = Set(UInt8(1)...UInt8(214)).subtracting(guide.labels)
@@ -46,6 +46,32 @@ final class PaintTests: XCTestCase {
         XCTAssertEqual(guide.region(x: 70, y: 320), 113)
         XCTAssertNotEqual(guide.region(x: 109, y: 343), 214)
         XCTAssertThrowsError(try RegionGuide(bakery: Data("[]".utf8)))
+    }
+
+    func testDoughnutHoleAndIcingStaySeparateThroughReplay() throws {
+        let hole = Sample(210, 436), icing = Sample(225, 436)
+        XCTAssertEqual(guide.labels[1309 * guide.width + 631], 215)
+        XCTAssertEqual(guide.region(x: hole.x, y: hole.y), 215)
+        XCTAssertEqual(guide.region(x: icing.x, y: icing.y), 170)
+        XCTAssertEqual(guide.labels.filter { $0 == 215 }.count, 598)
+        let page = try Painting(guide: guide)
+        var kit = BrushKit()
+        kit.insideLines = true
+        kit.brush = .wash
+        kit.settings = BrushSettings(size: 56, opacity: 42)
+        Fixture.draw(page, icing, hole, kit)
+        XCTAssertEqual(Fixture.pixel(page.surface, 210, 436)[3], 0)
+        let painted = Fixture.pixel(page.surface, 225, 436)
+        XCTAssertEqual(painted[3], 107)
+        kit.brush = .ink
+        Fixture.draw(page, hole, icing, kit)
+        XCTAssertEqual(Fixture.pixel(page.surface, 210, 436)[3], 255)
+        XCTAssertEqual(Fixture.pixel(page.surface, 225, 436), painted)
+        Fixture.draw(page, hole, icing, kit, erase: true)
+        XCTAssertEqual(Fixture.pixel(page.surface, 225, 436), painted)
+        XCTAssertEqual(page.document.strokes.map { $0.style.region }, [170, 215, 215])
+        let replayed = try Painting(guide: guide, document: page.document)
+        XCTAssertEqual(page.surface.copyPixels(), replayed.surface.copyPixels())
     }
 
     func testLineStartIsAMissAndFreeStrokesStayOffTheMargin() throws {
