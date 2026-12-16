@@ -139,7 +139,7 @@ final class Studio {
     func close() {
         guard !closing, !busy else { return }
         canvas?.cancelContact()
-        tools.close()
+        dismissTray()
         closing = true
         writer.flush()
     }
@@ -183,7 +183,7 @@ final class Studio {
     func retrySave() { writer.retry() }
 
     func suspend() {
-        canvas?.cancelContact()
+        canvas?.pauseDisplay()
         if backgroundTask == .invalid {
             backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish local coloring save") {
                 [weak self] in
@@ -292,6 +292,7 @@ final class Studio {
 
     func toggleLock() {
         canvas?.cancelContact()
+        dismissTray()
         tools.toggleLock()
     }
 
@@ -302,20 +303,27 @@ final class Studio {
 
     func showBrushes() { tools.brushes() }
     func showAdjust() { tools.adjust() }
-    func dismissTray() { tools.close() }
+    func dismissTray() {
+        if tools.tray == .color { editKit { $0.remember($0.color) } }
+        tools.close()
+    }
 
     func hideTools() {
         canvas?.cancelContact()
+        dismissTray()
         tools.hide()
         UIAccessibility.post(
-            notification: .announcement, argument: "Tools hidden. Tap with two fingers to show them again.")
+            notification: .announcement,
+            argument:
+                "Tools hidden. \(tools.selected.rawValue) selected. Use Show tools or tap with two fingers to return."
+        )
     }
 
     func showTools() { tools.show() }
 
     func paper(_ action: PaperCommand) {
         guard !busy, !closing else { return }
-        tools.close()
+        dismissTray()
         canvas?.perform(action)
     }
 }

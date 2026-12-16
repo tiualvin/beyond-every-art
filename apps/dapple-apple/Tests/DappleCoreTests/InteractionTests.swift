@@ -210,7 +210,7 @@ final class InteractionTests: XCTestCase {
         t.hide()
         XCTAssertNil(t.tray)
         t.show()
-        XCTAssertEqual(t.selected, .erase)
+        XCTAssertEqual(t.selected, .brush)
     }
 
     func testFingerPausePressureOffAndPencilPriority() throws {
@@ -253,5 +253,131 @@ final class InteractionTests: XCTestCase {
         XCTAssertEqual(half.center.x, fit.center.x + 95, accuracy: 0.0001)
         XCTAssertEqual(half.scale, 1.5 * fit.scale, accuracy: 0.0001)
         XCTAssertFalse(start.interpolated(to: fit, progress: 1).differs(from: fit))
+    }
+    private func layout(_ width: Int, _ height: Int, _ large: Bool = false) -> EditorLayout {
+        EditorLayout(size: CGSize(width: width, height: height), largeText: large)
+    }
+
+    private func canvas(_ geometry: EditorLayout) throws -> CanvasInput {
+        CanvasInput(painting: try Painting(guide: Fixture.guide), layout: geometry)
+    }
+
+    private func assertRoundTrip(
+        _ start: EditorLayout, _ temporary: EditorLayout, _ zoom: CGFloat, file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let input = try canvas(start)
+        let center = start.workspace.center
+        input.display(
+            start.fitted.transformed(
+                anchor: center, to: CGPoint(x: center.x - 22, y: center.y + 12), factor: zoom, turn: 0.17))
+        let old = input.pose
+        input.resize(temporary)
+        input.resize(start)
+        let new = input.pose
+        XCTAssertEqual(new.scale, old.scale, accuracy: 1e-6, file: file, line: line)
+        XCTAssertEqual(new.angle, old.angle, accuracy: 1e-6, file: file, line: line)
+        XCTAssertEqual(new.paper(center).x, old.paper(center).x, accuracy: 1e-6, file: file, line: line)
+        XCTAssertEqual(new.paper(center).y, old.paper(center).y, accuracy: 1e-6, file: file, line: line)
+    }
+
+    func testZoomThroughZeroLayout() throws {
+        try assertRoundTrip(layout(375, 647), layout(0, 0), 1.25)
+    }
+
+    func testZoomThroughOrientationChange() throws {
+        try assertRoundTrip(layout(375, 647), layout(667, 375), 0.5)
+    }
+
+    func testZoomThroughNarrowSplitView() throws {
+        try assertRoundTrip(layout(1194, 790), layout(320, 980), 0.4)
+    }
+
+    func testZoomThroughExpandedSplitView() throws {
+        try assertRoundTrip(layout(320, 980), layout(1194, 790), 4.5)
+    }
+
+    func testZoomOutCanUndoZoomInBelowNominalFloor() throws {
+        let l = layout(320, 400, true)
+        let input = try canvas(l)
+        input.display(input.target(.zoomIn))
+        XCTAssertTrue(input.needsFit)
+        input.display(input.target(.zoomOut))
+        XCTAssertEqual(input.pose.scale, l.fitted.scale, accuracy: 1e-6)
+    }
+
+    func testZoomedPortraitCannotStartAStrokeBehindTheReservedTray() throws {
+        let l = layout(375, 647)
+        let input = try canvas(l)
+        input.display(input.target(.zoomIn))
+        let point = input.pose.screen(CGPoint(x: 180, y: 510))
+        XCTAssertTrue(l.tray.contains(point))
+        XCTAssertFalse(l.quickTools.contains(point) || l.history.contains(point))
+        var kit = BrushKit()
+        kit.insideLines = true
+        let c = Contact(id: 1, point: point, time: 1)
+        input.begin(c, tools: ToolState(), kit: kit)
+        _ = input.end(c)
+        XCTAssertFalse(input.painting.document.canUndo)
+    }
+
+    func testLiftSetIsOrderIndependentAndRegripNeverDraws() throws {
+        for reverse in [false, true] {
+            let engine = try input()
+            let start = engine.pose
+            let a = contact(1, 100, 180, 0), b = contact(2, 220, 180, 0.02)
+            engine.begin(a, tools: tools, kit: kit)
+            engine.begin(b, tools: tools, kit: kit)
+            let endA = contact(1, 130, 180, 0.05), endB = contact(2, 250, 180, 0.05)
+            XCTAssertNil(engine.end(reverse ? [endA, endB] : [endB, endA]))
+            equal(engine.pose.center, CGPoint(x: start.center.x + 30, y: start.center.y))
+            XCTAssertEqual(engine.pose.angle, start.angle, accuracy: 0.0001)
+            XCTAssertEqual(engine.pose.scale, start.scale, accuracy: 0.0001)
+            XCTAssertFalse(engine.painting.document.canUndo)
+        }
+        let engine = try input()
+        var hidden = tools
+        hidden.hide()
+        let a = contact(1, 90, 180, 0), b = contact(2, 220, 180, 0.02)
+        let c = contact(3, 200, 180, 0.06), d = contact(4, 80, 250, 0.08)
+        let original = engine.pose
+        engine.begin(a, tools: hidden, kit: kit)
+        engine.begin(b, tools: hidden, kit: kit)
+        XCTAssertNil(engine.end(b))
+        engine.move(contact(1, 170, 180, 0.05))
+        XCTAssertEqual(engine.pose.center.x, original.center.x + 80, accuracy: 0.0001)
+        engine.begin(c, tools: hidden, kit: kit)
+        engine.begin(d, tools: hidden, kit: kit)
+        XCTAssertNil(engine.end(d))
+        engine.move(contact(3, 230, 180, 0.13))
+        XCTAssertEqual(engine.pose.scale, original.scale * 2, accuracy: 0.0001)
+        XCTAssertNil(engine.end([contact(3, 230, 180, 0.2), contact(1, 170, 180, 0.2)]))
+        XCTAssertFalse(engine.painting.document.canUndo)
+    }
+
+    func testMovingPencilLiftRetainsLastFilteredPressure() throws {
+        let engine = try input()
+        engine.begin(contact(1, 150, 180, 1, pencil: true, force: 0.1), tools: tools, kit: kit)
+        engine.move(contact(1, 160, 180, 1.05, pencil: true, force: 1))
+        let lift = contact(1, 170, 180, 1.08, pencil: true)
+        guard case .committed(let stroke)? = engine.end(lift) else { return XCTFail() }
+        XCTAssertEqual(stroke.points.map(\.pressure), [0.10, 0.60, 0.60])
+    }
+
+    func testHiddenMoveNeverConvertsToInk() throws {
+        let engine = try input()
+        var state = tools
+        state.select(.move)
+        for i in 0...2 {
+            if i == 1 { state.hide() } else { state.show() }
+            let start = contact(1, 160, 220, 1)
+            engine.begin(start, tools: state, kit: kit)
+            XCTAssertNil(engine.end(start))
+            let pose = engine.pose
+            engine.begin(start, tools: state, kit: kit)
+            XCTAssertNil(engine.end(contact(1, 176, 220, 1.1)))
+            XCTAssertEqual(engine.pose.center.x, pose.center.x + 16, accuracy: 0.0001)
+            XCTAssertFalse(engine.painting.document.canUndo)
+        }
     }
 }

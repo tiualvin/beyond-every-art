@@ -25,7 +25,10 @@ struct ToolState: Equatable {
 
     mutating func adjust() { if tray == .brushes { tray = .adjust } }
     mutating func brushes() { if tray == .adjust { tray = .brushes } }
-    mutating func close() { tray = nil }
+    mutating func close() {
+        if tray == .color { selected = .brush }
+        tray = nil
+    }
     mutating func hide() { close(); hidden = true }
     mutating func show() { hidden = false }
 
@@ -34,6 +37,4 @@ struct ToolState: Equatable {
         if locked && selected == .move { selected = .brush }
         close()
     }
-
-    var effective: Tool { hidden && selected == .move ? .brush : selected }
 }

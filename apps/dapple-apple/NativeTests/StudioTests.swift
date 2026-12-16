@@ -102,6 +102,27 @@ final class StudioTests: XCTestCase {
     }
 
     @MainActor
+    func testChoosingColorFromEveryToolReturnsToBrush() async throws {
+        let studio = try launch()
+        studio.open()
+        for tool in [Tool.erase, .move, .brush] {
+            if studio.tools.selected != tool { studio.select(tool) }
+            studio.showColors()
+            XCTAssertEqual(studio.tools.tray, .color)
+            studio.editKit { $0.color = 0x7A243D }
+            studio.dismissTray()
+            XCTAssertNil(studio.tools.tray)
+            XCTAssertEqual(studio.tools.selected, .brush)
+            XCTAssertEqual(studio.kit.recent, [0x7A243D])
+        }
+        try draw(studio)
+        XCTAssertFalse(try XCTUnwrap(studio.painting.document.strokes.last).style.erase)
+        studio.close()
+        try await settle(studio)
+        XCTAssertEqual(try launch().kit.recent, [0x7A243D])
+    }
+
+    @MainActor
     func testFailedCloseKeepsUnsavedPageUntilRetrySucceeds() async throws {
         let studio = try launch()
         studio.open()

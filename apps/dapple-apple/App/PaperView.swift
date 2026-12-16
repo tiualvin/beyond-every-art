@@ -19,7 +19,7 @@ struct DrawingCanvas: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ uiView: PaperView, coordinator: ()) {
-        uiView.cancelContact()
+        uiView.pauseDisplay()
     }
 }
 
@@ -85,7 +85,7 @@ final class PaperView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard let window else {
-            cancelContact()
+            pauseDisplay()
             return
         }
         metal?.preferredFramesPerSecond = window.screen.maximumFramesPerSecond
@@ -109,6 +109,7 @@ final class PaperView: UIView {
             DispatchQueue.main.async { [weak self] in self?.refreshFit() }
         }
         if input.layout != layout {
+            finishMotion()
             cancelContact()
             input.resize(layout)
             DispatchQueue.main.async { [weak self] in self?.refreshFit() }
@@ -118,6 +119,7 @@ final class PaperView: UIView {
     }
 
     func replacePainting(_ painting: Painting) {
+        finishMotion()
         let lastPose = input.pose
         cancelContact()
         input = CanvasInput(painting: painting, layout: input.layout)
@@ -195,16 +197,30 @@ final class PaperView: UIView {
         trajectory = nil
     }
 
-    func cancelContact() {
+    private func finishMotion() {
+        guard let destination = trajectory?.to else { return }
         stopMotion()
+        input.display(destination)
+    }
+
+    func pauseDisplay() {
+        finishMotion()
+        cancelContact()
+        firstPendingTouch = nil
+    }
+
+    func cancelContact() {
+        guard input.hasContacts || input.drawing else { return }
+        let changed = input.drawing && input.painting.surface.hasNewInk
         firstPendingTouch = nil
         holdTimer?.invalidate()
         holdTimer = nil
         input.cancel()
-        render()
+        if changed { render() }
     }
 
     func perform(_ command: PaperCommand) {
+        stopMotion()
         cancelContact()
         let next = input.target(command)
         guard !reduceMotion, window != nil, next.differs(from: input.pose) else {
@@ -270,61 +286,95 @@ final class PaperView: UIView {
     }
 
     @objc private func sampleHold() {
+        let revision = input.painting.surface.inkRevision
         if !input.hold(at: CACurrentMediaTime()) {
             holdTimer?.invalidate()
             holdTimer = nil
         }
-        render()
+        if revision != input.painting.surface.inkRevision { render() }
+    }
+
+    /// Only real pixel changes count as ink latency. Palm rejection, clipped
+    /// motion and duplicate samples must not ask Metal for a new drawable.
+    private func recordChange(from revision: UInt64, time: TimeInterval) {
+        if metal != nil, revision != input.painting.surface.inkRevision {
+            firstPendingTouch = firstPendingTouch ?? time
+        }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard studio.acceptsDrawing else { return }
         stopMotion()
         os_signpost(.event, log: InkTrace.log, name: "Contact began")
+        let surface = input.painting.surface
+        var redraw = false
         for touch in touches where touch.type == .direct || touch.type == .pencil {
+            let before = surface.inkRevision
+            let hadInk = input.drawing && surface.hasNewInk
             input.begin(contact(touch, id: key(touch)), tools: studio.tools, kit: studio.kit)
-            if input.drawing, input.tracks(key(touch)), metal != nil {
-                firstPendingTouch = firstPendingTouch ?? touch.timestamp
-            } else if !input.drawing {
+            if hadInk && (!input.drawing || touch.type == .pencil) {
                 firstPendingTouch = nil
+                redraw = true
             }
+            recordChange(from: before, time: touch.timestamp)
+            if before != surface.inkRevision { redraw = true }
         }
         updateHoldTimer()
-        render()
+        if redraw { render() }
+    }
+
+    private func consume(_ touch: UITouch, id: Int) {
+        let revision = input.painting.surface.inkRevision
+        input.move(contact(touch, id: id))
+        recordChange(from: revision, time: touch.timestamp)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard input.hasContacts else { return }
         os_signpost(.event, log: InkTrace.log, name: "Contact samples")
+        let before = input.painting.surface.inkRevision, oldPose = input.pose
         for touch in touches {
             let id = key(touch)
             guard input.tracks(id) else { continue }
             // Coalesced UITouches have separate identities. Always associate
             // them with the original contact, and never persist predictions.
             if let samples = event?.coalescedTouches(for: touch), !samples.isEmpty {
-                if input.drawing, metal != nil { firstPendingTouch = firstPendingTouch ?? samples.first?.timestamp }
-                for sample in samples { input.move(contact(sample, id: id)) }
+                for sample in samples { consume(sample, id: id) }
             } else {
-                if input.drawing, metal != nil { firstPendingTouch = firstPendingTouch ?? touch.timestamp }
-                input.move(contact(touch, id: id))
+                consume(touch, id: id)
             }
         }
         updateHoldTimer()
-        if !input.drawing { refreshFit() }
-        render()
+        if input.pose != oldPose { refreshFit() }
+        if input.pose != oldPose || before != input.painting.surface.inkRevision { render() }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for touch in touches {
-            switch input.end(contact(touch, id: key(touch))) {
-            case .committed(let stroke): studio.committed(stroke)
-            case .revealTools: studio.showTools()
-            case nil: break
+        let tracked = touches.filter { input.tracks(key($0)) }
+        guard !tracked.isEmpty else { return }
+        let oldPose = input.pose
+        var final: [Contact] = []
+        for touch in tracked {
+            let id = key(touch)
+            if input.drawing, let samples = event?.coalescedTouches(for: touch) {
+                // UIKit includes the terminal sample. Process the lift once
+                // below so its zero force cannot flatten or widen the tip.
+                for sample in samples where sample.timestamp < touch.timestamp {
+                    consume(sample, id: id)
+                }
             }
+            final.append(contact(touch, id: id))
+        }
+        let revision = input.painting.surface.inkRevision
+        let result = input.end(final)
+        if let first = final.first { recordChange(from: revision, time: first.time) }
+        switch result {
+        case .committed(let stroke): studio.committed(stroke)
+        case .revealTools: studio.showTools()
+        case nil: break
         }
         updateHoldTimer()
-        refreshFit()
-        render()
+        if oldPose != input.pose { refreshFit(); render() }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {

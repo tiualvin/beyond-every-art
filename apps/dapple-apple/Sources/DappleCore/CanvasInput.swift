@@ -25,6 +25,10 @@ final class CanvasInput {
     private var starts: [Int: Contact] = [:]
     private var tapPossible = false
     private var trackingPair = false
+    private var pairOrigin: PaperPose?
+    // Derive consecutive geometry changes from the last user pose. A clamped
+    // intermediate split-view size must not destroy the requested zoom.
+    private var resizeOrigin: (layout: EditorLayout, pose: PaperPose)?
     private var pressure: PressureResponse?
     private var lastMotion: Contact?
     private var lastSampleTime: TimeInterval = 0
@@ -42,9 +46,11 @@ final class CanvasInput {
     func tracks(_ id: Int) -> Bool { contacts[id] != nil }
 
     func resize(_ next: EditorLayout) {
-        guard next != layout else { return }
+        guard next != layout, next.usable else { return }
         cancel()
-        pose = pose.resized(from: layout, to: next)
+        let original = resizeOrigin ?? (layout: layout, pose: pose)
+        resizeOrigin = original
+        pose = original.pose.resized(from: original.layout, to: next)
         layout = next
     }
 
@@ -59,11 +65,14 @@ final class CanvasInput {
         case .rotateLeft: turn = -.pi / 12
         case .rotateRight: turn = .pi / 12
         }
-        return pose.transformed(anchor: pivot, to: pivot, factor: factor, turn: turn)
+        return pose.transformed(anchor: pivot, to: pivot, factor: factor, turn: turn, minimum: layout.minimumScale)
     }
 
     func display(_ next: PaperPose) {
-        if contacts.isEmpty { pose = next }
+        if contacts.isEmpty {
+            resizeOrigin = nil
+            pose = next
+        }
     }
 
     func cancel() {
@@ -75,6 +84,7 @@ final class CanvasInput {
         lastMotion = nil
         tapPossible = false
         trackingPair = false
+        pairOrigin = nil
     }
 
     func begin(_ contact: Contact, tools: ToolState, kit: BrushKit) {
@@ -92,7 +102,8 @@ final class CanvasInput {
         if contacts.count >= 2 {
             painting.cancel()
             pressure = nil
-            guard contacts.count == 2, starts.count == 2,
+            if trackingPair { tapPossible = false }
+            guard contacts.count == 2,
                 let first = contacts.values.first(where: { $0.id != contact.id })
             else {
                 mode = .blocked
@@ -100,12 +111,15 @@ final class CanvasInput {
                 return
             }
             trackingPair = true
+            if pairOrigin == nil { pairOrigin = pose }
             mode = .pair(first, contact, pose)
             return
         }
         guard !trackingPair else { mode = .blocked; return }
         let p = pose.paper(contact.point)
-        if tools.effective == .move || !BakeryNap.paper.contains(p) {
+        if tools.selected == .move || !BakeryNap.paper.contains(p)
+            || !layout.paintingBounds(hidden: tools.hidden).contains(contact.point)
+        {
             mode = locked ? .blocked : .drag(contact, pose)
             return
         }
@@ -113,7 +127,7 @@ final class CanvasInput {
         lastSampleTime = contact.time
         pressure = kit.pressure ? PressureResponse() : nil
         let sample = inkPoint(contact, speed: 0, heldMS: 0)
-        if painting.begin(at: sample, kit: kit, erasing: tools.effective == .erase) {
+        if painting.begin(at: sample, kit: kit, erasing: tools.selected == .erase) {
             mode = .ink(contact.id)
         } else {
             mode = .blocked
@@ -148,13 +162,25 @@ final class CanvasInput {
                 heldMS: travel >= 0.45 ? 0 : elapsed)
             lastSampleTime = contact.time
             painting.extend(to: next)
+        default: updateTransform()
+        }
+    }
+
+    private func updateTransform() {
+        guard !locked else { return }
+        let previous = pose
+        switch mode {
         case .drag(let initial, let startPose):
+            guard let contact = contacts[initial.id] else { return }
             pose = startPose.transformed(anchor: initial.point, to: contact.point, factor: 1, turn: 0)
         case .pair(let a, let b, let startPose):
-            guard !locked, let u = contacts[a.id], let v = contacts[b.id] else { return }
-            pose = startPose.pinch(startA: a.point, startB: b.point, nowA: u.point, nowB: v.point)
+            guard let u = contacts[a.id], let v = contacts[b.id] else { return }
+            pose = startPose.pinch(
+                startA: a.point, startB: b.point, nowA: u.point, nowB: v.point,
+                minimum: layout.minimumScale)
         default: break
         }
+        if previous != pose { resizeOrigin = nil }
     }
 
     /// A finger held still does not generate a stream of platform events.
@@ -176,32 +202,57 @@ final class CanvasInput {
         return elapsed < 720
     }
 
-    func end(_ contact: Contact) -> Event? {
-        guard let previous = contacts[contact.id] else { return nil }
-        if distance(previous, contact) > 0 {
-            var final = contact
-            // A Pencil release often reports zero force. Reuse the last
-            // pressure for the final bit of movement rather than a new dab.
-            if (final.force ?? 0) <= 0 { final.force = previous.force }
-            if final.diameter == nil { final.diameter = previous.diameter }
-            move(final)
+    func end(_ contact: Contact) -> Event? { end([contact]) }
+
+    /// UIKit lifts a set of contacts. Apply their final locations together
+    /// before removing any finger, even if UIKit varies the enumeration order.
+    func end(_ lifted: [Contact]) -> Event? {
+        let final = lifted.filter { contacts[$0.id] != nil }
+        guard !final.isEmpty else { return nil }
+        for contact in final {
+            guard let previous = contacts[contact.id], contact.time >= previous.time,
+                distance(previous, contact) > 0
+            else { continue }
+            if case .ink(let id) = mode, id == contact.id {
+                if contact.pencil && (contact.force ?? 0) <= 0,
+                    let emitted = painting.draft?.points.last
+                {
+                    // Reusing the raw force would run the low-pass filter twice.
+                    let p = pose.paper(contact.point)
+                    painting.extend(to: Sample(Float(p.x), Float(p.y), pressure: emitted.pressure))
+                } else {
+                    var last = contact
+                    if last.diameter == nil { last.diameter = previous.diameter }
+                    move(last)
+                }
+            } else {
+                contacts[contact.id] = contact
+                if let start = starts[contact.id], distance(start, contact) > 9 { tapPossible = false }
+            }
         }
-        contacts.removeValue(forKey: contact.id)
+        updateTransform()
+        for contact in final { contacts.removeValue(forKey: contact.id) }
         var result: Event?
-        if case .ink(let id) = mode, id == contact.id, let stroke = painting.end() {
-            result = .committed(stroke)
-        }
+        if case .ink = mode, let stroke = painting.end() { result = .committed(stroke) }
         if contacts.isEmpty {
             if trackingPair && tapPossible && starts.count == 2,
-                let first = starts.values.map(\.time).min(), contact.time - first <= 0.33
+                let first = starts.values.map(\.time).min(), let last = final.map(\.time).max(),
+                last - first <= 0.33, let original = pairOrigin
             {
-                // A little natural finger jitter should not move the sheet.
-                if case .pair(_, _, let original) = mode { pose = original }
+                pose = original
                 result = .revealTools
             }
             cancel()
-        } else if !trackingPair {
-            mode = .blocked
+        } else {
+            // Once a second contact arrives the remaining fingers can regrip
+            // and move the paper, but none can restart a stroke until all lift.
+            if !tapPossible { starts = contacts }
+            let remaining = Array(contacts.values)
+            switch remaining.count {
+            case 1 where !locked: mode = .drag(remaining[0], pose)
+            case 2 where !locked: mode = .pair(remaining[0], remaining[1], pose)
+            default: mode = .blocked
+            }
         }
         return result
     }
