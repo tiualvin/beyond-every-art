@@ -145,6 +145,38 @@ static inline void apply(DPPaint *s, int tile, size_t p, uint8_t coverage, bool 
     s->wrote = true;
 }
 
+#if defined(__clang__) && __has_builtin(__builtin_elementwise_sqrt) && !defined(DP_SCALAR_ONLY)
+#define DP_VECTOR_WASH 1
+typedef float DPFloat4 __attribute__((ext_vector_type(4)));
+typedef uint8_t DPByte4 __attribute__((ext_vector_type(4)));
+
+// Four neighboring Wash texels share the same nib, row and style. Keep
+// the scalar calculation's projection, feather and byte rounding order.
+static inline DPByte4 washCoverage(int x, float ax, float py, float r, float dr,
+                                   float dx, float dy, float length2, float opacity) {
+    DPFloat4 u = (DPFloat4){0.5f, 1.5f, 2.5f, 3.5f} + (float)x - ax;
+    DPFloat4 v = py;
+    DPFloat4 dot = u * dx + v * dy;
+    DPFloat4 denominator = r * length2 + dr * dot;
+    DPFloat4 numerator = r * dot + dr * (u * u + v * v);
+    DPFloat4 one = 1.f, zero = 0.f;
+    DPFloat4 safe = denominator > zero ? denominator : one;
+    DPFloat4 t = numerator >= denominator ? one : (numerator > zero ? numerator / safe : zero);
+    t = denominator > zero ? t : (dr > 0 ? one : zero);
+    DPFloat4 ex = u - t * dx, ey = v - t * dy, radius = r + t * dr;
+    DPFloat4 feather = radius * 0.6f;
+    DPFloat4 minimum = 0.6f;
+    feather = feather < minimum ? minimum : feather;
+    DPFloat4 d2 = ex * ex + ey * ey;
+    DPFloat4 alpha = 0.5f + (radius - __builtin_elementwise_sqrt(d2)) / (2 * feather);
+    alpha = alpha < zero ? zero : (alpha > one ? one : alpha);
+    alpha = alpha * alpha * (3 - 2 * alpha);
+    return __builtin_convertvector(255 * (alpha * opacity) + 0.5f, DPByte4);
+}
+#else
+#define DP_VECTOR_WASH 0
+#endif
+
 void dpSweep(DPPaint *s, DPTip a, DPTip b) {
     s->wrote = false;
     float scale = (float)s->scale;
@@ -174,7 +206,33 @@ void dpSweep(DPPaint *s, DPTip a, DPTip b) {
         float x0 = ax + lo * (bx - ax), x1 = ax + hi * (bx - ax);
         int left = greater(0, (int)floorf(fminf(x0, x1) - pad));
         int right = lesser(s->width, (int)ceilf(fmaxf(x0, x1) + pad));
-        for (int x = left; x < right; ++x) {
+        int x = left;
+#if DP_VECTOR_WASH
+        // Clipped strokes reject most texels cheaply in the scalar path.
+        if (s->style.nib == DPWash && !s->style.region) {
+            for (; x + 4 <= right; x += 4) {
+                size_t p = (size_t)y * s->width + x;
+                DPByte4 samples = washCoverage(x, ax, py, r, dr, dx, dy, length2, s->style.opacity);
+                // Only a snapshotted tile has initialized coverage. Never
+                // read across the boundary into an untouched neighbor.
+                int first = y / tileSize * s->columns + x / tileSize;
+                if (x % tileSize <= tileSize - 4 && s->touched[first]) {
+                    DPByte4 existing;
+                    memcpy(&existing, s->coverage + p, sizeof existing);
+                    DPByte4 changed = __builtin_convertvector(samples > existing, DPByte4);
+                    uint32_t bits;
+                    memcpy(&bits, &changed, sizeof bits);
+                    if (!bits) continue;
+                }
+                for (int lane = 0; lane < 4; ++lane) {
+                    if (!s->labels[p + lane] || !samples[lane]) continue;
+                    int tile = y / tileSize * s->columns + (x + lane) / tileSize;
+                    apply(s, tile, p + lane, samples[lane], false);
+                }
+            }
+        }
+#endif
+        for (; x < right; ++x) {
             size_t p = (size_t)y * s->width + x;
             uint8_t label = s->labels[p];
             if (!label || (s->style.region && label != s->style.region)) continue;

@@ -25,6 +25,74 @@ enum CoreProbe {
         for layout in [CGSize(width: 375, height: 647), CGSize(width: 1194, height: 790)] {
             try trial(layout: EditorLayout(size: layout), guide: guide)
         }
+        try pressureMatrix(guide: guide)
+        try coldRedo(guide: guide)
+    }
+
+    static func pressureMatrix(guide: RegionGuide) throws {
+        print("56 pt Wash · identical path across the Bakery Nap awning")
+        let layout = EditorLayout(size: CGSize(width: 375, height: 647))
+        let modes: [(String, Float?)] = [("Finger", nil), ("Pencil 0.50", 0.5), ("Pencil 1.00", 1)]
+        for clipped in [false, true] {
+            for (name, force) in modes {
+                let page = try Painting(guide: guide)
+                let input = CanvasInput(painting: page, layout: layout)
+                var kit = BrushKit()
+                kit.brush = .wash
+                kit.settings.size = 56
+                kit.insideLines = clipped
+                var batches: [Double] = []
+                for i in 0..<16 {
+                    kit.color = Palette.all[i % 3].colors[i % 7]
+                    func point(_ j: Int) -> Contact {
+                        let t = Double(j) / 32
+                        let paper = CGPoint(x: 63 + t * 84, y: 36 + 5 * sin(.pi * 2 * t))
+                        return Contact(
+                            id: i, point: input.pose.screen(paper), time: Double(i) + Double(j) / 240,
+                            pencil: force != nil, force: force, diameter: force == nil ? 10 : nil)
+                    }
+                    input.begin(point(0), tools: ToolState(), kit: kit)
+                    for j in stride(from: 1, through: 32, by: 4) {
+                        let start = now()
+                        for k in j..<(j + 4) { input.move(point(k)) }
+                        batches.append(ms(start))
+                        page.surface.markClean()
+                    }
+                    guard case .committed? = input.end(point(32)) else { fatalError("Missing Wash stroke") }
+                }
+                describe("\(name), \(clipped ? "clipped" : "freehand"), four moves", batches)
+                let reopened = try Painting(guide: guide, document: page.document)
+                precondition(page.surface.copyPixels() == reopened.surface.copyPixels())
+            }
+        }
+    }
+
+    static func coldRedo(guide: RegionGuide) throws {
+        var kit = BrushKit()
+        kit.brush = .wash
+        kit.settings.size = 56
+        var document = Drawing()
+        var mark = Stroke(style: StrokeStyle(kit: kit, erase: false, region: nil), start: Sample(40, 250))
+        for i in 1...240 {
+            let t = Float(i) / 240
+            _ = mark.append(Sample(40 + t * 260, 250 + 30 * sin(t * 8 * Float.pi), pressure: 0.72))
+        }
+        document.record(mark)
+        document.undo()
+        let page = try Painting(guide: guide, document: document)
+        guard let job = page.uncachedRedo() else { fatalError("Expected uncached redo") }
+        let render = now()
+        let patch = try job.render()
+        let preparation = ms(render)
+        let publish = now()
+        precondition(page.apply(patch))
+        let publication = ms(publish)
+        let expected = try Painting(guide: guide, document: page.document)
+        precondition(expected.surface.copyPixels() == page.surface.copyPixels())
+        print(
+            String(
+                format: "241-sample cold Wash redo · prepare %.3f ms · publish %.3f ms · exact pixel match",
+                preparation, publication))
     }
 
     static func trial(layout: EditorLayout, guide: RegionGuide) throws {

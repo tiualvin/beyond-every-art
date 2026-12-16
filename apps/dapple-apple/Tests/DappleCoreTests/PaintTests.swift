@@ -259,6 +259,43 @@ final class PaintTests: XCTestCase {
         XCTAssertEqual(outputs.count, 5)
     }
 
+    func testVectorWashMatchesScalarCoverageOnOneRegionIncludingPartialTiles() throws {
+        // Freehand exercises the four-lane kernel where available. A single
+        // region over the same page runs the scalar clipping path.
+        let guide = RegionGuide(previewWidth: 79, height: 87, scale: 3)
+        let fast = try Painting(guide: guide)
+        let clipped = try Painting(guide: guide)
+        var seed: UInt32 = 323
+        func value(_ bound: UInt32) -> UInt32 {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            return (seed >> 8) % bound
+        }
+        for i in 0..<48 {
+            var kit = BrushKit()
+            kit.brush = .wash
+            kit.color = value(0x1000000)
+            kit.settings = BrushSettings(size: Int(value(56)) + 1, opacity: Int(value(96)) + 5)
+            let start = Sample(Float(value(77)) + 0.28, Float(value(85)) + 0.91, pressure: 0.82)
+            fast.begin(at: start, kit: kit)
+            kit.insideLines = true
+            clipped.begin(at: start, kit: kit)
+            for _ in 0..<5 {
+                let sample = Sample(
+                    Float(value(116)) - 15.4, Float(value(120)) - 13.9,
+                    pressure: Float(value(101)) / 100)
+                fast.extend(to: sample)
+                clipped.extend(to: sample)
+            }
+            if i.isMultiple(of: 9) {
+                fast.cancel()
+                clipped.cancel()
+            } else {
+                XCTAssertEqual(fast.end() != nil, clipped.end() != nil)
+            }
+            XCTAssertEqual(fast.surface.copyPixels(), clipped.surface.copyPixels())
+        }
+    }
+
     func testIncrementalSoftwareDisplayMatchesFullPage() throws {
         let page = try Painting(guide: guide)
         let art = PrintLayer(pixels: [UInt8](repeating: 201, count: page.surface.byteCount), guide: guide)
