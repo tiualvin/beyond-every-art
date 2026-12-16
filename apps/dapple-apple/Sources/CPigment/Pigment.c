@@ -167,14 +167,26 @@ void dpSweep(DPPaint *s, DPTip a, DPTip b) {
             uint8_t label = s->labels[p];
             if (!label || (s->style.region && label != s->style.region)) continue;
             float px = x + 0.5f - ax;
-            float u = px * c + py * sn, v = (py * c - px * sn) * sy;
+            float u = px, v = py;
+            if (marker) { u = px * c + py * sn; v = (py * c - px * sn) * sy; }
             // Minimize distance / radius along the segment. A continuous
             // sweep prevents gaps even when the OS coalesces widely spaced tips.
             float dot = u * dx + v * dy;
             float denominator = r * length2 + dr * dot;
-            float t = denominator > 0 ? unit((r * dot + dr * (u * u + v * v)) / denominator)
-                                      : (dr > 0 ? 1 : 0);
-            float ex = u - t * dx, ey = v - t * dy, radius = r + dr * t;
+            // Most texels project onto an endpoint of the short sweep.
+            // Divide only when the closest point lies inside the segment.
+            float numerator = r * dot + dr * (u * u + v * v);
+            float ex = u, ey = v, radius = r;
+            if (denominator > 0 ? numerator >= denominator : dr > 0) {
+                ex -= dx;
+                ey -= dy;
+                radius += dr;
+            } else if (denominator > 0 && numerator > 0) {
+                float t = numerator / denominator;
+                ex -= t * dx;
+                ey -= t * dy;
+                radius += t * dr;
+            }
             float feather = fmaxf(marker ? 1.f : 0.6f, radius * softness);
             float d2 = ex * ex + ey * ey;
             if (d2 >= (radius + feather) * (radius + feather)) continue;
