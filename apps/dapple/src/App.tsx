@@ -19,6 +19,9 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { artworks } from './artwork'
+import { bonusArtwork } from './bonusArtwork'
+import { createBonusTest } from './bonus'
+import type { Access } from './bonus'
 import type { Artwork } from './artwork'
 import { Editor } from './Editor'
 import { Library } from './Library'
@@ -41,7 +44,12 @@ import { android, themes } from './theme'
 import { DappleContext } from './ui'
 
 const store = createProjectStore(AsyncStorage)
-const artworkIds = artworks.map(({ id }) => id)
+const artworkIds = [...artworks, bonusArtwork].map(({ id }) => id)
+// Expo inlines this opt-in at bundle time. No production provider exists.
+const bonusTest = createBonusTest(
+  AsyncStorage,
+  process.env.EXPO_PUBLIC_DAPPLE_BONUS_TEST === '1',
+)
 
 function androidHaptic(kind: Feedback) {
   const patterns = Haptics.AndroidHaptics
@@ -66,6 +74,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Library')
   const [position, setPosition] = useState<LibraryPosition>()
   const [artwork, setArtwork] = useState<Artwork | null>(null)
+  const [access, setAccess] = useState<Access>('hidden')
   const [projects, setProjects] = useState<Projects>({})
   const [preferences, setPreferences] = useState(defaultPreferences)
   const [reduceTransparency, setReduceTransparency] = useState(false)
@@ -92,9 +101,14 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-    void Promise.all([store.load(artworkIds), store.loadPreferences()]).then(
-      ([loaded, { raw, legacy }]) => {
+    void Promise.all([
+      store.load(artworkIds),
+      store.loadPreferences(),
+      bonusTest.load(),
+    ]).then(
+      ([loaded, { raw, legacy }, bonus]) => {
         if (!active) return
+        setAccess(bonus)
         currentProjects.current = loaded
         currentPreferences.current = decodePreferences(raw, legacy)
         setProjects(loaded)
@@ -254,7 +268,9 @@ export default function App() {
                   setPosition(undefined)
                   setTab(next)
                 }}
+                bonus={{ access, provider: bonusTest, onAccess: setAccess }}
                 onOpen={(page, from) => {
+                  if (page.id === bonusArtwork.id && access !== 'earned') return
                   setPosition(from)
                   setArtwork(page)
                 }}

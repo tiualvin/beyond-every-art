@@ -10,7 +10,11 @@ import {
 } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { artworks } from './artwork'
+import { artworks as freePages } from './artwork'
+import { bonusArtwork } from './bonusArtwork'
+import { availablePages } from './bonus'
+import { BonusPage } from './BonusPage'
+import type { BonusProps } from './BonusPage'
 import type { Artwork } from './artwork'
 import {
   continuePage,
@@ -46,6 +50,7 @@ export type GalleryProps = {
   height: number
   tab: Gallery
   projects: Projects
+  bonus: BonusProps
   onChange: (id: string, values: Partial<Project>) => void
   initial?: GallerySelection
   level?: string
@@ -302,6 +307,7 @@ function Card({
 }
 
 export function GalleryView({
+  bonus,
   tab,
   projects,
   width,
@@ -327,6 +333,7 @@ export function GalleryView({
   const activeFilter = level ?? filter
   const choices = byLevel ? levelFilters : filters[tab]
   const { favorites } = preferences
+  const artworks = availablePages(freePages, bonusArtwork, bonus.access)
   const pages = galleryPages(
     artworks,
     projects,
@@ -343,7 +350,8 @@ export function GalleryView({
       artworks.find((page) => !isStarted(projects[page.id])))
     : null
   const overlay = Boolean(hero && !android)
-  const firstDrawing = !!hero && !Object.values(projects).some(isStarted)
+  const firstDrawing =
+    !!hero && !artworks.some(({ id }) => isStarted(projects[id]))
   const tiles = pages.filter((page) => page !== hero)
   const collections = new Map<string, number>()
   for (const { collection } of tiles) {
@@ -587,6 +595,13 @@ export function GalleryView({
           </View>
         </View>
       ))}
+      {featured && bonus.access !== 'hidden' && (
+        <BonusPage
+          {...bonus}
+          project={projects[bonusArtwork.id]}
+          onOpen={() => open(bonusArtwork)}
+        />
+      )}
       {!tiles.length && !hero && (
         <View style={styles.empty}>
           <Text style={[styles.message, { color: theme.muted }]}>{empty}</Text>
