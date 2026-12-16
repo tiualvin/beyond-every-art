@@ -34,12 +34,36 @@ final class PageStore {
         let entries: [Entry]
         let cursor: Int
         let starter: Bool
+        let checksum: UInt64
 
         init(entries: [Entry], drawing: Drawing) {
             header = Header(format: 1, page: BakeryNap.id, guide: BakeryNap.guideVersion)
             self.entries = entries
             cursor = drawing.cursor
             starter = drawing.starter
+            checksum = Self.digest(entries, cursor: drawing.cursor, starter: drawing.starter)
+        }
+
+        /// Cover the history order, redo cursor and starter switch, including
+        /// damage that still parses as plausible JSON. Use a fixed byte order
+        /// independent of Foundation's whitespace and escaping choices.
+        private static func digest(_ entries: [Entry], cursor: Int, starter: Bool) -> UInt64 {
+            var data = Data(capacity: 9 + 24 * entries.count)
+            var offset = UInt64(cursor).littleEndian
+            withUnsafeBytes(of: &offset) { data.append(contentsOf: $0) }
+            data.append(starter ? 1 : 0)
+            for entry in entries {
+                var uuid = entry.id.uuid
+                var hash = entry.checksum.littleEndian
+                withUnsafeBytes(of: &uuid) { data.append(contentsOf: $0) }
+                withUnsafeBytes(of: &hash) { data.append(contentsOf: $0) }
+            }
+            return data.dappleChecksum
+        }
+
+        var valid: Bool {
+            (0...entries.count).contains(cursor)
+                && checksum == Self.digest(entries, cursor: cursor, starter: starter)
         }
     }
 
@@ -85,14 +109,21 @@ final class PageStore {
         guard let bytes else { return nil }
         // Detect a future envelope before asking the v1 decoder to interpret
         // the payload. Never replace a newer file with an older backup.
-        guard let envelope = try? decoder.decode(Container.self, from: bytes) else { return nil }
+        guard let envelope = try? decoder.decode(Container.self, from: bytes) else {
+            // A complete, differently versioned document is not a torn save.
+            // Even an explicit recovery must never replace one by accident.
+            if let value = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+               value["version"] != nil || value["format"] != nil {
+                throw PageStoreError.incompatiblePage
+            }
+            return nil
+        }
         guard envelope.header.format == 1 else { throw PageStoreError.newerFormat }
-        guard let index = try? decoder.decode(Index.self, from: bytes),
-              (0...index.entries.count).contains(index.cursor) else { return nil }
+        guard let index = try? decoder.decode(Index.self, from: bytes) else { return nil }
         guard index.header.page == BakeryNap.id, index.header.guide == BakeryNap.guideVersion else {
             throw PageStoreError.incompatiblePage
         }
-        return index
+        return index.valid ? index : nil
     }
 
     func open() throws -> OpenedPage {

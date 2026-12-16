@@ -103,6 +103,39 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(try newStore().open().drawing, first)
     }
 
+    func testWellFormedButDamagedCursorCannotSilentlyUndoWork() throws {
+        var drawing = Drawing()
+        drawing.record(Stroke(style: Fixture.style, start: Fixture.sample))
+        try store.save(drawing)
+        let before = drawing
+        drawing.record(Stroke(style: Fixture.style, start: Sample(141, 200)))
+        try store.save(drawing)
+        let bytes = try String(contentsOf: index, encoding: .utf8)
+        for cursor in ["0", "-1"] {
+            let changed = bytes.replacingOccurrences(of: #""cursor":2"#, with: "\"cursor\":" + cursor)
+            XCTAssertNotEqual(changed, bytes)
+            try Data(changed.utf8).write(to: index)
+            let restored = try store.open()
+            XCTAssertEqual(restored.drawing, before)
+            XCTAssertEqual(restored.recovery, .init(previousSnapshot: true, skipped: 0))
+            XCTAssertThrowsError(try store.save(drawing))
+        }
+    }
+
+    func testASeparateFormatAndAChangedGuideStayReadOnlyDespiteBackup() throws {
+        try store.save(Drawing(starter: false))
+        let current = try String(contentsOf: index, encoding: .utf8)
+        let otherEdition = current.replacingOccurrences(of: "apple-1", with: "apple-3")
+        XCTAssertNotEqual(current, otherEdition)
+        for foreign in [#"{"version":2,"strokes":[]}"#, otherEdition] {
+            try Data(foreign.utf8).write(to: index)
+            XCTAssertThrowsError(try store.open()) { XCTAssertEqual($0 as? PageStoreError, .incompatiblePage) }
+            XCTAssertThrowsError(try store.save(Drawing()))
+            XCTAssertThrowsError(try store.keepRecoveredCopy())
+            XCTAssertEqual(try Data(contentsOf: index), Data(foreign.utf8))
+        }
+    }
+
     func testUnknownVersionOrTwoBadIndexesCannotBeOverwritten() throws {
         try store.save(Drawing(starter: false))
         let future = Data(#"{"header":{"format":9},"unknownPayload":[]}"#.utf8)
