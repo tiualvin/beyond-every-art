@@ -9,29 +9,37 @@ The native project was prepared on 16 December 2026 using a Linux cloud computer
 | Check                      | Result                                                                                                                                                                                                                             |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Original source            | 35 of 35 Node tests passed in an isolated export of the pinned `apps/dapple`.                                                                                                                                                      |
-| Apple engine               | 38 of 38 XCTest cases passed in Debug, Release and AddressSanitizer builds. Swift process leak reporting was disabled for that sanitizer run.                                                                                      |
-| Controller                 | Two additional editor tests passed in a temporary Linux harness using the actual Studio controller, guide, paint engine and disk writer. Apple artwork decoding, display, haptic and lifecycle services used test doubles.         |
-| C engine                   | Strict C17 compilation passed. A separate synthetic stroke run passed AddressSanitizer with leak checking and UndefinedBehaviorSanitizer.                                                                                          |
+| Apple engine               | 60 of 60 portable XCTest cases passed in Debug, Release and AddressSanitizer builds. Swift process leak reporting was disabled for that sanitizer run.                                                                                      |
+| Controller                 | Four additional editor tests passed in a temporary Linux harness using the actual Studio controller, guide, paint engine and disk writer. Apple artwork decoding, display, haptic and lifecycle services used test doubles.         |
+| C engine                   | Strict C17 compilation passed. A 3,000-stroke comparison of scalar and vector builds passed AddressSanitizer and UndefinedBehaviorSanitizer.                                                                                          |
 | Artwork                    | JPEG, JSON paths and icon matched the original hashes. Sampling all 1,733,400 pixels with CanvasKit 0.41.0 reproduced the packaged mask exactly.                                                                                   |
 | Native clipping adjustment | A separate test on the right doughnut checks ink, a broad wash, erasing and replay. The Apple adjustment changes 598 region labels in memory. See [Credits](CREDITS.md).                                                           |
 | Layout and input           | The portable tests cover 14 viewport and safe-area combinations at standard and larger type, a zero-size transition, synthetic fingers and Pencil force, cancellation, pinch, turn, Fit, lock, tool options and two-finger reveal. |
 | Project                    | The project graph, resource membership, scheme XML, plists, module import and Swift syntax were checked. Simulated device inventories exercised the Mac script’s selection and failure paths.                                      |
 
-The project has 25 application source files, including the shader and C kernel, eight unit-test source files and one UI-test source file. The test suite checks damaged marks and indexes, missing caches, previous-generation recovery, write failures and retry, redo through a cold reopen, and the newest pending state during a 500-edit burst.
+See the [review report](REVIEW.md) for the ten investigations. One permission test runs only on Linux. The project has 25 application source files, including the shader and C kernel, eight unit-test source files and one UI-test source file. The test suite checks damaged marks and indexes, missing caches, previous-generation recovery, write failures and retry, redo through a cold reopen, and the newest pending state during a 500-edit burst.
 
 ### Portable timing sample
 
 The CPU probe ran three times on a four-vCPU Debian 13 x86-64 instance with a Xeon Platinum 8573C, Swift 6.1.2 using `-O`, and Clang 17 using `-O3`. Each run simulated 200 strokes apiece in safe areas of 375 × 647 and 1194 × 790 points. Each stroke had 32 moves grouped into eight batches. Full and cached replays both matched the original pigment pixels exactly in every run.
 
-| Work measured                                    | Range across the six trials |
-| ------------------------------------------------ | --------------------------- |
-| Four moves with default brushes, 95th percentile | 1.13–1.25 ms                |
-| Four moves with a 56 pt wash, 95th percentile    | 2.56–3.31 ms                |
-| Read 200 saved strokes                           | 20–23 ms                    |
-| Rebuild all 200 strokes after reading            | 811–956 ms                  |
-| Verify a cache and replay the final 16 strokes   | 105–141 ms                  |
+| Work measured | Range across six trials |
+| --- | --- |
+| Four moves with default brushes, 95th percentile | 0.95–1.06 ms |
+| Four moves with a 56 pt finger Wash, 95th percentile | 1.99–2.81 ms |
+| Read 200 saved strokes | 19.62–26.21 ms |
+| Rebuild all 200 strokes after reading | 682–775 ms |
+| Verify a cache and replay the final 16 strokes | 78–115 ms |
 
-The slowest wall-clock batches reached 16.37 ms with default sizes and 21.27 ms with the largest wash. The cause of the outliers is unresolved. These figures cover CPU work in a shared Linux environment. They exclude UIKit, GPU upload, display presentation and the platform’s scheduling of real contacts. They cannot establish the experience on a phone or tablet.
+A separate 56 pt Wash trial across the same awning compared finger and simulated Pencil input. Each of three runs used 128 four-move batches per condition.
+
+| Simulated input | Freehand, 95th percentile | Stay inside the lines, 95th percentile |
+| --- | --- | --- |
+| Finger | 2.11–2.67 ms | 1.02–1.07 ms |
+| Pencil at 0.50 force | 2.29–2.45 ms | 1.06–1.15 ms |
+| Pencil at 1.00 force | 5.08–5.47 ms | 1.28–1.33 ms |
+
+The slowest wall-clock batches reached 5.49 ms with default sizes and 34.94 ms with the largest Wash. The cause of the outliers is unresolved. These figures cover CPU work in a shared Linux environment. They exclude UIKit, GPU upload, display presentation and the platform’s scheduling of real contacts. They cannot establish the experience on a phone or tablet.
 
 ### Design reference access
 
@@ -39,9 +47,9 @@ The exact 12 private Library IDs were requested. Library supplied extracted text
 
 ## First check in Xcode
 
-Open **Dapple.xcodeproj**, choose **Dapple** and an iPhone Simulator, then press **⌘R**. Use **⌘U** to run unit and UI tests. Repeat with an iPad Simulator. The UI tests start at the Library and use unique Debug-only test books. The hosted Metal test checks the decoded art and compares rendered pixels with the CPU compositor after edits. A missing Metal device causes that GPU test to skip.
+Open **Dapple.xcodeproj**, choose **Dapple** and an iPhone Simulator, then press **⌘R**. Use **⌘U** to run unit and UI tests. Repeat with an iPad Simulator. The UI tests start at the Library and use unique Debug-only test books. Hosted tests check decoded art, compare rendered pixels with the CPU compositor, and verify tilted, clipped and zoomed renders with a high-frequency texture at 2× and 3×. A missing Metal device skips the GPU tests and leaves validation incomplete.
 
-An optional command runs a Release Simulator build and Debug tests on installed iPhone and iPad Simulators. It prefers a compact phone and an 11-inch tablet. It prints the location of logs and `.xcresult` reports, including the UI screenshots. No personal team or physical-device destination is used.
+An optional command runs a Release Simulator build and Debug tests on installed iPhone and iPad Simulators. It prefers a compact phone and an 11-inch tablet. The script flags missing suite results or skipped GPU tests. It prints the location of logs and `.xcresult` reports, including the UI screenshots. No personal team or physical-device destination is used.
 
 ```sh
 bash Scripts/check-mac.sh
@@ -54,13 +62,13 @@ bash Scripts/check-mac.sh
 3. Turn on **Stay inside the lines**. Cross two awning stripes and the right doughnut hole. Repeat with the eraser. A touch on a printed line should leave the undo count unchanged. Undo and redo both marks.
 4. Hold Brush once and switch through all five previews. Select Wash at 34 pt and 42%, then Ink at 14 pt and 80%. Switch back and verify Wash retains its settings. The drawing and history controls should hold still. Tap outside to dismiss and check for stray marks.
 5. Pinch, pan and turn, then rotate the device. Check Fit, Lock, Move, Hide and Show Tools. Try a two-finger reveal. Check larger text, VoiceOver options and focus return, Increase Contrast and Reduce Motion.
-6. Undo once, close, quit and relaunch. Choose Continue coloring and redo. Confirm the same drawing, starter setting, active brush, pressure and clipping settings. Repeat after backgrounding.
+6. Undo once, close, quit and relaunch. Choose Continue coloring and redo. Confirm the same drawing, starter setting, active brush, pressure and clipping settings. Repeat after backgrounding. Trigger a save failure in a disposable test book and check VoiceOver focus on Retry. Confirm the system picker exports a separate folder and leaves the conflicting book untouched.
 
 ### Physical checks still needed
 
-With separately authorized device access, compare the same strokes and transitions in a Release build on a real iPhone and an iPad with Pencil. Check changing force, palm rejection, cancellation, and one light hold haptic on supported hardware. Taps and drawing should stay silent.
+With separately authorized device access, compare the same strokes and transitions in a Release build on a real iPhone and an iPad with Pencil. Check changing force, delayed force updates, palm rejection, cancellation, and one light hold haptic on supported hardware. The current stroke records pressure available at sample time. Taps and drawing should stay silent.
 
-Use Product → Profile with Animation Hitches, Time Profiler and Points of Interest. Record the model, OS, refresh rate, build revision, display path, hitch durations and actions that trigger them. The `local.dapple.apple` signposts include **Contact began**, **Contact samples**, **Paper submitted**, **Paper presented** and **Ink presented**. The last reports time from the oldest pending touch timestamp to drawable presentation. Treat it as a timing proxy. Use high-frame-rate video for a physical touch-to-visible-ink comparison. No signing, upload or distribution is part of this handoff.
+Use Product → Profile with Animation Hitches, Time Profiler and Points of Interest. Record the model, OS, refresh rate, build revision, display path, hitch durations and actions that trigger them. The `local.dapple.apple` signposts include **Contact began**, **Contact samples**, **Paper submitted**, **Paper presented** and **Ink presented**. The last reports time from the oldest pending touch that changed the paint layer to drawable presentation. Treat it as a timing proxy. Use high-frame-rate video for a physical touch-to-visible-ink comparison. No signing, upload or distribution is part of this handoff.
 
 ## Repeat the portable checks
 
