@@ -1,0 +1,116 @@
+import Foundation
+#if SWIFT_PACKAGE
+import CPigment
+#endif
+
+private extension Brush {
+    var nib: DPNib {
+        switch self {
+        case .pencil: return DPPencil
+        case .ink: return DPInk
+        case .marker: return DPMarker
+        case .pastel: return DPPastel
+        case .wash: return DPWash
+        }
+    }
+}
+
+struct PrintLayer {
+    let rgba: [UInt8]
+
+    init(pixels: [UInt8], guide: RegionGuide) {
+        precondition(pixels.count == guide.labels.count * 4)
+        var result = pixels
+        dpPreparePrint(&result, guide.labels, guide.labels.count)
+        rgba = result
+    }
+}
+
+final class Patch {
+    fileprivate let handle: OpaquePointer
+    let cost: Int
+
+    fileprivate init(_ handle: OpaquePointer) {
+        self.handle = handle
+        cost = dpPatchCost(handle)
+    }
+
+    deinit { dpDestroyPatch(handle) }
+}
+
+/// Single-owner working layer. The renderer copies dirty bytes immediately,
+/// never retaining a pointer to memory that can change under an in-flight GPU.
+final class PaintSurface {
+    enum Failure: Error { case allocation, invalidStroke }
+
+    let guide: RegionGuide
+    private let handle: OpaquePointer
+    private var regions: [DPRect]
+    private var size = 0
+
+    init(guide: RegionGuide) throws {
+        self.guide = guide
+        guard let surface = dpCreate(Int32(guide.width), Int32(guide.height), Int32(guide.scale), guide.labels) else {
+            throw Failure.allocation
+        }
+        handle = surface
+        regions = Array(repeating: DPRect(), count: Int(dpMaxRegions(surface)))
+    }
+
+    deinit { dpDestroy(handle) }
+
+    var pixels: UnsafePointer<UInt8> { dpPixels(handle) }
+    var byteCount: Int { guide.width * guide.height * 4 }
+
+    func dirtyRegions() -> ArraySlice<DPRect> {
+        let n = Int(dpDirtyRegions(handle, &regions))
+        return regions.prefix(n)
+    }
+
+    func invalidateAll() { dpInvalidate(handle) }
+    func markClean() { dpMarkClean(handle) }
+
+    func begin(_ style: StrokeStyle) {
+        size = style.settings.size
+        let parameters = DPStyle(nib: style.brush.nib, rgb: style.color,
+                                 opacity: Float(style.settings.opacity) / 100,
+                                 region: style.region ?? 0, erase: style.erase)
+        dpBegin(handle, parameters)
+    }
+
+    func sweep(_ a: Sample, _ b: Sample) {
+        dpSweep(handle,
+                DPTip(x: a.x, y: a.y, radius: a.radius(size: size)),
+                DPTip(x: b.x, y: b.y, radius: b.radius(size: size)))
+    }
+
+    func cancel() { dpCancel(handle) }
+
+    func finish() -> Patch? { dpFinish(handle).map(Patch.init) }
+
+    func swap(_ patch: Patch) { dpSwap(handle, patch.handle) }
+
+    func replay(_ stroke: Stroke) -> Patch? {
+        guard let first = stroke.points.first else { return nil }
+        begin(stroke.style)
+        sweep(first, first)
+        var previous = first
+        for next in stroke.points.dropFirst() {
+            sweep(previous, next)
+            previous = next
+        }
+        return finish()
+    }
+
+    func composite(with art: PrintLayer, starter: Bool) -> Data {
+        precondition(art.rgba.count == byteCount)
+        var data = Data(count: byteCount)
+        data.withUnsafeMutableBytes { raw in
+            dpComposite(raw.bindMemory(to: UInt8.self).baseAddress, art.rgba,
+                        pixels, byteCount / 4, starter)
+        }
+        return data
+    }
+
+    func copyPixels() -> Data { Data(bytes: pixels, count: byteCount) }
+}

@@ -1,0 +1,186 @@
+import Foundation
+import XCTest
+@testable import DappleCore
+
+enum Fixture {
+    static let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let guide = try! RegionGuide(bakery: Data(contentsOf: root.appendingPathComponent("App/Resources/bakery-nap.regions")))
+    static let sample = Sample(63, 36, pressure: 0.8)
+    static let style = StrokeStyle(kit: BrushKit(), erase: false, region: nil)
+
+    static func draw(_ page: Painting, _ from: Sample, _ to: Sample, _ kit: BrushKit = BrushKit(), erase: Bool = false) {
+        XCTAssertTrue(page.begin(at: from, kit: kit, erasing: erase))
+        page.extend(to: to)
+        XCTAssertNotNil(page.end())
+    }
+
+    static func pixel(_ surface: PaintSurface, _ x: Int, _ y: Int) -> [UInt8] {
+        let p = (y * surface.guide.width + x) * surface.guide.scale * 4
+        return Array(UnsafeBufferPointer(start: surface.pixels + p, count: 4))
+    }
+}
+
+final class PaintTests: XCTestCase {
+    let guide = Fixture.guide
+
+    func testRealAwningAndBackgroundHoles() throws {
+        XCTAssertEqual(guide.count, 214)
+        // #270 clips the illustration to a rounded rectangle with radius 10.
+        // These four components lie entirely beyond those rounded corners.
+        let missing = Set(UInt8(1)...UInt8(214)).subtracting(guide.labels)
+        XCTAssertEqual(missing, [13, 17, 18, 20])
+        XCTAssertEqual(guide.region(x: 63, y: 36), 190)
+        XCTAssertEqual(guide.region(x: 106, y: 36), 185)
+        XCTAssertNil(guide.region(x: 0, y: 0))
+        XCTAssertNil(guide.region(x: .infinity, y: 0))
+        XCTAssertNil(guide.region(x: .nan, y: 0))
+        XCTAssertEqual(guide.region(x: 70, y: 320), 113)
+        XCTAssertNotEqual(guide.region(x: 109, y: 343), 214)
+        XCTAssertThrowsError(try RegionGuide(bakery: Data("[]".utf8)))
+    }
+
+    func testLineStartIsAMissAndFreeStrokesStayOffTheMargin() throws {
+        let page = try Painting(guide: guide)
+        var kit = BrushKit()
+        kit.insideLines = true
+        let line = try XCTUnwrap((63...106).first { guide.region(x: Float($0), y: 36) == nil })
+        XCTAssertFalse(page.begin(at: Sample(Float(line), 36), kit: kit))
+        XCTAssertNil(page.end())
+        XCTAssertFalse(page.document.canUndo)
+        kit.insideLines = false
+        Fixture.draw(page, Sample(Float(line), 36), Sample(-10, 36), kit)
+        XCTAssertEqual(Fixture.pixel(page.surface, line, 36)[3], 255)
+        XCTAssertEqual(Fixture.pixel(page.surface, 10, 36)[3], 0)
+    }
+
+    func testWideWashAndEraserDoNotJumpStripes() throws {
+        let page = try Painting(guide: guide)
+        var kit = BrushKit()
+        kit.brush = .wash
+        kit.settings = BrushSettings(size: 56, opacity: 42)
+        kit.insideLines = true
+        let left = Sample(63, 36), right = Sample(106, 36)
+        Fixture.draw(page, left, right, kit)
+        XCTAssertEqual(Fixture.pixel(page.surface, 63, 36)[3], 107)
+        XCTAssertEqual(Fixture.pixel(page.surface, 106, 36)[3], 0)
+        kit.insideLines = false
+        Fixture.draw(page, left, right, kit)
+        let untouched = Fixture.pixel(page.surface, 106, 36)
+        XCTAssertEqual(untouched[3], 107)
+        kit.insideLines = true
+        Fixture.draw(page, left, right, kit, erase: true)
+        XCTAssertEqual(Fixture.pixel(page.surface, 63, 36), [253, 249, 240, 255])
+        XCTAssertEqual(Fixture.pixel(page.surface, 106, 36), untouched)
+        XCTAssertEqual(page.document.strokes.map { $0.style.region }, [190, nil, 190])
+        let replayed = try Painting(guide: guide, document: page.document)
+        XCTAssertEqual(page.surface.copyPixels(), replayed.surface.copyPixels())
+    }
+
+    func testInkAlwaysSitsAbovePigmentAndEraser() throws {
+        let mini = RegionGuide(previewWidth: 8, height: 8, scale: 1)
+        let printLayer = PrintLayer(pixels: [UInt8](repeating: 0, count: 8 * 8 * 4), guide: mini)
+        let page = try Painting(guide: mini)
+        let start = Sample(1, 1), end = Sample(7, 7)
+        Fixture.draw(page, start, end)
+        Fixture.draw(page, start, end, erase: true)
+        for starter in [false, true] {
+            let color = page.surface.composite(with: printLayer, starter: starter)
+            XCTAssertEqual(Array(color.prefix(4)), [51, 26, 23, 255])
+        }
+    }
+
+    func testSelfCrossingWashIsOneApplicationAndTapGrowsInPlace() throws {
+        let page = try Painting(guide: guide)
+        var kit = BrushKit()
+        kit.brush = .wash
+        let center = Sample(150, 300)
+        page.begin(at: Sample(100, 300), kit: kit)
+        page.extend(to: center)
+        page.extend(to: Sample(200, 300))
+        page.extend(to: center)
+        page.extend(to: Sample(150.1, 300, pressure: 1))
+        XCTAssertFalse(page.extend(to: Sample(150.1, 300, pressure: 0.01)))
+        let stroke = try XCTUnwrap(page.end())
+        XCTAssertEqual(stroke.points.count, 4)
+        XCTAssertEqual(stroke.points.last?.pressure, 1)
+        XCTAssertEqual(Fixture.pixel(page.surface, 150, 300)[3], 107)
+        XCTAssertGreaterThan(Fixture.pixel(page.surface, 150, 330)[3], 0)
+        let replayed = try Painting(guide: guide, document: page.document)
+        XCTAssertEqual(page.surface.copyPixels(), replayed.surface.copyPixels())
+    }
+
+    func testCancellationDirtyBoundsAndHistoryBranch() throws {
+        let page = try Painting(guide: guide)
+        page.surface.markClean()
+        let empty = page.surface.copyPixels()
+        page.begin(at: Fixture.sample, kit: BrushKit())
+        XCTAssertLessThan(page.surface.dirtyRegions().reduce(0) { $0 + $1.width * $1.height }, 30_000)
+        page.surface.markClean()
+        page.cancel()
+        XCTAssertFalse(page.surface.dirtyRegions().isEmpty)
+        XCTAssertEqual(empty, page.surface.copyPixels())
+        XCTAssertFalse(page.document.canUndo)
+        Fixture.draw(page, Fixture.sample, Sample(332, 492))
+        let diagonal = page.surface.copyPixels()
+        Fixture.draw(page, Sample(250, 242), Sample(305, 240))
+        let both = page.surface.copyPixels()
+        guard case .restored = page.undo() else { return XCTFail() }
+        XCTAssertEqual(diagonal, page.surface.copyPixels())
+        XCTAssertTrue(page.redo())
+        XCTAssertEqual(both, page.surface.copyPixels())
+        _ = page.undo()
+        Fixture.draw(page, Sample(50, 445), Sample(210, 441))
+        XCTAssertFalse(page.redo())
+        XCTAssertEqual(page.document.cursor, 2)
+        XCTAssertNotEqual(both, page.surface.copyPixels())
+        let replayed = try Painting(guide: guide, document: page.document)
+        XCTAssertEqual(page.surface.copyPixels(), replayed.surface.copyPixels())
+    }
+
+    func testEvictionRebuildRetainsOldPageAndRedo() throws {
+        let page = try Painting(guide: guide, cacheLimit: 0)
+        Fixture.draw(page, Fixture.sample, Sample(100, 25))
+        let original = page.surface.copyPixels()
+        guard case .replay(let snapshot) = page.undo() else { return XCTFail() }
+        XCTAssertEqual(page.document.cursor, 1)
+        let rebuilt = try Painting(guide: guide, document: snapshot)
+        XCTAssertTrue(rebuilt.redo())
+        XCTAssertEqual(rebuilt.surface.copyPixels(), original)
+    }
+
+    func testAllNibsDistinctAndReplayIndependentOfCurrentKit() throws {
+        var kit = BrushKit()
+        let mini = RegionGuide(previewWidth: 98, height: 60, scale: 2)
+        var outputs = Set<Data>()
+        for brush in Brush.allCases {
+            let page = try Painting(guide: mini)
+            kit.brush = brush
+            kit.settings = BrushSettings(size: 25, opacity: 80)
+            Fixture.draw(page, Sample(18, 30, pressure: 0.1), Sample(80, 30, pressure: 0.95), kit)
+            let bytes = page.surface.copyPixels()
+            outputs.insert(bytes)
+            XCTAssertEqual(try Painting(guide: mini, document: page.document).surface.copyPixels(), bytes)
+        }
+        XCTAssertEqual(outputs.count, 5)
+    }
+
+    func testPressureResponseAndKitParity() {
+        var p = PressureResponse()
+        XCTAssertEqual(p.sample(force: .nan, diameter: 12, heldMS: 0, speed: 0), 0.5)
+        XCTAssertGreaterThan(p.sample(force: nil, diameter: 17, heldMS: 0, speed: 0), 0.7)
+        p = PressureResponse()
+        XCTAssertLessThan(p.sample(force: nil, diameter: nil, heldMS: 0, speed: 1.5), 0.4)
+        p = PressureResponse()
+        XCTAssertGreaterThan(p.sample(force: nil, diameter: nil, heldMS: 680, speed: 0), 0.9)
+        p = PressureResponse()
+        XCTAssertEqual(p.sample(force: 1.9, diameter: nil, heldMS: 0, speed: 0), 1)
+        var kit = BrushKit()
+        kit.settings = BrushSettings(size: 14, opacity: 80)
+        kit.brush = .wash
+        XCTAssertEqual(kit.settings, BrushSettings(size: 34, opacity: 42))
+        kit.brush = .ink
+        XCTAssertEqual(kit.settings, BrushSettings(size: 14, opacity: 80))
+        XCTAssertEqual(Sample(1, 1).radius(size: 12), 6)
+    }
+}
