@@ -1,0 +1,72 @@
+import Foundation
+import XCTest
+#if SWIFT_PACKAGE
+@testable import DappleCore
+#else
+@testable import Dapple
+#endif
+
+final class MediaTests: XCTestCase {
+    func testPreviewTracksRealSettingsPressureAndPigment() throws {
+        var kit = BrushKit()
+        let outputs = try Brush.allCases.map { try BrushPreview.image(brush: $0, kit: kit) }
+        XCTAssertEqual(Set(outputs).count, 5)
+        XCTAssertTrue(outputs.allSatisfy { $0.contains(where: { $0 != 0 }) })
+        kit.pressure = false
+        let fixed = try BrushPreview.image(brush: .ink, kit: kit)
+        XCTAssertNotEqual(fixed, outputs[1])
+        kit.color = 0x123456
+        let dark = try BrushPreview.image(brush: .ink, kit: kit)
+        XCTAssertNotEqual(fixed, dark)
+        kit.settings = BrushSettings(size: 14, opacity: 80)
+        let changed = try BrushPreview.image(brush: .ink, kit: kit)
+        XCTAssertNotEqual(dark, changed)
+        XCTAssertEqual(changed, try BrushPreview.image(brush: .ink, kit: kit))
+    }
+
+    func testAllPaletteSwatchesHaveNamesAndRoundTripThroughTheMixer() {
+        XCTAssertEqual(Palette.all.map(\.name), ["Sunday Morning", "Flower Market", "After Hours"])
+        for color in Palette.all.flatMap(\.colors) {
+            XCTAssertEqual(Mixer(color).color, color)
+            XCTAssertTrue(SwatchName.describe(color).contains(", #"))
+            XCTAssertEqual(SwatchName.hex(color).count, 7)
+        }
+        for color: UInt32 in [0, 0xFFFFFF, 0x808080, 0x00FF00, 0x0000FF, 0xFF0000, 0x010204] {
+            XCTAssertEqual(Mixer(color).color, color)
+        }
+        var kit = BrushKit()
+        for c in 0..<10 { kit.remember(UInt32(c)) }
+        kit.remember(5)
+        XCTAssertEqual(kit.recent, [5, 9, 8, 7, 6, 4, 3])
+    }
+
+    func testDeterministicRapidStrokesAndReplayAfterPressureChanges() throws {
+        let guide = RegionGuide(previewWidth: 200, height: 200, scale: 2)
+        let page = try Painting(guide: guide, cacheLimit: 512 * 1024)
+        var state: UInt32 = 901
+        func random() -> Float {
+            state = state &* 1_664_525 &+ 1_013_904_223
+            return Float(state % 1000) / 1000
+        }
+        var kit = BrushKit()
+        for i in 0..<150 {
+            kit.brush = Brush.allCases[i % 5]
+            kit.color = Palette.all[i % 3].colors[i % 7]
+            let x = 30 + random() * 115, y = 30 + random() * 115
+            let start = Sample(x, y, pressure: random())
+            page.begin(at: start, kit: kit, erasing: i.isMultiple(of: 9))
+            for j in 0..<14 {
+                let next = Sample(x + Float(j) * 2, y + random() * 3, pressure: random())
+                page.extend(to: next)
+                if j.isMultiple(of: 4) { page.extend(to: Sample(next.x, next.y, pressure: 1)) }
+            }
+            if i.isMultiple(of: 13) { page.cancel() }
+            else { page.end() }
+        }
+        let replayed = try Painting(guide: guide, document: page.document)
+        let original = page.surface.copyPixels()
+        let replay = replayed.surface.copyPixels()
+        let differing = zip(original, replay).filter { $0 != $1 }.count
+        XCTAssertEqual(differing, 0)
+    }
+}

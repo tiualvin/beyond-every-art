@@ -1,0 +1,710 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		FB54BD61C76B75192F7F459F /* AdjustTray.swift in Sources */ = { isa = PBXBuildFile; fileRef = 3A2C132ADEF6EF5F336FC772 /* AdjustTray.swift */; };
+		404264B372B1E2945233D21E /* ArtResources.swift in Sources */ = { isa = PBXBuildFile; fileRef = 46B1816021748762203F33DE /* ArtResources.swift */; };
+		D60D2E3A2FE5D321F0ED3936 /* Canvas.metal in Sources */ = { isa = PBXBuildFile; fileRef = 7EC9F172F1D9A6D005132A5F /* Canvas.metal */; };
+		6E650E7E04E9726BA7BAD097 /* Chrome.swift in Sources */ = { isa = PBXBuildFile; fileRef = 224398F63CD8D480E4F073FF /* Chrome.swift */; };
+		BB57E4479D379434C7DDF50B /* ColorTray.swift in Sources */ = { isa = PBXBuildFile; fileRef = 1D57D379E6A009BA55AFA88D /* ColorTray.swift */; };
+		D16DDE782B371F89B0A32791 /* DappleApp.swift in Sources */ = { isa = PBXBuildFile; fileRef = B5578D0907CFC13C89F2058A /* DappleApp.swift */; };
+		1ABD04CEC7A56FB6BA0DEB10 /* EditorView.swift in Sources */ = { isa = PBXBuildFile; fileRef = 9108AA2D10810FFC58272386 /* EditorView.swift */; };
+		D50DB53DE3524F38C6F7C6ED /* LibraryView.swift in Sources */ = { isa = PBXBuildFile; fileRef = 1879A43C0E6C7B88954EED21 /* LibraryView.swift */; };
+		FC6CAEFD3B278C128897EEB5 /* MetalPresenter.swift in Sources */ = { isa = PBXBuildFile; fileRef = FF4B8ED81D3E2BA12B3D1E32 /* MetalPresenter.swift */; };
+		3C013C449EB35622D873432A /* PaperView.swift in Sources */ = { isa = PBXBuildFile; fileRef = 036DDD3CC6AD3A6F3D4565D8 /* PaperView.swift */; };
+		FA7142188C8D13BA2F46B3BC /* Studio.swift in Sources */ = { isa = PBXBuildFile; fileRef = C56D8ED7DE16361ED9D5E20F /* Studio.swift */; };
+		D91705DA64A8B67538C3A8F7 /* ToolTray.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0DE0CA7F6B8753D78BCE8AA8 /* ToolTray.swift */; };
+		9B633593A7057C279152A1F1 /* Pigment.c in Sources */ = { isa = PBXBuildFile; fileRef = E1900EC3DC0186B1511F358F /* Pigment.c */; };
+		E1D0F2499E9339F7567C5B86 /* CanvasInput.swift in Sources */ = { isa = PBXBuildFile; fileRef = B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */; };
+		FA45DA7C51CDFB0A3FFD56DF /* EditorLayout.swift in Sources */ = { isa = PBXBuildFile; fileRef = AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */; };
+		FAF8628FE7C135CBCDCC40EC /* Ink.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0B84BBB65B9EC8870F9C9A56 /* Ink.swift */; };
+		DF9EE92E6F930B0CD11AA237 /* PageStore.swift in Sources */ = { isa = PBXBuildFile; fileRef = F6A2574353906D37F2318478 /* PageStore.swift */; };
+		DCF96BF1A3AF7F60AAFAED2B /* PaintSurface.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0E9B3F30F7647F841540B8E6 /* PaintSurface.swift */; };
+		43060D016DC40EE0C05D1602 /* Painting.swift in Sources */ = { isa = PBXBuildFile; fileRef = 55CF7DF31DBF05A20B0235E8 /* Painting.swift */; };
+		35D92244485B4677622346E7 /* Preview.swift in Sources */ = { isa = PBXBuildFile; fileRef = 16DBCA42875750A830933367 /* Preview.swift */; };
+		8B4CA22F28E50893667F636C /* RegionGuide.swift in Sources */ = { isa = PBXBuildFile; fileRef = 731A23104F25DE535E983665 /* RegionGuide.swift */; };
+		5670C1FCD1B5DA16EAB02E3C /* SaveQueue.swift in Sources */ = { isa = PBXBuildFile; fileRef = B17634D387B06B7933F8EEE4 /* SaveQueue.swift */; };
+		36C5E86D4E68C95A52CD2DA9 /* Swatches.swift in Sources */ = { isa = PBXBuildFile; fileRef = 8A074A81AE5C278DE45CBA26 /* Swatches.swift */; };
+		4CEA4E774FB3D555FD19D575 /* ToolState.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0BB8444C9AEDA9939F2B32B1 /* ToolState.swift */; };
+		14D0514823D98B36614C0ED6 /* Assets.xcassets in Resources */ = { isa = PBXBuildFile; fileRef = 7B5CDB74405226901D380795 /* Assets.xcassets */; };
+		3CD75B6634C72B3185396787 /* bakery-nap.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 21ED3B707791A46B092B34A0 /* bakery-nap.jpg */; };
+		F5558B62B53A88B132EEDA20 /* bakery-nap.regions in Resources */ = { isa = PBXBuildFile; fileRef = 8DE6D19C5FC41B4D5F68EB0D /* bakery-nap.regions */; };
+		10EFE4FA030220C235B3D580 /* InteractionTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 5A7A42DE5003B14E3F174992 /* InteractionTests.swift */; };
+		7F90E0149ED91345C388F45E /* MediaTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 5A321601252324FAD8DE1879 /* MediaTests.swift */; };
+		5F6C37DE71CCB2FB6AC3F49C /* PaintTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 428FD7BAB4FCDF7C81873949 /* PaintTests.swift */; };
+		BE2B4E28A112CF1126F0C009 /* SaveQueueTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = B64AA466D73A54D3DC34C9D2 /* SaveQueueTests.swift */; };
+		18C5FA1F208B86616B4F9AA5 /* StoreTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0616035DD7EF6F1AE20E1934 /* StoreTests.swift */; };
+		F9F65EDF52288F25BC979C7B /* MetalTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = E0B09E3BA6ABC96729B5D32E /* MetalTests.swift */; };
+		026EE6306F2043CA04D7BAEA /* DappleUITests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0A619901DE15BF83E41F97CD /* DappleUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F712AC3F750C3BA83BA129DF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D6601F1C4AA2F93905B956BB;
+			proxyType = 1;
+			remoteGlobalIDString = 8EBC49BEA951A8302BB2D982;
+			remoteInfo = Dapple;
+		};
+		F00485A2C71416D7CCFC6C34 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D6601F1C4AA2F93905B956BB;
+			proxyType = 1;
+			remoteGlobalIDString = 8EBC49BEA951A8302BB2D982;
+			remoteInfo = Dapple;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		3A2C132ADEF6EF5F336FC772 /* AdjustTray.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdjustTray.swift; sourceTree = "<group>"; };
+		46B1816021748762203F33DE /* ArtResources.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtResources.swift; sourceTree = "<group>"; };
+		7B5CDB74405226901D380795 /* Assets.xcassets */ = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7EC9F172F1D9A6D005132A5F /* Canvas.metal */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Canvas.metal; sourceTree = "<group>"; };
+		224398F63CD8D480E4F073FF /* Chrome.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chrome.swift; sourceTree = "<group>"; };
+		1D57D379E6A009BA55AFA88D /* ColorTray.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorTray.swift; sourceTree = "<group>"; };
+		B5578D0907CFC13C89F2058A /* DappleApp.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DappleApp.swift; sourceTree = "<group>"; };
+		9108AA2D10810FFC58272386 /* EditorView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
+		1A2A72C28296082276021706 /* Info.plist */ = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		1879A43C0E6C7B88954EED21 /* LibraryView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		FF4B8ED81D3E2BA12B3D1E32 /* MetalPresenter.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalPresenter.swift; sourceTree = "<group>"; };
+		036DDD3CC6AD3A6F3D4565D8 /* PaperView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperView.swift; sourceTree = "<group>"; };
+		21ED3B707791A46B092B34A0 /* bakery-nap.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "bakery-nap.jpg"; sourceTree = "<group>"; };
+		E7378379D6698483DD6645C6 /* bakery-nap.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "bakery-nap.json"; sourceTree = "<group>"; };
+		8DE6D19C5FC41B4D5F68EB0D /* bakery-nap.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "bakery-nap.regions"; sourceTree = "<group>"; };
+		C56D8ED7DE16361ED9D5E20F /* Studio.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		0DE0CA7F6B8753D78BCE8AA8 /* ToolTray.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolTray.swift; sourceTree = "<group>"; };
+		E1900EC3DC0186B1511F358F /* Pigment.c */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Pigment.c; sourceTree = "<group>"; };
+		3B89AB4F4251225213FA658D /* Pigment.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Pigment.h; sourceTree = "<group>"; };
+		04AACBE18C49E9B991D39B73 /* module.modulemap */ = { isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
+		B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasInput.swift; sourceTree = "<group>"; };
+		AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorLayout.swift; sourceTree = "<group>"; };
+		0B84BBB65B9EC8870F9C9A56 /* Ink.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
+		F6A2574353906D37F2318478 /* PageStore.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageStore.swift; sourceTree = "<group>"; };
+		0E9B3F30F7647F841540B8E6 /* PaintSurface.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaintSurface.swift; sourceTree = "<group>"; };
+		55CF7DF31DBF05A20B0235E8 /* Painting.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Painting.swift; sourceTree = "<group>"; };
+		16DBCA42875750A830933367 /* Preview.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preview.swift; sourceTree = "<group>"; };
+		731A23104F25DE535E983665 /* RegionGuide.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegionGuide.swift; sourceTree = "<group>"; };
+		B17634D387B06B7933F8EEE4 /* SaveQueue.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveQueue.swift; sourceTree = "<group>"; };
+		8A074A81AE5C278DE45CBA26 /* Swatches.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Swatches.swift; sourceTree = "<group>"; };
+		0BB8444C9AEDA9939F2B32B1 /* ToolState.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolState.swift; sourceTree = "<group>"; };
+		5A7A42DE5003B14E3F174992 /* InteractionTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractionTests.swift; sourceTree = "<group>"; };
+		5A321601252324FAD8DE1879 /* MediaTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTests.swift; sourceTree = "<group>"; };
+		428FD7BAB4FCDF7C81873949 /* PaintTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaintTests.swift; sourceTree = "<group>"; };
+		B64AA466D73A54D3DC34C9D2 /* SaveQueueTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveQueueTests.swift; sourceTree = "<group>"; };
+		0616035DD7EF6F1AE20E1934 /* StoreTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreTests.swift; sourceTree = "<group>"; };
+		E0B09E3BA6ABC96729B5D32E /* MetalTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalTests.swift; sourceTree = "<group>"; };
+		0A619901DE15BF83E41F97CD /* DappleUITests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DappleUITests.swift; sourceTree = "<group>"; };
+		05F6C684B69DB0B97D90491C /* CREDITS.md */ = { isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CREDITS.md; sourceTree = "<group>"; };
+		A0830FD99A8E839D51352E06 /* Dapple.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dapple.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		79F259E633BE6AEA89BC4889 /* DappleTests.xctest */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DappleTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A06F3C4F27E9EFA4553DC670 /* DappleUITests.xctest */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DappleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4DB8663739C6C4DEFAEF6E4E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		545E9F0CBBF0B0B4F41A8490 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3F3D4EFE489C508E79CE1316 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D96BE928118D37551C4D3507 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				21ED3B707791A46B092B34A0 /* bakery-nap.jpg */,
+				E7378379D6698483DD6645C6 /* bakery-nap.json */,
+				8DE6D19C5FC41B4D5F68EB0D /* bakery-nap.regions */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A3852C0153B39381A3A41C6C /* App */ = {
+			isa = PBXGroup;
+			children = (
+				3A2C132ADEF6EF5F336FC772 /* AdjustTray.swift */,
+				46B1816021748762203F33DE /* ArtResources.swift */,
+				7B5CDB74405226901D380795 /* Assets.xcassets */,
+				7EC9F172F1D9A6D005132A5F /* Canvas.metal */,
+				224398F63CD8D480E4F073FF /* Chrome.swift */,
+				1D57D379E6A009BA55AFA88D /* ColorTray.swift */,
+				B5578D0907CFC13C89F2058A /* DappleApp.swift */,
+				9108AA2D10810FFC58272386 /* EditorView.swift */,
+				1A2A72C28296082276021706 /* Info.plist */,
+				1879A43C0E6C7B88954EED21 /* LibraryView.swift */,
+				FF4B8ED81D3E2BA12B3D1E32 /* MetalPresenter.swift */,
+				036DDD3CC6AD3A6F3D4565D8 /* PaperView.swift */,
+				D96BE928118D37551C4D3507 /* Resources */,
+				C56D8ED7DE16361ED9D5E20F /* Studio.swift */,
+				0DE0CA7F6B8753D78BCE8AA8 /* ToolTray.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		562E67C7E4D1875A37377098 /* include */ = {
+			isa = PBXGroup;
+			children = (
+				3B89AB4F4251225213FA658D /* Pigment.h */,
+				04AACBE18C49E9B991D39B73 /* module.modulemap */,
+			);
+			path = include;
+			sourceTree = "<group>";
+		};
+		B28D97B81CE0B0451D89CDC1 /* CPigment */ = {
+			isa = PBXGroup;
+			children = (
+				E1900EC3DC0186B1511F358F /* Pigment.c */,
+				562E67C7E4D1875A37377098 /* include */,
+			);
+			path = CPigment;
+			sourceTree = "<group>";
+		};
+		3AA6CAC0F4041FAE2E25146F /* DappleCore */ = {
+			isa = PBXGroup;
+			children = (
+				B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */,
+				AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */,
+				0B84BBB65B9EC8870F9C9A56 /* Ink.swift */,
+				F6A2574353906D37F2318478 /* PageStore.swift */,
+				0E9B3F30F7647F841540B8E6 /* PaintSurface.swift */,
+				55CF7DF31DBF05A20B0235E8 /* Painting.swift */,
+				16DBCA42875750A830933367 /* Preview.swift */,
+				731A23104F25DE535E983665 /* RegionGuide.swift */,
+				B17634D387B06B7933F8EEE4 /* SaveQueue.swift */,
+				8A074A81AE5C278DE45CBA26 /* Swatches.swift */,
+				0BB8444C9AEDA9939F2B32B1 /* ToolState.swift */,
+			);
+			path = DappleCore;
+			sourceTree = "<group>";
+		};
+		9F67BBB86ECA185E828DF8FA /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				B28D97B81CE0B0451D89CDC1 /* CPigment */,
+				3AA6CAC0F4041FAE2E25146F /* DappleCore */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		8EDA272FBADA321A9FDEBDE9 /* DappleCoreTests */ = {
+			isa = PBXGroup;
+			children = (
+				5A7A42DE5003B14E3F174992 /* InteractionTests.swift */,
+				5A321601252324FAD8DE1879 /* MediaTests.swift */,
+				428FD7BAB4FCDF7C81873949 /* PaintTests.swift */,
+				B64AA466D73A54D3DC34C9D2 /* SaveQueueTests.swift */,
+				0616035DD7EF6F1AE20E1934 /* StoreTests.swift */,
+			);
+			path = DappleCoreTests;
+			sourceTree = "<group>";
+		};
+		FB6A59F2EC72558DBB32F4EE /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				8EDA272FBADA321A9FDEBDE9 /* DappleCoreTests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		43C10072005964139E795A3B /* NativeTests */ = {
+			isa = PBXGroup;
+			children = (
+				E0B09E3BA6ABC96729B5D32E /* MetalTests.swift */,
+			);
+			path = NativeTests;
+			sourceTree = "<group>";
+		};
+		3EAB3DA0E22366C473E02E28 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				0A619901DE15BF83E41F97CD /* DappleUITests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		D13485482FD182B884405B00 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A0830FD99A8E839D51352E06 /* Dapple.app */,
+				79F259E633BE6AEA89BC4889 /* DappleTests.xctest */,
+				A06F3C4F27E9EFA4553DC670 /* DappleUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A89126A47EEA45CE30990B99 /* Dapple */ = {
+			isa = PBXGroup;
+			children = (
+				A3852C0153B39381A3A41C6C /* App */,
+				9F67BBB86ECA185E828DF8FA /* Sources */,
+				FB6A59F2EC72558DBB32F4EE /* Tests */,
+				43C10072005964139E795A3B /* NativeTests */,
+				3EAB3DA0E22366C473E02E28 /* UITests */,
+				05F6C684B69DB0B97D90491C /* CREDITS.md */,
+				D13485482FD182B884405B00 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		8EBC49BEA951A8302BB2D982 /* Dapple */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D4BE7040CD5066A53028987A /* Build configuration list for Dapple */;
+			buildPhases = (
+				2EFF2B1D5436BB90B986DD51 /* Sources */,
+				4DB8663739C6C4DEFAEF6E4E /* Frameworks */,
+				5CA3929BBC66A999CB1FBF95 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Dapple;
+			productName = Dapple;
+			productReference = A0830FD99A8E839D51352E06 /* Dapple.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B485BEB10E92F6652A08E2CB /* DappleTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 736DF5CE938161D658CDA5AE /* Build configuration list for DappleTests */;
+			buildPhases = (
+				6A7C9A2F5CF3A9AA59211879 /* Sources */,
+				545E9F0CBBF0B0B4F41A8490 /* Frameworks */,
+				8ADA22BC45168459C9502270 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7010577ADE1066598178C052 /* PBXTargetDependency */,
+			);
+			name = DappleTests;
+			productName = DappleTests;
+			productReference = 79F259E633BE6AEA89BC4889 /* DappleTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		007B18CAA1A916EE0E9F27B2 /* DappleUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0B96CAC2B36EF56A92D5B90E /* Build configuration list for DappleUITests */;
+			buildPhases = (
+				F7C61C91EA5E8A25C49AAEBD /* Sources */,
+				3F3D4EFE489C508E79CE1316 /* Frameworks */,
+				8DFCA602914336782D21DE2A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A68CF9372A28F60B3EF3BC6D /* PBXTargetDependency */,
+			);
+			name = DappleUITests;
+			productName = DappleUITests;
+			productReference = A06F3C4F27E9EFA4553DC670 /* DappleUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D6601F1C4AA2F93905B956BB /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 1620;
+				LastUpgradeCheck = 1620;
+				TargetAttributes = {
+					8EBC49BEA951A8302BB2D982 = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					B485BEB10E92F6652A08E2CB = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = 8EBC49BEA951A8302BB2D982;
+					};
+					007B18CAA1A916EE0E9F27B2 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = 8EBC49BEA951A8302BB2D982;
+					};
+				};
+			};
+			buildConfigurationList = F6ADC0E4699A629B123CE53C /* Build configuration list for project */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A89126A47EEA45CE30990B99 /* Dapple */;
+			productRefGroup = D13485482FD182B884405B00 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8EBC49BEA951A8302BB2D982 /* Dapple */,
+				B485BEB10E92F6652A08E2CB /* DappleTests */,
+				007B18CAA1A916EE0E9F27B2 /* DappleUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5CA3929BBC66A999CB1FBF95 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				14D0514823D98B36614C0ED6 /* Assets.xcassets in Resources */,
+				3CD75B6634C72B3185396787 /* bakery-nap.jpg in Resources */,
+				F5558B62B53A88B132EEDA20 /* bakery-nap.regions in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8ADA22BC45168459C9502270 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8DFCA602914336782D21DE2A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2EFF2B1D5436BB90B986DD51 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FB54BD61C76B75192F7F459F /* AdjustTray.swift in Sources */,
+				404264B372B1E2945233D21E /* ArtResources.swift in Sources */,
+				D60D2E3A2FE5D321F0ED3936 /* Canvas.metal in Sources */,
+				6E650E7E04E9726BA7BAD097 /* Chrome.swift in Sources */,
+				BB57E4479D379434C7DDF50B /* ColorTray.swift in Sources */,
+				D16DDE782B371F89B0A32791 /* DappleApp.swift in Sources */,
+				1ABD04CEC7A56FB6BA0DEB10 /* EditorView.swift in Sources */,
+				D50DB53DE3524F38C6F7C6ED /* LibraryView.swift in Sources */,
+				FC6CAEFD3B278C128897EEB5 /* MetalPresenter.swift in Sources */,
+				3C013C449EB35622D873432A /* PaperView.swift in Sources */,
+				FA7142188C8D13BA2F46B3BC /* Studio.swift in Sources */,
+				D91705DA64A8B67538C3A8F7 /* ToolTray.swift in Sources */,
+				9B633593A7057C279152A1F1 /* Pigment.c in Sources */,
+				E1D0F2499E9339F7567C5B86 /* CanvasInput.swift in Sources */,
+				FA45DA7C51CDFB0A3FFD56DF /* EditorLayout.swift in Sources */,
+				FAF8628FE7C135CBCDCC40EC /* Ink.swift in Sources */,
+				DF9EE92E6F930B0CD11AA237 /* PageStore.swift in Sources */,
+				DCF96BF1A3AF7F60AAFAED2B /* PaintSurface.swift in Sources */,
+				43060D016DC40EE0C05D1602 /* Painting.swift in Sources */,
+				35D92244485B4677622346E7 /* Preview.swift in Sources */,
+				8B4CA22F28E50893667F636C /* RegionGuide.swift in Sources */,
+				5670C1FCD1B5DA16EAB02E3C /* SaveQueue.swift in Sources */,
+				36C5E86D4E68C95A52CD2DA9 /* Swatches.swift in Sources */,
+				4CEA4E774FB3D555FD19D575 /* ToolState.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A7C9A2F5CF3A9AA59211879 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				10EFE4FA030220C235B3D580 /* InteractionTests.swift in Sources */,
+				7F90E0149ED91345C388F45E /* MediaTests.swift in Sources */,
+				5F6C37DE71CCB2FB6AC3F49C /* PaintTests.swift in Sources */,
+				BE2B4E28A112CF1126F0C009 /* SaveQueueTests.swift in Sources */,
+				18C5FA1F208B86616B4F9AA5 /* StoreTests.swift in Sources */,
+				F9F65EDF52288F25BC979C7B /* MetalTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F7C61C91EA5E8A25C49AAEBD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				026EE6306F2043CA04D7BAEA /* DappleUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7010577ADE1066598178C052 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8EBC49BEA951A8302BB2D982 /* Dapple */;
+			targetProxy = F712AC3F750C3BA83BA129DF /* PBXContainerItemProxy */;
+		};
+		A68CF9372A28F60B3EF3BC6D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8EBC49BEA951A8302BB2D982 /* Dapple */;
+			targetProxy = F00485A2C71416D7CCFC6C34 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		6FF839C140E801FA1DAFEAEB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Sources/CPigment/include",
+				);
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dapple.apple.pilot;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		7586C75B3B35867FD1D90F08 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Sources/CPigment/include",
+				);
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dapple.apple.pilot;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		515A1583296360A3F0C2A5F7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dapple.apple.pilot.DappleTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dapple.app/Dapple";
+			};
+			name = Debug;
+		};
+		CF3F6BE8850F947717EA5362 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dapple.apple.pilot.DappleTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dapple.app/Dapple";
+			};
+			name = Release;
+		};
+		08A9F4D63C1EA0DE1C8D3EC8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dapple.apple.pilot.DappleUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TEST_TARGET_NAME = Dapple;
+			};
+			name = Debug;
+		};
+		A59AC747087F2EE1C1583996 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dapple.apple.pilot.DappleUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TEST_TARGET_NAME = Dapple;
+			};
+			name = Release;
+		};
+		B32E33BD904BE23E3DF244A2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Sources/CPigment/include",
+				);
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		3E6F463FC74C9598E458B706 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = s;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Sources/CPigment/include",
+				);
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D4BE7040CD5066A53028987A /* Build configuration list for Dapple */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6FF839C140E801FA1DAFEAEB /* Debug */,
+				7586C75B3B35867FD1D90F08 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		736DF5CE938161D658CDA5AE /* Build configuration list for DappleTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				515A1583296360A3F0C2A5F7 /* Debug */,
+				CF3F6BE8850F947717EA5362 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0B96CAC2B36EF56A92D5B90E /* Build configuration list for DappleUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				08A9F4D63C1EA0DE1C8D3EC8 /* Debug */,
+				A59AC747087F2EE1C1583996 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F6ADC0E4699A629B123CE53C /* Build configuration list for project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B32E33BD904BE23E3DF244A2 /* Debug */,
+				3E6F463FC74C9598E458B706 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D6601F1C4AA2F93905B956BB /* Project object */;
+}

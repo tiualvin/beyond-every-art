@@ -1,0 +1,4 @@
+module CPigment {
+    header "Pigment.h"
+    export *
+}

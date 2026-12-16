@@ -45,7 +45,13 @@ struct BrushSettings: Codable, Equatable {
     var valid: Bool { (1...56).contains(size) && (5...100).contains(opacity) }
 }
 
+enum Appearance: String, Codable, CaseIterable {
+    case system = "System", light = "Light", dark = "Dark"
+}
+
 struct BrushKit: Codable, Equatable {
+    var appearance: Appearance = .system
+    var haptics = true
     var brush: Brush = .ink
     var pressure = true
     var insideLines = false

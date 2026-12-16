@@ -1,6 +1,10 @@
 import Foundation
 import XCTest
+#if SWIFT_PACKAGE
 @testable import DappleCore
+#else
+@testable import Dapple
+#endif
 
 final class StoreTests: XCTestCase {
     private var directory: URL!

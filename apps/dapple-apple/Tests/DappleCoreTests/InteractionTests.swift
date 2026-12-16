@@ -1,6 +1,10 @@
 import Foundation
 import XCTest
+#if SWIFT_PACKAGE
 @testable import DappleCore
+#else
+@testable import Dapple
+#endif
 
 final class InteractionTests: XCTestCase {
     private let small = EditorLayout(size: CGSize(width: 320, height: 548))

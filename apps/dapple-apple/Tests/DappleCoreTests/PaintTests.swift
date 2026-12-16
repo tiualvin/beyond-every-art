@@ -1,11 +1,19 @@
 import Foundation
 import XCTest
+#if SWIFT_PACKAGE
 @testable import DappleCore
+#else
+@testable import Dapple
+#endif
 
 enum Fixture {
+    #if SWIFT_PACKAGE
     static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     static let guide = try! RegionGuide(bakery: Data(contentsOf: root.appendingPathComponent("App/Resources/bakery-nap.regions")))
+    #else
+    static let guide = try! RegionGuide(bakery: Data(contentsOf: Bundle.main.url(forResource: "bakery-nap", withExtension: "regions")!))
+    #endif
     static let sample = Sample(63, 36, pressure: 0.8)
     static let style = StrokeStyle(kit: BrushKit(), erase: false, region: nil)
 

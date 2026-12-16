@@ -1,7 +1,5 @@
 import Foundation
-#if SWIFT_PACKAGE
 import CPigment
-#endif
 
 private extension Brush {
     var nib: DPNib {
