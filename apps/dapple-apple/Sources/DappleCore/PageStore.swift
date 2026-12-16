@@ -68,8 +68,20 @@ final class PageStore {
     }
 
     private struct Container: Decodable {
-        struct Version: Decodable { let format: Int }
-        let header: Version
+        private enum Keys: String, CodingKey { case header, version, format }
+        private enum Fields: String, CodingKey { case page, guide, format, version }
+
+        init(from decoder: Decoder) throws {
+            let body = try decoder.container(keyedBy: Keys.self)
+            guard !body.contains(.version), !body.contains(.format),
+                let header = try? body.nestedContainer(keyedBy: Fields.self, forKey: .header),
+                !header.contains(.version), let format = try? header.decode(Int.self, forKey: .format)
+            else { throw PageStoreError.incompatiblePage }
+            guard format == 1 else { throw PageStoreError.newerFormat }
+            guard (try? header.decode(String.self, forKey: .page)) == BakeryNap.id,
+                (try? header.decode(String.self, forKey: .guide)) == BakeryNap.guideVersion
+            else { throw PageStoreError.incompatiblePage }
+        }
     }
 
     private let root: URL
@@ -84,6 +96,9 @@ final class PageStore {
     private var tools: URL { root.appendingPathComponent("tools-v1.json") }
     private var entries: [UUID: Entry] = [:]
     private var currentBytes: Data?
+    private var previousBytes: Data?
+    private var recoveryArchive: URL?
+    private var unfinished = Set<UUID>()
     private var lastValidBytes: Data?
     private var previousIDs = Set<UUID>()
     private var currentIDs = Set<UUID>()
@@ -108,35 +123,59 @@ final class PageStore {
 
     private func decodeIndex(_ bytes: Data?) throws -> Index? {
         guard let bytes else { return nil }
-        // Detect a future envelope before asking the v1 decoder to interpret
-        // the payload. Never replace a newer file with an older backup.
-        guard let envelope = try? decoder.decode(Container.self, from: bytes) else {
-            // A complete, differently versioned document is not a torn save.
-            // Even an explicit recovery must never replace one by accident.
-            if let value = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-                value["version"] != nil || value["format"] != nil
-            {
+        // Validate the identity without relying on the shape of the payload.
+        // An unfamiliar envelope must not be replaced by a familiar backup.
+        do {
+            _ = try decoder.decode(Container.self, from: bytes)
+        } catch let error as PageStoreError {
+            throw error
+        } catch {
+            if (try? JSONSerialization.jsonObject(with: bytes, options: .fragmentsAllowed)) != nil {
                 throw PageStoreError.incompatiblePage
             }
             return nil
         }
-        guard envelope.header.format == 1 else { throw PageStoreError.newerFormat }
         guard let index = try? decoder.decode(Index.self, from: bytes) else { return nil }
-        guard index.header.page == BakeryNap.id, index.header.guide == BakeryNap.guideVersion else {
-            throw PageStoreError.incompatiblePage
-        }
         return index.valid ? index : nil
+    }
+
+    private func checkIndexes() throws {
+        guard try read(current) == currentBytes, try read(previous) == previousBytes
+        else { throw PageStoreError.changedOnDisk }
+    }
+
+    /// Verify the marks when accepting recovery or closing a book. Do not
+    /// reread an entire document on each new brush stroke.
+    func verifySavedPage() throws {
+        try checkIndexes()
+        for id in currentIDs {
+            guard let entry = entries[id], let bytes = try read(markURL(id)),
+                bytes.dappleChecksum == entry.checksum
+            else { throw PageStoreError.changedOnDisk }
+        }
+    }
+
+    private func readMark(_ url: URL) throws -> Data? {
+        do { return try read(url) } catch {
+            // A directory where a stroke belongs is one corrupt mark. Other
+            // errors, such as temporarily inaccessible files, must still stop
+            // the open so a protected mark cannot be silently omitted.
+            if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { return nil }
+            throw error
+        }
     }
 
     func open() throws -> OpenedPage {
         writable = false
         pendingRecovery = nil
+        recoveryArchive = nil
+        unfinished.removeAll()
         entries.removeAll()
         currentIDs.removeAll()
         previousIDs.removeAll()
         currentBytes = try read(current)
         lastValidBytes = nil
-        let previousBytes = try read(previous)
+        previousBytes = try read(previous)
         let main = try decodeIndex(currentBytes)
         let backup = try decodeIndex(previousBytes)
         guard let index = main ?? backup else {
@@ -155,7 +194,7 @@ final class PageStore {
         var cursor = 0
         for (i, entry) in index.entries.enumerated() {
             guard entries[entry.id] == nil,
-                let bytes = try read(markURL(entry.id)),
+                let bytes = try readMark(markURL(entry.id)),
                 bytes.dappleChecksum == entry.checksum,
                 let stroke = try? decoder.decode(Stroke.self, from: bytes),
                 stroke.id == entry.id, stroke.valid(in: guide)
@@ -184,65 +223,121 @@ final class PageStore {
     /// file first, including unreadable marks, and leave it out of future GC.
     func keepRecoveredCopy() throws {
         guard let drawing = pendingRecovery else { throw PageStoreError.recoveryRequired }
-        guard try read(current) == currentBytes else { throw PageStoreError.changedOnDisk }
-        let archive = root.appendingPathComponent("Recovery", isDirectory: true)
-        try manager.createDirectory(at: archive, withIntermediateDirectories: true)
-        try manager.copyItem(at: directory, to: archive.appendingPathComponent(UUID().uuidString))
+        try verifySavedPage()
+        if let prior = recoveryArchive {
+            let copy = prior.appendingPathComponent("marks")
+            guard manager.fileExists(atPath: prior.path),
+                (!manager.fileExists(atPath: marks.path) && !manager.fileExists(atPath: copy.path))
+                    || manager.contentsEqual(atPath: marks.path, andPath: copy.path)
+            else { throw PageStoreError.changedOnDisk }
+        } else {
+            let archive = root.appendingPathComponent("Recovery", isDirectory: true)
+            try manager.createDirectory(at: archive, withIntermediateDirectories: true)
+            let id = UUID().uuidString
+            let staging = archive.appendingPathComponent(".\(id).partial")
+            let complete = archive.appendingPathComponent(id)
+            do {
+                try manager.copyItem(at: directory, to: staging)
+                try manager.moveItem(at: staging, to: complete)
+                recoveryArchive = complete
+            } catch {
+                try? manager.removeItem(at: staging)
+                throw error
+            }
+        }
         writable = true
         do {
+            try verifySavedPage()
             try save(drawing)
             pendingRecovery = nil
+            recoveryArchive = nil
         } catch {
             writable = false
             throw error
         }
     }
 
+    private func updatePrevious(_ data: Data) throws {
+        guard previousBytes != data else { return }
+        try data.write(to: previous, options: .atomic)
+        previousBytes = data
+    }
+
     func save(_ drawing: Drawing) throws {
         guard writable else { throw PageStoreError.recoveryRequired }
-        guard try read(current) == currentBytes else { throw PageStoreError.changedOnDisk }
-        try manager.createDirectory(at: marks, withIntermediateDirectories: true)
-        if currentBytes == nil, pendingRecovery == nil, try read(previous) == nil {
-            // If the very first save is interrupted while writing a mark,
-            // recovery can still distinguish this book from an empty install.
-            let empty = try encoder.encode(Index(entries: [], drawing: Drawing()))
-            try empty.write(to: previous, options: .atomic)
-        }
+        try checkIndexes()
         var list: [Entry] = []
+        var newIDs = Set<UUID>()
+        var pending: [(Entry, Data)] = []
         list.reserveCapacity(drawing.strokes.count)
+        newIDs.reserveCapacity(drawing.strokes.count)
         for stroke in drawing.strokes {
+            guard newIDs.insert(stroke.id).inserted else { throw PageStoreError.invalidMark }
             if let existing = entries[stroke.id] {
                 list.append(existing)
                 continue
             }
             guard stroke.valid(in: guide) else { throw PageStoreError.invalidMark }
             let bytes = try encoder.encode(stroke)
-            let url = markURL(stroke.id)
+            let entry = Entry(id: stroke.id, checksum: bytes.dappleChecksum)
+            pending.append((entry, bytes))
+            list.append(entry)
+        }
+        let data = try encoder.encode(Index(entries: list, drawing: drawing))
+        if data == currentBytes && lastValidBytes != nil && unfinished.isEmpty { return }
+        try manager.createDirectory(at: marks, withIntermediateDirectories: true)
+        if currentBytes == nil, pendingRecovery == nil {
+            // An interrupted first save still has an ordered, checksummed
+            // description of the intended page. Recovery skips unwritten marks.
+            try updatePrevious(data)
+        }
+        for (entry, bytes) in pending {
+            let url = markURL(entry.id)
             if let existing = try read(url) {
                 guard bytes == existing else { throw PageStoreError.changedOnDisk }
             } else {
                 try bytes.write(to: url, options: .atomic)
+                unfinished.insert(entry.id)
             }
-            let entry = Entry(id: stroke.id, checksum: bytes.dappleChecksum)
-            entries[stroke.id] = entry
-            list.append(entry)
+            entries[entry.id] = entry
         }
-        let data = try encoder.encode(Index(entries: list, drawing: drawing))
-        if data == currentBytes && lastValidBytes != nil { return }
-        try (lastValidBytes ?? data).write(to: previous, options: .atomic)
+        try checkIndexes()
+        try updatePrevious(lastValidBytes ?? data)
         try data.write(to: current, options: .atomic)
 
-        // Only collect stroke files that fell out of *both* committed
-        // generations. Never inspect unrelated folders or legacy saves.
-        let newIDs = Set(list.map(\.id))
-        let expired = previousIDs.subtracting(currentIDs).subtracting(newIDs)
+        // Collect only native files that fell out of both committed
+        // generations, including abandoned marks from a failed attempt.
+        let expired = previousIDs.union(unfinished).subtracting(currentIDs).subtracting(newIDs)
+        unfinished.removeAll(keepingCapacity: true)
         previousIDs = lastValidBytes == nil ? newIDs : currentIDs
         currentIDs = newIDs
         currentBytes = data
         lastValidBytes = data
         for id in expired {
-            entries.removeValue(forKey: id)
+            guard let entry = entries.removeValue(forKey: id),
+                let bytes = try? read(markURL(id)), bytes.dappleChecksum == entry.checksum
+            else { continue }
             try? manager.removeItem(at: markURL(id))
+        }
+    }
+
+    /// Use a unique temporary native book for a user-requested Files export.
+    /// Nothing here shares paths or indexes with the live document.
+    static func makeBackup(_ page: Drawing, kit: BrushKit, guide: RegionGuide) throws -> URL {
+        let manager = FileManager.default
+        let parent = manager.temporaryDirectory.appendingPathComponent("Dapple-copy-" + UUID().uuidString)
+        let folder = parent.appendingPathComponent(BakeryNap.title, isDirectory: true)
+        try manager.createDirectory(at: parent, withIntermediateDirectories: false)
+        do {
+            let copy = PageStore(root: folder, guide: guide)
+            _ = try copy.open()
+            try copy.save(page)
+            try copy.saveKit(kit)
+            try copy.verifySavedPage()
+            return folder
+        } catch {
+            try? manager.removeItem(at: parent)
+            throw error
         }
     }
 

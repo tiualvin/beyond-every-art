@@ -23,6 +23,11 @@ private final class ControlledDisk: PageWriting {
     }
 
     func saveKit(_ kit: BrushKit) throws { kits.append(kit) }
+    var verifications = 0
+    func verifySavedPage() throws {
+        verifications += 1
+        if reject { throw PageStoreError.changedOnDisk }
+    }
 }
 
 final class SaveQueueTests: XCTestCase {
@@ -46,7 +51,7 @@ final class SaveQueueTests: XCTestCase {
         }
         page.undo()
         queue.enqueue(page: page)
-        queue.flush()
+        queue.flush(verify: true)
         disk.release.signal()
         await fulfillment(of: [complete], timeout: 5)
         XCTAssertEqual(disk.writes.count, 2)
@@ -54,7 +59,31 @@ final class SaveQueueTests: XCTestCase {
         XCTAssertEqual(disk.writes.last, page)
         XCTAssertEqual(disk.writes.last?.cursor, 500)
         XCTAssertEqual(disk.kits, [kit])
+        XCTAssertEqual(disk.verifications, 1)
         XCTAssertEqual(queue.status, .init())
+    }
+
+    @MainActor
+    func testChangedOnDiskDuringCloseRequiresSuccessfulVerification() async {
+        let disk = ControlledDisk()
+        let queue = SaveQueue(store: disk)
+        let blocked = expectation(description: "changed file")
+        let clear = expectation(description: "verification succeeded")
+        queue.changed = { state in
+            guard !state.busy else { return }
+            if state.conflict { blocked.fulfill() } else { clear.fulfill() }
+        }
+        disk.reject = true
+        queue.flush(verify: true)
+        await fulfillment(of: [blocked], timeout: 5)
+        XCTAssertTrue(queue.status.pageFailed)
+        XCTAssertTrue(queue.status.conflict)
+        disk.reject = false
+        queue.retry()
+        await fulfillment(of: [clear], timeout: 5)
+        XCTAssertEqual(queue.status, .init())
+        XCTAssertEqual(disk.verifications, 2)
+        XCTAssertTrue(disk.writes.isEmpty)
     }
 
     @MainActor

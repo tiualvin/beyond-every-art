@@ -3,6 +3,7 @@ import Foundation
 protocol PageWriting: AnyObject {
     func save(_ drawing: Drawing) throws
     func saveKit(_ kit: BrushKit) throws
+    func verifySavedPage() throws
 }
 extension PageStore: PageWriting {}
 
@@ -13,6 +14,7 @@ final class SaveQueue {
     struct Status: Equatable {
         var busy = false
         var pageFailed = false
+        var conflict = false
         var settingsFailed = false
     }
 
@@ -20,6 +22,7 @@ final class SaveQueue {
     private let queue = DispatchQueue(label: "local.dapple.write", qos: .utility)
     private var page: Drawing?
     private var kit: BrushKit?
+    private var verificationPending = false
     private var timer: Task<Void, Never>?
     private(set) var status = Status()
     var changed: ((Status) -> Void)?
@@ -29,7 +32,7 @@ final class SaveQueue {
     func enqueue(page latest: Drawing? = nil, kit tools: BrushKit? = nil) {
         if let latest {
             page = latest
-            status.pageFailed = false
+            if !status.conflict { status.pageFailed = false }
         }
         if let tools {
             kit = tools
@@ -46,23 +49,31 @@ final class SaveQueue {
         }
     }
 
-    func flush() {
+    func flush(verify: Bool = false) {
+        if verify { verificationPending = true }
         timer?.cancel()
         timer = nil
         guard !status.busy else { return }
         let pageWrite = status.pageFailed ? nil : page
         let kitWrite = status.settingsFailed ? nil : kit
-        guard pageWrite != nil || kitWrite != nil else { changed?(status); return }
+        let verifyPage = verificationPending && !status.pageFailed
+        guard pageWrite != nil || kitWrite != nil || verifyPage else { changed?(status); return }
+        if verifyPage { verificationPending = false }
         if pageWrite != nil { page = nil }
         if kitWrite != nil { kit = nil }
         status.busy = true
         changed?(status)
         queue.async { [disk, self] in
-            let badPage: Bool
+            let badPage: Bool, conflict: Bool
             do {
                 if let pageWrite { try disk.save(pageWrite) }
+                if verifyPage { try disk.verifySavedPage() }
                 badPage = false
-            } catch { badPage = true }
+                conflict = false
+            } catch {
+                badPage = true
+                conflict = (error as? PageStoreError) == .changedOnDisk
+            }
             let badKit: Bool
             do {
                 if let kitWrite { try disk.saveKit(kitWrite) }
@@ -70,9 +81,13 @@ final class SaveQueue {
             } catch { badKit = true }
             DispatchQueue.main.async {
                 // Prefer a more recent value if a write failed during a burst.
-                if badPage && self.page == nil {
-                    self.page = pageWrite
-                    self.status.pageFailed = true
+                if badPage {
+                    if verifyPage { self.verificationPending = true }
+                    if self.page == nil || conflict {
+                        if self.page == nil { self.page = pageWrite }
+                        self.status.pageFailed = true
+                        self.status.conflict = conflict
+                    }
                 }
                 if badKit && self.kit == nil {
                     self.kit = kitWrite
@@ -86,6 +101,7 @@ final class SaveQueue {
 
     func retry() {
         status.pageFailed = false
+        status.conflict = false
         status.settingsFailed = false
         flush()
     }

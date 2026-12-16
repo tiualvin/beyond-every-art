@@ -50,15 +50,18 @@ struct OpenBook {
 @MainActor @Observable
 final class Studio {
     enum Problem: String, Identifiable {
-        case recovery, undo, cover
+        case recovery, undo, cover, backup
         var id: String { rawValue }
         var detail: String {
             switch self {
             case .recovery:
                 return
                     "The original files are still in place. Free some space and try keeping the recovered copy again."
+            case .backup:
+                return
+                    "A separate copy couldn’t be prepared. Free some space and try again. Keep this drawing open."
             case .undo: return "There wasn’t enough memory to rebuild the page. Your drawing is unchanged."
-            case .cover: return "The drawing was saved. Try closing it again to refresh the Library preview."
+            case .cover: return "The Library preview couldn’t refresh. Open the drawing and try closing it again."
             }
         }
     }
@@ -81,13 +84,21 @@ final class Studio {
     private(set) var kit: BrushKit
     private(set) var tools = ToolState()
     private(set) var editing = false
-    private(set) var busy = false
+    private(set) var busy = false {
+        didSet { if !busy { endBackgroundTaskIfReady() } }
+    }
     private(set) var closing = false
     private(set) var canUndo = false
     private(set) var canRedo = false
     private(set) var saving = false
     private(set) var pageError = false
+    private(set) var conflict = false
     private(set) var kitError = false
+    struct Backup: Identifiable {
+        let id = UUID()
+        let folder: URL
+    }
+    var backup: Backup?
     var needsFit = false
     var problem: Problem?
 
@@ -141,15 +152,21 @@ final class Studio {
         canvas?.cancelContact()
         dismissTray()
         closing = true
-        writer.flush()
+        writer.flush(verify: true)
     }
 
     private func saveState(_ state: SaveQueue.Status) {
         if saving != state.busy { saving = state.busy }
+        let hadError = hasSaveError
+        if conflict != state.conflict { conflict = state.conflict }
         if pageError != state.pageFailed { pageError = state.pageFailed }
         if kitError != state.settingsFailed { kitError = state.settingsFailed }
+        if hasSaveError && !hadError {
+            if tools.hidden { showTools() }
+            UIAccessibility.post(notification: .announcement, argument: saveStatus)
+        }
         guard !state.busy else { return }
-        finishBackgroundTask()
+        endBackgroundTaskIfReady()
         guard closing, !refreshingCover else { return }
         if state.pageFailed { closing = false; return }
         if previewDirty { refreshCover() } else { closing = false; editing = false }
@@ -180,17 +197,50 @@ final class Studio {
         }
     }
 
+    var hasSaveError: Bool { pageError || kitError }
+    var saveStatus: String {
+        if conflict { return "The saved drawing changed. Your edits are still open." }
+        if pageError { return "Drawing not saved. Retry saving." }
+        if kitError { return "Tool settings not saved. Retry saving." }
+        if saving { return "Saving" }
+        return started ? "Saved on this device" : ""
+    }
+
     func retrySave() { writer.retry() }
+
+    /// Offer the native document to the system file picker only on explicit
+    /// request. The conflicting book stays read-only and remains open.
+    func prepareSeparateCopy() {
+        guard pageError, !busy, !closing else { return }
+        canvas?.cancelContact()
+        busy = true
+        let drawing = painting.document, preferences = kit, guide = painting.surface.guide
+        Task {
+            do {
+                let folder = try await Task.detached(priority: .userInitiated) {
+                    try PageStore.makeBackup(drawing, kit: preferences, guide: guide)
+                }.value
+                backup = Backup(folder: folder)
+            } catch { problem = .backup }
+            busy = false
+        }
+    }
 
     func suspend() {
         canvas?.pauseDisplay()
         if backgroundTask == .invalid {
             backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish local coloring save") {
                 [weak self] in
-                Task { @MainActor in self?.finishBackgroundTask() }
+                self?.finishBackgroundTask()
             }
         }
         writer.flush()
+    }
+
+    private func endBackgroundTaskIfReady() {
+        // A detached undo, redo or recovery may still generate a disk write.
+        guard !busy, !writer.status.busy else { return }
+        finishBackgroundTask()
     }
 
     private func finishBackgroundTask() {

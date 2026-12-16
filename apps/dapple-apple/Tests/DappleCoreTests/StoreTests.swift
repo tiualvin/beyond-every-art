@@ -186,6 +186,102 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(try store.open().drawing, drawing)
     }
 
+    func testInitialInterruptionRecoversOnlyWrittenMarksAndPreservesStarter() throws {
+        let first = Stroke(style: Fixture.style, start: Fixture.sample)
+        let last = Stroke(style: Fixture.style, start: Sample(201, 255))
+        let expected = Drawing(strokes: [first, last], cursor: 1, starter: false)
+        try FileManager.default.createDirectory(at: marks, withIntermediateDirectories: true)
+        let obstacle = Data("foreign".utf8)
+        try obstacle.write(to: file(last))
+        XCTAssertThrowsError(try store.save(expected))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: index.path))
+        let cold = newStore()
+        let partial = try cold.open()
+        XCTAssertEqual(partial.drawing, Drawing(strokes: [first], cursor: 1, starter: false))
+        XCTAssertEqual(partial.recovery, .init(previousSnapshot: true, skipped: 1))
+        try cold.keepRecoveredCopy()
+        XCTAssertEqual(try newStore().open().drawing, partial.drawing)
+        XCTAssertEqual(try Data(contentsOf: file(last)), obstacle)
+    }
+
+    func testForeignAndAmbiguousHeadersAreReadOnlyEvenWithABackup() throws {
+        try store.save(Drawing(starter: false))
+        let original = try Data(contentsOf: previous)
+        for string in [
+            #"{"header":{"format":"2","page":"other"},"replacement":[]}"#,
+            #"{"header":{"format":1,"page":"other","guide":"other"},"future":[]}"#,
+            #"{"version":9,"header":{"format":1},"replacement":[]}"#,
+            #"{"header":{"format":1,"page":"bakery-nap","guide":"changed"},"future":true}"#,
+            #"{"header":{"format":true},"replacement":[]}"#,
+        ] {
+            let foreign = Data(string.utf8)
+            try foreign.write(to: index)
+            XCTAssertThrowsError(try store.open())
+            XCTAssertThrowsError(try store.save(Drawing()))
+            XCTAssertThrowsError(try store.keepRecoveredCopy())
+            XCTAssertEqual(try Data(contentsOf: index), foreign)
+            XCTAssertEqual(try Data(contentsOf: previous), original)
+        }
+    }
+
+    func testSecondIndexAndAcceptedRecoveryAreRevalidated() throws {
+        let mark = Stroke(style: Fixture.style, start: Fixture.sample)
+        let document = Drawing(strokes: [mark], cursor: 1)
+        try store.save(document)
+        let backup = try Data(contentsOf: previous)
+        let foreign = Data(#"{"header":{"format":9}}"#.utf8)
+        try foreign.write(to: previous)
+        XCTAssertThrowsError(try store.save(Drawing())) {
+            XCTAssertEqual($0 as? PageStoreError, .changedOnDisk)
+        }
+        XCTAssertEqual(try Data(contentsOf: previous), foreign)
+        try backup.write(to: previous)
+        try Data("torn".utf8).write(to: index)
+        XCTAssertEqual(try store.open().drawing, document)
+        try Data("changed".utf8).write(to: file(mark))
+        XCTAssertThrowsError(try store.keepRecoveredCopy())
+        XCTAssertThrowsError(try store.verifySavedPage())
+        XCTAssertEqual(try Data(contentsOf: index), Data("torn".utf8))
+    }
+
+    func testDuplicateIDsAndAbandonedIncompleteBranch() throws {
+        let first = Stroke(style: Fixture.style, start: Fixture.sample)
+        let orphan = Stroke(style: Fixture.style, start: Sample(200, 250))
+        let last = Stroke(style: Fixture.style, start: Sample(208, 268))
+        try store.save(Drawing(strokes: [first], cursor: 1))
+        XCTAssertThrowsError(try store.save(Drawing(strokes: [first, first], cursor: 2)))
+        try Data("obstacle".utf8).write(to: file(last))
+        XCTAssertThrowsError(try store.save(Drawing(strokes: [first, orphan, last], cursor: 3)))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file(orphan).path))
+        try store.save(Drawing(strokes: [first], cursor: 0))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file(orphan).path))
+        XCTAssertEqual(try Data(contentsOf: file(last)), Data("obstacle".utf8))
+    }
+
+    #if os(Linux)
+        func testRepeatedRecoveryFailureArchivesOnce() throws {
+            let manager = FileManager.default
+            let mark = Stroke(style: Fixture.style, start: Fixture.sample)
+            try store.save(Drawing(strokes: [mark], cursor: 1))
+            try Data("torn".utf8).write(to: index)
+            _ = try store.open()
+            try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: book.path)
+            defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: book.path) }
+            guard !manager.isWritableFile(atPath: book.path) else {
+                throw XCTSkip("Probe requires an unprivileged process")
+            }
+            for _ in 0..<3 { XCTAssertThrowsError(try store.keepRecoveredCopy()) }
+            try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: book.path)
+            try store.keepRecoveredCopy()
+            let frozen = directory.appendingPathComponent("Recovery")
+            let copies = try manager.contentsOfDirectory(at: frozen, includingPropertiesForKeys: nil)
+            XCTAssertEqual(copies.count, 1)
+            // The archive inherits the test-only read-only mode. Permit teardown.
+            for copy in copies { try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: copy.path) }
+            XCTAssertEqual(try newStore().open().drawing.strokes, [mark])
+        }
+    #endif
+
     func testPreferencesDoNotBlockArtwork() throws {
         try store.save(Drawing(starter: false))
         try Data("bad preferences".utf8).write(to: directory.appendingPathComponent("tools-v1.json"))

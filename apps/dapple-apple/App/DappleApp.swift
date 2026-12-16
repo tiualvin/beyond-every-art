@@ -86,25 +86,57 @@ private struct BookContent: View {
                     .accessibilityLabel(studio.closing ? "Saving drawing" : "Preparing page")
             }
         }
-        .overlay(alignment: .top) {
-            if studio.pageError || studio.kitError {
-                Button(action: studio.retrySave) {
-                    Label(
-                        studio.pageError ? "Drawing not saved. Retry" : "Tool settings not saved. Retry",
-                        systemImage: "exclamationmark.circle"
-                    )
-                    .font(.callout.weight(.semibold))
-                    .padding(.horizontal, 16).frame(minHeight: 48)
-                }
-                .buttonStyle(.plain)
-                .frosted(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .padding(.horizontal, 12)
-                .padding(.top, 60)
-                .accessibilityIdentifier("retry-save")
-            }
+        .sheet(item: $studio.backup) { backup in
+            CopyPicker(folder: backup.folder)
         }
         .alert(item: $studio.problem) { problem in
             Alert(title: Text("Bakery Nap"), message: Text(problem.detail), dismissButton: .default(Text("OK")))
+        }
+    }
+}
+
+private struct CopyPicker: UIViewControllerRepresentable {
+    let folder: URL
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        UIDocumentPickerViewController(forExporting: [folder], asCopy: true)
+    }
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+}
+
+/// Occupies an existing header slot. Even on a small phone, a failed save
+/// does not hide the drawing or take over the open tool tray.
+struct SaveWarning: View {
+    let studio: Studio
+    @State private var prompt = false
+    @AccessibilityFocusState private var focused: Bool
+
+    var body: some View {
+        Button {
+            if studio.pageError { prompt = true } else { studio.retrySave() }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "exclamationmark.circle").font(.system(size: 20, weight: .semibold))
+                Text("Retry").font(.callout.weight(.medium)).lineLimit(1)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            }
+            .frame(width: 98, height: 48).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .frosted(Capsule())
+        .accessibilityLabel(studio.saveStatus)
+        .accessibilityIdentifier("retry-save")
+        .accessibilityFocused($focused)
+        .onAppear { focused = true }
+        .onChange(of: studio.closing) { _, closing in if !closing { focused = true } }
+        .confirmationDialog(
+            studio.conflict
+                ? "The saved drawing changed. Save your open edits separately to keep both versions."
+                : "The drawing couldn’t be saved. Your edits are still open.",
+            isPresented: $prompt, titleVisibility: .visible
+        ) {
+            Button("Retry saving") { studio.retrySave() }
+            Button("Save a copy to Files…") { studio.prepareSeparateCopy() }
+            Button("Cancel", role: .cancel) {}
         }
     }
 }

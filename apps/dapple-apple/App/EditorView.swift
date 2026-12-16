@@ -106,11 +106,15 @@ struct EditorView: View {
             .accessibilityLabel("Back to Library")
             .accessibilityIdentifier("close-editor")
             Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                paperMode(locked: false)
-                paperMode(locked: true)
+            if studio.hasSaveError {
+                SaveWarning(studio: studio)
+            } else {
+                HStack(spacing: 0) {
+                    paperMode(locked: false)
+                    paperMode(locked: true)
+                }
+                .frosted(Capsule())
             }
-            .frosted(Capsule())
             Spacer(minLength: 0)
             if studio.needsFit {
                 Button {

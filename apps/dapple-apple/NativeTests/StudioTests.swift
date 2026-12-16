@@ -123,6 +123,36 @@ final class StudioTests: XCTestCase {
     }
 
     @MainActor
+    func testConflictKeepsBothBooksIndependent() async throws {
+        let studio = try launch()
+        studio.open()
+        try draw(studio)
+        studio.close()
+        try await settle(studio)
+        studio.open()
+        let guide = studio.painting.surface.guide
+        let other = PageStore(root: root, guide: guide)
+        var changed = try other.open().drawing
+        changed.starter = false
+        try other.save(changed)
+        studio.editKit { $0.color = 0x7A243D }
+        try draw(studio)
+        studio.close()
+        try await settle(studio)
+        XCTAssertTrue(studio.conflict)
+        XCTAssertTrue(studio.editing)
+        studio.prepareSeparateCopy()
+        try await settle(studio)
+        let folder = try XCTUnwrap(studio.backup?.folder)
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let copy = PageStore(root: folder, guide: guide)
+        XCTAssertEqual(try copy.open().drawing, studio.painting.document)
+        XCTAssertEqual(copy.loadKit(), studio.kit)
+        XCTAssertEqual(try other.open().drawing, changed)
+        XCTAssertTrue(studio.pageError)
+    }
+
+    @MainActor
     func testFailedCloseKeepsUnsavedPageUntilRetrySucceeds() async throws {
         let studio = try launch()
         studio.open()

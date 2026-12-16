@@ -23,6 +23,7 @@ struct LibraryView: View {
                     }
                     .frame(minHeight: 48)
                     .padding(.top, compact ? 6 : 14)
+                    if studio.hasSaveError { SaveWarning(studio: studio) }
                     Button(action: studio.open) {
                         if side {
                             HStack(spacing: min(68, size.width * 0.065)) {
@@ -46,6 +47,7 @@ struct LibraryView: View {
                     .buttonStyle(PressFeedback())
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(studio.started ? "Continue Bakery Nap" : "Start Bakery Nap")
+                    .accessibilityValue(studio.saveStatus)
                     .accessibilityHint("Little Companions. A tabby sleeps in the window above a bakery counter.")
                     .accessibilityIdentifier("open-bakery")
                     .accessibilityFocused($cardFocused)
