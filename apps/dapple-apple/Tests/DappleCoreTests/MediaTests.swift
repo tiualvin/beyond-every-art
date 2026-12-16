@@ -7,6 +7,18 @@ import XCTest
 #endif
 
 final class MediaTests: XCTestCase {
+    func testPreviewIdentityIgnoresChoiceAndUnrelatedChanges() {
+        var kit = BrushKit()
+        let ink = BrushPreview.Key(brush: .ink, kit: kit)
+        kit.brush = .pencil
+        kit.settings.size = 24
+        kit.insideLines = true
+        kit.haptics = false
+        XCTAssertEqual(BrushPreview.Key(brush: .ink, kit: kit), ink)
+        kit[.ink].size = 14
+        XCTAssertNotEqual(BrushPreview.Key(brush: .ink, kit: kit), ink)
+    }
+
     func testPreviewTracksRealSettingsPressureAndPigment() throws {
         var kit = BrushKit()
         let outputs = try Brush.allCases.map { try BrushPreview.image(brush: $0, kit: kit) }

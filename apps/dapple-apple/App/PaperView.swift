@@ -98,9 +98,13 @@ final class PaperView: UIView {
 
     func configure(layout: EditorLayout, dark: Bool, reduceMotion: Bool) {
         self.reduceMotion = reduceMotion
+        // Tool selection, opacity and palette state belong to the chrome.
+        // They should not consume a drawable or restart a gesture.
+        guard input.layout != layout || dark != self.dark || (reduceMotion && trajectory != nil) else { return }
         if reduceMotion, let trajectory {
             stopMotion()
             input.display(trajectory.to)
+            DispatchQueue.main.async { [weak self] in self?.refreshFit() }
         }
         if input.layout != layout {
             cancelContact()
@@ -229,7 +233,7 @@ final class PaperView: UIView {
         let pencil = touch.type == .pencil
         let hasForce = pencil || traitCollection.forceTouchCapability == .available
         let maximum = touch.maximumPossibleForce
-        let pressure = hasForce && maximum > 0 && touch.force > 0 ? Float(touch.force / maximum) : nil
+        let pressure: Float? = hasForce && maximum > 0 && touch.force > 0 ? Float(touch.force / maximum) : nil
         return Contact(id: id, point: touch.preciseLocation(in: self), time: touch.timestamp,
                        pencil: pencil, force: pressure, diameter: pencil ? nil : Float(touch.majorRadius * 2))
     }

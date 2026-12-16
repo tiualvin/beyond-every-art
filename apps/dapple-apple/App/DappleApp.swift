@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct DappleApp: App {
@@ -12,7 +13,6 @@ struct BookRoot: View {
     @State private var error: String?
     @State private var attempt = 0
     @Environment(\.scenePhase) private var scene
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -34,6 +34,7 @@ struct BookRoot: View {
             }
         }
         .task(id: attempt) {
+            guard studio == nil else { return }
             do {
                 let book = try await Task.detached(priority: .userInitiated) { try OpenBook.load() }.value
                 guard !Task.isCancelled else { return }

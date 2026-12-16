@@ -37,7 +37,6 @@ struct ToolTray: View {
     let focus: EditorFocusBinding
     @State private var colorMode = ColorMode.palette
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .caption) private var itemWidth: CGFloat = 62
 
     private var width: CGFloat { layout.tray.width }
@@ -223,8 +222,11 @@ private struct StrokeSample: View {
         }
         .background(Color(white: 0.98), in: RoundedRectangle(cornerRadius: 8))
         .accessibilityHidden(true)
-        .task(id: kit) {
-            if let data = try? BrushPreview.image(brush: brush, kit: kit) {
+        .task(id: BrushPreview.Key(brush: brush, kit: kit)) {
+            let brush = brush, kit = kit
+            if let data = try? await Task.detached(priority: .userInitiated, operation: {
+                try BrushPreview.image(brush: brush, kit: kit)
+            }).value, !Task.isCancelled {
                 image = ArtResources.image(data, width: BrushPreview.width * BrushPreview.scale,
                                            height: BrushPreview.height * BrushPreview.scale)
             }

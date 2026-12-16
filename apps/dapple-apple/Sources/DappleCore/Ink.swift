@@ -112,7 +112,7 @@ struct StrokeStyle: Codable, Equatable {
     let settings: BrushSettings
     let color: UInt32
     let erase: Bool
-    // nil is a free stroke. Zero (printed ink) must never become a free stroke.
+    // nil is freehand. A margin or printed ink miss must not become freehand.
     let region: UInt8?
 
     init(kit: BrushKit, erase: Bool, region: UInt8?) {

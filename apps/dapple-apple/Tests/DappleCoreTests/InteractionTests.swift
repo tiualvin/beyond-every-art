@@ -42,7 +42,7 @@ final class InteractionTests: XCTestCase {
                 let viewport = EditorLayout(size: size, largeText: large)
                 let frame = viewport.frame
                 for r in [viewport.header, viewport.quickTools, viewport.history, viewport.showTools, viewport.tray] {
-                    XCTAssertTrue(frame.contains(r), "Clipped controls in \\(f)")
+                    XCTAssertTrue(frame.contains(r), "Clipped controls in \(f)")
                 }
                 XCTAssertGreaterThanOrEqual(viewport.quickTools.width / 4, 44)
                 XCTAssertGreaterThanOrEqual(viewport.history.width / 2, 44)

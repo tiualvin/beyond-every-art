@@ -3,6 +3,21 @@ import Foundation
 /// Replay a short, recognizable gesture with the current media settings. The
 /// swatches and canvas use identical nib, pressure, coverage and grain code.
 enum BrushPreview {
+    /// Switching the selected brush does not invalidate the other four images.
+    struct Key: Equatable {
+        let brush: Brush
+        let settings: BrushSettings
+        let pressure: Bool
+        let color: UInt32
+
+        init(brush: Brush, kit: BrushKit) {
+            self.brush = brush
+            settings = kit[brush]
+            pressure = kit.pressure
+            color = kit.color
+        }
+    }
+
     static let width = 88
     static let height = 48
     static let scale = 2

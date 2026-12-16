@@ -1,4 +1,8 @@
+import CPigment
+import Metal
 import MetalKit
+import QuartzCore
+import UIKit
 import os
 
 enum InkTrace {
@@ -118,6 +122,7 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
     private var free = [2, 1, 0]
     private var buffers = [MTLBuffer?](repeating: nil, count: 3)
     private var pending = false
+    private var drawableRetries = 0
     weak var host: PaperView?
 
     init(gpu: PaperGPU) { self.gpu = gpu }
@@ -129,9 +134,21 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
     func draw(in view: MTKView) {
         guard let host, view.window != nil, view.bounds.width > 0, view.bounds.height > 0 else { return }
         guard let slot = free.last else { pending = true; return }
-        guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
-              let command = gpu.queue.makeCommandBuffer() else {
-            if UIApplication.shared.applicationState == .active { host.useSoftwareDisplay() }
+        guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else {
+            // During rotation and foregrounding the layer may briefly have
+            // no drawable. Leave the dirty bytes intact for the next frame.
+            guard UIApplication.shared.applicationState == .active else { return }
+            drawableRetries += 1
+            if drawableRetries <= 3 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak view] in
+                    view?.setNeedsDisplay()
+                }
+            } else { host.useSoftwareDisplay() }
+            return
+        }
+        drawableRetries = 0
+        guard let command = gpu.queue.makeCommandBuffer() else {
+            host.useSoftwareDisplay()
             return
         }
         let page = host.input.painting

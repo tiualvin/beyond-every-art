@@ -85,7 +85,7 @@ struct AdjustTray: View {
             studio.editKit { $0.pressure = on }
         }))
         .font(layout.largeText ? .body : .footnote.weight(.medium))
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .toggleStyle(TraySwitch())
         .accessibilityIdentifier("pressure")
     }
 
@@ -97,9 +97,39 @@ struct AdjustTray: View {
                 .font(layout.largeText ? .body : .caption.weight(.medium))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .toggleStyle(TraySwitch())
         .accessibilityLabel("Stay inside the lines")
         .accessibilityIdentifier("stay-inside")
+    }
+}
+
+/// The entire labeled row is one control, including the space around the
+/// thumb. The track and thumb swap contrast in Dark Mode.
+private struct TraySwitch: ToggleStyle {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 6) {
+                configuration.label
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(Color.primary.opacity(configuration.isOn ? 1 : 0.12))
+                    .overlay(Capsule().stroke(Color.primary.opacity(0.45), lineWidth: 1))
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(configuration.isOn ? Color.desk(scheme) : Color.primary)
+                            .frame(width: 20, height: 20).padding(3)
+                    }
+                    .frame(width: 44, height: 26)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: configuration.isOn)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityValue(configuration.isOn ? "On" : "Off")
     }
 }
 
