@@ -80,7 +80,12 @@ export function BonusPage({
   onAccess,
   project,
   onOpen,
-}: BonusProps & { project: Project; onOpen: () => void }) {
+  onOptions,
+}: BonusProps & {
+  project: Project
+  onOpen: () => void
+  onOptions: () => void
+}) {
   const { theme, feedback } = useDapple()
   const [stage, setStage] = useState<Stage>('closed')
   const session = useRef<ReturnType<BonusTest['start']>>(null)
@@ -136,6 +141,15 @@ export function BonusPage({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={action + ', ' + bonusArtwork.title}
+        accessibilityHint={earned ? 'Hold for page options.' : undefined}
+        onLongPress={earned ? onOptions : undefined}
+        accessibilityActions={
+          earned ? [{ name: 'showOptions', label: 'Page options' }] : undefined
+        }
+        onAccessibilityAction={(event) => {
+          if (earned && event.nativeEvent.actionName === 'showOptions')
+            onOptions()
+        }}
         style={({ pressed }) => [
           styles.card,
           {

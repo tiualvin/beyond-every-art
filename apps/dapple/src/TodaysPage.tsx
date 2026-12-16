@@ -12,9 +12,10 @@ import type { Projects } from './model'
 import { headline, paperColor } from './theme'
 import { useDapple } from './ui'
 
-function useTodaysId() {
+export function useTodaysPage(featured: boolean) {
   const [id, setId] = useState(() => pageForDay(new Date()))
   useEffect(() => {
+    if (!featured) return
     let timer: ReturnType<typeof setTimeout>
     function refresh() {
       clearTimeout(timer)
@@ -32,22 +33,23 @@ function useTodaysId() {
       clearTimeout(timer)
       subscription.remove()
     }
-  }, [])
-  return id
+  }, [featured])
+  return featured ? artworks.find((item) => item.id === id) : undefined
 }
 
 export function TodaysPage({
+  page,
   projects,
   onOpen,
+  onOptions,
 }: {
+  page: Artwork
   projects: Projects
   onOpen: (page: Artwork) => void
+  onOptions: (page: Artwork) => void
 }) {
   const { theme, feedback } = useDapple()
-  const id = useTodaysId()
-  const page = artworks.find((item) => item.id === id)
-  if (!page) return null
-  const project = projects[id]
+  const project = projects[page.id]
   const action = project.finished
     ? 'Revisit'
     : isStarted(project)
@@ -57,7 +59,12 @@ export function TodaysPage({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Today’s Page, free, ${action} ${page.title}`}
-      accessibilityHint="Open the free drawing. You can come back to it in Studio."
+      accessibilityHint="Open the free drawing. Hold for page options."
+      accessibilityActions={[{ name: 'showOptions', label: 'Page options' }]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'showOptions') onOptions(page)
+      }}
+      onLongPress={() => onOptions(page)}
       onPress={() => {
         feedback()
         onOpen(page)

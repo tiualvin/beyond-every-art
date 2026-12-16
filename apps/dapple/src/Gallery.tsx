@@ -25,7 +25,7 @@ import {
 } from './catalog'
 import type { Gallery, Sort } from './catalog'
 import { ArtworkPreview } from './Drawing'
-import { TodaysPage } from './TodaysPage'
+import { TodaysPage, useTodaysPage } from './TodaysPage'
 import {
   androidHeroGap,
   androidSearchHeight,
@@ -349,10 +349,15 @@ export function GalleryView({
     ? (continuePage(artworks, projects) ??
       artworks.find((page) => !isStarted(projects[page.id])))
     : null
+  const today = useTodaysPage(featured)
+  const dailyCover = !!today && hero === today
   const overlay = Boolean(hero && !android)
   const firstDrawing =
     !!hero && !artworks.some(({ id }) => isStarted(projects[id]))
-  const tiles = pages.filter((page) => page !== hero)
+  const tiles = pages.filter(
+    (page) =>
+      page !== hero && page !== today && (!featured || page !== bonusArtwork),
+  )
   const collections = new Map<string, number>()
   for (const { collection } of tiles) {
     if (collection)
@@ -362,7 +367,7 @@ export function GalleryView({
     width,
     height,
     firstDrawing,
-    daily: featured,
+    daily: !!today && !dailyCover,
     fontScale,
     android,
     tab,
@@ -433,8 +438,12 @@ export function GalleryView({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              (isStarted(projects[hero.id]) ? 'Continue ' : 'Start ') +
-              hero.title
+              dailyCover
+                ? 'Today’s Page, free, ' +
+                  (isStarted(projects[hero.id]) ? 'Resume ' : 'Start ') +
+                  hero.title
+                : (isStarted(projects[hero.id]) ? 'Continue ' : 'Start ') +
+                  hero.title
             }
             accessibilityHint="Hold for page options."
             accessibilityActions={[
@@ -465,14 +474,28 @@ export function GalleryView({
               ]}
             >
               <Ionicons name="play" color={theme.onAccent} size={16} />
-              <Text
-                numberOfLines={2}
-                maxFontSizeMultiplier={1.45}
-                style={[styles.resumeLabel, { color: theme.onAccent }]}
-              >
-                {isStarted(projects[hero.id]) ? 'Continue ' : ''}
-                {hero.title}
-              </Text>
+              <View style={{ flexShrink: 1 }}>
+                {dailyCover && (
+                  <Text
+                    maxFontSizeMultiplier={1.2}
+                    style={{ color: theme.onAccent, fontSize: 12 }}
+                  >
+                    Today’s Page · Free
+                  </Text>
+                )}
+                <Text
+                  numberOfLines={2}
+                  maxFontSizeMultiplier={1.45}
+                  style={[styles.resumeLabel, { color: theme.onAccent }]}
+                >
+                  {isStarted(projects[hero.id])
+                    ? dailyCover
+                      ? 'Resume '
+                      : 'Continue '
+                    : ''}
+                  {hero.title}
+                </Text>
+              </View>
             </View>
           </Pressable>
         )}
@@ -555,7 +578,14 @@ export function GalleryView({
           )
         })}
       </View>
-      {featured && <TodaysPage projects={projects} onOpen={open} />}
+      {today && !dailyCover && (
+        <TodaysPage
+          page={today}
+          projects={projects}
+          onOpen={open}
+          onOptions={options}
+        />
+      )}
       {Array.from(groups, ([name, items]) => (
         <View key={name} style={{ marginTop: layout.gridTop }}>
           {(grouped || byLevel) && (
@@ -601,6 +631,7 @@ export function GalleryView({
           {...bonus}
           project={projects[bonusArtwork.id]}
           onOpen={() => open(bonusArtwork)}
+          onOptions={() => options(bonusArtwork)}
         />
       )}
       {!tiles.length && !hero && (
