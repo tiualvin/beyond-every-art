@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { fitDesk, PAPER_WIDTH } from '../src/paper.ts'
 import { editorLayout } from '../src/editorLayout.ts'
 import { easyRowHeight, galleryLayout } from '../src/galleryLayout.ts'
 
@@ -109,30 +110,65 @@ test('the line switch grows with text and moves out before it crowds the drawing
   )
 })
 
-test('landscape fits the paper between the labeled rails and clear of the cutout', () => {
-  for (const [width, height, side, android] of [
-    [568, 320, 0, false],
-    [874, 402, 62, false],
-    [800, 360, 16, true],
-    [1194, 834, 0, false],
+test('landscape reserves the full tool footprint from first fit, including safe areas', () => {
+  for (const [width, height, left, right, top, bottom, pocket, android] of [
+    [568, 320, 0, 0, 0, 0, true, false],
+    [568, 320, 0, 42, 24, 20, true, true],
+    [667, 375, 0, 0, 0, 0, true, false],
+    [874, 402, 62, 62, 0, 21, true, false],
+    [800, 360, 16, 16, 28, 48, true, true],
+    [1024, 768, 0, 0, 24, 20, false, false],
+    [1194, 834, 0, 0, 24, 20, false, false],
+    [1366, 1024, 0, 0, 24, 20, false, false],
   ]) {
-    const insets = {
-      top: android ? 28 : 0,
-      bottom: 20,
-      left: side,
-      right: side,
-    }
-    for (const scale of [1, 1.6]) {
-      const { landscape, separate, controls, leftWidth, railWidth, lineWidth } =
-        editorLayout({ width, height }, insets, scale, android)
-      assert.equal(landscape, true)
-      assert.equal(separate, false)
-      assert.ok(leftWidth >= lineWidth)
-      assert.ok(controls.left >= side + 8 + leftWidth)
-      assert.ok(controls.right >= side + 8 + railWidth)
-      assert.ok(width - controls.left - controls.right >= 280)
-      assert.equal(controls.top, insets.top)
-      assert.equal(controls.bottom, insets.bottom)
+    const insets = { top, bottom, left, right }
+    const frame = { width, height }
+    for (const scale of [1, 1.6, 2]) {
+      const layout = editorLayout(frame, insets, scale, android)
+      assert.equal(layout.landscape, true)
+      assert.equal(layout.pocket, pocket)
+      assert.equal(layout.separate, false)
+      assert.ok(layout.panelWidth >= 5 * 44 + 12)
+      assert.ok(layout.panelRight >= right + (pocket ? 8 : 54 + 8))
+      assert.ok(layout.panelHeight >= 2 * 44 + 24)
+      if (pocket) {
+        assert.ok(layout.backTop >= top && layout.dockBottom >= bottom)
+        assert.ok(
+          layout.backTop + 44 + layout.panelHeight + layout.dockBottom <=
+            height,
+        )
+      }
+      const panelX = width - layout.panelRight - layout.panelWidth
+      for (const pageHeight of [440, 535]) {
+        for (const angle of [-Math.PI / 63, 0]) {
+          const pose = fitDesk(frame, layout.controls, pageHeight, angle)
+          for (const x of [0, PAPER_WIDTH])
+            for (const y of [0, pageHeight]) {
+              const screenX =
+                pose.x +
+                pose.scale * (x * Math.cos(angle) - y * Math.sin(angle))
+              const screenY =
+                pose.y +
+                pose.scale * (x * Math.sin(angle) + y * Math.cos(angle))
+              assert.ok(screenX >= left && screenX < panelX)
+              assert.ok(screenY > top && screenY < height - bottom)
+            }
+        }
+      }
     }
   }
+})
+
+test('the 568 × 320 reference keeps the tilted bakery page centered at 155,160', () => {
+  const frame = { width: 568, height: 320 }
+  const { controls } = editorLayout(
+    frame,
+    { top: 0, bottom: 0, left: 0, right: 0 },
+    1,
+    false,
+  )
+  assert.equal((frame.width + controls.left - controls.right) / 2, 155)
+  assert.equal((frame.height + controls.top - controls.bottom) / 2, 160)
+  const { scale } = fitDesk(frame, controls, 535, -Math.PI / 63)
+  assert.equal(Math.round(535 * scale), 272)
 })

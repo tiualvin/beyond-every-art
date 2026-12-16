@@ -71,8 +71,10 @@ function brushPath({ points, size, brush }: Stroke) {
 
 export const BrushStroke = memo(function BrushStroke({
   stroke,
+  sample = false,
 }: {
   stroke: Stroke
+  sample?: boolean
 }) {
   if (!stroke.points.length) return null
   const { brush, erase, opacity, size, color } = stroke
@@ -103,7 +105,9 @@ export const BrushStroke = memo(function BrushStroke({
         />
       )}
       {brush === 'Wash' && !erase && <BlurMask blur={size * 0.13} respectCTM />}
-      {brush === 'Pastel' && !erase && (
+      {/* A subpixel mask can drop the entire Skia thumbnail. Keep the grain
+          but omit the feather in small samples only, never in the drawing. */}
+      {brush === 'Pastel' && !erase && (!sample || size * 0.035 >= 0.5) && (
         <BlurMask blur={size * 0.035} respectCTM />
       )}
     </Path>

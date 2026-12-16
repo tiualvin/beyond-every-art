@@ -39,6 +39,8 @@ import { CanvasDrawing, lineClip } from './Drawing'
 import { EditorHeader, FitButton, LineSwitch, Toolbar } from './EditorControls'
 import type { Tool } from './EditorControls'
 import { editorLayout } from './editorLayout'
+import { LandscapeControls } from './LandscapeControls'
+import type { MoveAction, Panel } from './LandscapeControls'
 import type { Project, SaveStatus, Stroke } from './model'
 import {
   fitDesk,
@@ -112,11 +114,10 @@ export function Editor({
   const [pose, setPose] = useState<Pose>(INITIAL_POSE)
   const [paper, setPaper] = useState(preferences.paper)
   const [tool, setTool] = useState<Tool>('draw')
-  const [brushOpen, setBrushOpen] = useState(false)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const colorOpen = panel === 'color'
   const input = useBrushInput(preferences.pressure)
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [adjustOpen, setAdjustOpen] = useState(false)
-  const [colorOpen, setColorOpen] = useState(false)
   const [focused, setFocused] = useState(false)
   const [showTips, setShowTips] = useState(preferences.tips)
   const [showSave, setShowSave] = useState(status !== 'saved')
@@ -146,6 +147,12 @@ export function Editor({
   const origin = useRef<Point>({ x: 0, y: 0 })
   const gesture = useRef<Gesture | null>(null)
   const pendingFrame = useRef<number | null>(null)
+  const layout = editorLayout(
+    { width, height },
+    insets,
+    window.fontScale,
+    android,
+  )
   const {
     available,
     landscape,
@@ -156,9 +163,7 @@ export function Editor({
     gutter,
     separate,
     lineWidth,
-    leftWidth,
-    railWidth,
-  } = editorLayout({ width, height }, insets, window.fontScale, android)
+  } = layout
 
   useEffect(() => {
     if (!showTips) return
@@ -175,8 +180,8 @@ export function Editor({
   }, [history, showSave, focused, status])
 
   const handleHardwareBack = useEffectEvent(() => {
-    if (colorOpen) {
-      finishColor()
+    if (panel) {
+      open(null)
     } else if (focused) {
       leaveFocus()
     } else {
@@ -235,7 +240,13 @@ export function Editor({
     controls.left,
     controls.right,
     controls.bottom,
+    controls.top,
   ])
+
+  useLayoutEffect(() => {
+    // An edge-only submenu cannot survive a rotation into a portrait sheet.
+    setPanel(null)
+  }, [landscape, layout.pocket])
 
   function publish(next: History) {
     historyRef.current = next
@@ -257,11 +268,30 @@ export function Editor({
       publish({ strokes: [...strokes, last], redo: remaining.slice(0, -1) })
   }
 
+  function open(next: Panel | null) {
+    cancelGesture()
+    setShowTips(false)
+    if (colorOpen && next !== 'color') {
+      remember(colorHex(color))
+      toolRef.current = 'draw'
+      setTool('draw')
+    }
+    setPanel(next)
+  }
+
+  function selectTool(next: Tool) {
+    if (next === 'move' && tool === next) {
+      open('move')
+      return
+    }
+    chooseTool(next)
+    if (next === 'draw') open('brushes')
+  }
+
   function chooseTool(next: Tool) {
-    if (gesture.current) cancelGesture()
+    open(null)
     toolRef.current = next
     setTool(next)
-    setColorOpen(false)
   }
 
   function clearDraft() {
@@ -286,8 +316,7 @@ export function Editor({
   function choosePaper(next: boolean) {
     if (next === paperRef.current || frame.width === 0) return
 
-    cancelGesture()
-    setColorOpen(false)
+    open(null)
     feedback()
     paperRef.current = next
     setPaper(next)
@@ -307,7 +336,7 @@ export function Editor({
 
   function fit() {
     if (frame.width === 0) return
-    cancelGesture()
+    open(null)
     if (toolRef.current === 'move') chooseTool('draw')
     setShowTips(preferences.tips)
     setFocused(true)
@@ -430,13 +459,13 @@ export function Editor({
   }
 
   function begin({ nativeEvent }: GestureResponderEvent) {
+    if (panel) return
     setShowTips(false)
     if (!focused && status === 'saved') setShowSave(false)
     origin.current = {
       x: nativeEvent.pageX - nativeEvent.locationX,
       y: nativeEvent.pageY - nativeEvent.locationY,
     }
-    setColorOpen(false)
 
     const points = touchPoints(nativeEvent.touches)
     if (focused) {
@@ -608,20 +637,34 @@ export function Editor({
       update({ recent: withRecent(preferences.recent, selected) })
   }
 
-  function finishColor() {
-    remember(colorHex(color))
-    chooseTool('draw')
-  }
-
   function back() {
     cancelGesture()
     onBack()
   }
 
   function adjust(factor: number, turn: number) {
-    setAdjustOpen(false)
+    open(null)
     adjustPaper(factor, turn)
   }
+
+  const moves: MoveAction[] = [
+    {
+      label: 'Center and straighten',
+      icon: 'maximize',
+      run: () => {
+        open(null)
+        updatePose(fitDesk(frame, controls, paperHeight, 0))
+      },
+    },
+    { label: 'Rotate left', icon: 'rotate-ccw', run: () => adjust(1, -TURN) },
+    { label: 'Rotate right', icon: 'rotate-cw', run: () => adjust(1, TURN) },
+    {
+      label: 'Zoom out',
+      icon: 'zoom-out',
+      run: () => adjust(1 / ZOOM_STEP, 0),
+    },
+    { label: 'Zoom in', icon: 'zoom-in', run: () => adjust(ZOOM_STEP, 0) },
+  ]
 
   const zoomed =
     paper &&
@@ -629,30 +672,32 @@ export function Editor({
     pose.scale > fitDesk(frame, controls, paperHeight, pose.angle).scale * 1.04
   const beside = colorOpen && landscape
   const pickerWidth = landscape
-    ? Math.max(286, Math.min(440, Math.round(available / 2)))
+    ? layout.panelWidth
     : Math.min(500, available - (android ? 0 : 16))
-  const preview = colorOpen
-    ? fitDesk(
-        frame,
-        {
-          ...insets,
-          top: insets.top + 4,
-          right: insets.right + (beside ? pickerWidth + 8 : 0),
-          bottom: beside ? bottom : pickerHeight + (android ? 0 : bottom),
-        },
-        paperHeight,
-        pose.angle,
-      )
-    : pose
+  const preview =
+    colorOpen && !landscape
+      ? fitDesk(
+          frame,
+          {
+            ...insets,
+            top: insets.top + 4,
+            bottom: pickerHeight + (android ? 0 : bottom),
+          },
+          paperHeight,
+          pose.angle,
+        )
+      : pose
   const picker = colorOpen && (
     <ColorPicker
       onHeight={setPickerHeight}
       width={pickerWidth}
       beside={beside}
+      pocket={layout.pocket}
+      maxHeight={layout.panelHeight}
       bottom={android ? insets.bottom : bottom}
       color={color}
       onChange={setColor}
-      onDone={finishColor}
+      onDone={() => open(null)}
       paletteTitle={palette}
       onPalette={setPalette}
     />
@@ -698,11 +743,13 @@ export function Editor({
           />
         )}
       </BlurTargetView>
-      {colorOpen ? (
+      {/* Controls are siblings of the gesture surface. While a panel is
+          open, even its outside dismissal starts and ends off the canvas. */}
+      {panel ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Return to drawing"
-          onPress={finishColor}
+          onPress={() => open(null)}
           style={StyleSheet.absoluteFill}
         />
       ) : (
@@ -760,7 +807,7 @@ export function Editor({
             </View>
           </View>
         )}
-        {colorOpen && (
+        {colorOpen && !landscape && (
           <View
             pointerEvents="box-none"
             style={[
@@ -769,49 +816,67 @@ export function Editor({
                 left: insets.left,
                 right: insets.right,
                 top: insets.top,
-                bottom: beside ? bottom : 0,
+                bottom: 0,
               },
-              beside && styles.beside,
             ]}
           >
             {picker}
           </View>
         )}
-        {!focused && !colorOpen && (
+        {!focused && landscape && (
+          <LandscapeControls
+            layout={layout}
+            panel={panel}
+            open={open}
+            moves={moves}
+            picker={picker}
+            onBack={back}
+            onMode={choosePaper}
+            onFit={fit}
+            tool={tool}
+            paper={paper}
+            color={colorHex(color)}
+            canUndo={history.strokes.length > 0}
+            canRedo={history.redo.length > 0}
+            onUndo={undo}
+            onRedo={redo}
+            onTool={selectTool}
+          />
+        )}
+        {!focused && !panel && (
           <>
-            <View
-              pointerEvents="box-none"
-              style={[
-                styles.header,
-                landscape
-                  ? {
-                      top,
-                      bottom,
-                      left: insets.left + 8,
-                      width: leftWidth,
-                      justifyContent: 'center',
-                    }
-                  : { top, left: insets.left, right: insets.right },
-              ]}
-            >
-              <EditorHeader
-                rail={landscape}
-                compact={landscape || available < 345}
-                paper={paper}
-                onBack={back}
-                onMode={choosePaper}
-                onFit={fit}
-              />
-            </View>
+            {!landscape && (
+              <View
+                pointerEvents="box-none"
+                style={[
+                  styles.header,
+                  { top, left: insets.left, right: insets.right },
+                ]}
+              >
+                <EditorHeader
+                  compact={available < 345}
+                  paper={paper}
+                  onBack={back}
+                  onMode={choosePaper}
+                  onFit={fit}
+                />
+              </View>
+            )}
             <View
               pointerEvents="box-none"
               style={[
                 styles.message,
-                landscape ? { bottom } : { top: controls.top + 8 },
-                {
-                  left: controls.left,
-                  right: controls.right,
-                },
+                layout.pocket
+                  ? {
+                      right: layout.edge,
+                      bottom: layout.dockBottom + 66,
+                      width: layout.panelWidth,
+                    }
+                  : {
+                      left: controls.left,
+                      right: controls.right,
+                      ...(landscape ? { bottom } : { top: controls.top + 8 }),
+                    },
               ]}
             >
               {status === 'error' ? (
@@ -845,21 +910,16 @@ export function Editor({
                 )
               )}
             </View>
-            {(separate || zoomed) && (
+            {!landscape && (separate || zoomed) && (
               <View
                 pointerEvents="box-none"
                 style={[
                   styles.shortcuts,
-                  landscape
-                    ? {
-                        right: controls.right + 4,
-                        top: (height + top - bottom) / 2,
-                      }
-                    : {
-                        bottom: bottom + 74,
-                        left: insets.left + 8,
-                        right: insets.right + 8,
-                      },
+                  {
+                    bottom: bottom + 74,
+                    left: insets.left + 8,
+                    right: insets.right + 8,
+                  },
                 ]}
               >
                 {separate && <LineSwitch placement="row" />}
@@ -871,85 +931,45 @@ export function Editor({
                 )}
               </View>
             )}
-            <View
-              pointerEvents="box-none"
-              style={[
-                styles.controls,
-                landscape
-                  ? { top, bottom, right: insets.right + 8, width: railWidth }
-                  : {
-                      bottom,
-                      left: insets.left,
-                      right: insets.right,
-                      paddingHorizontal: gutter,
-                    },
-              ]}
-            >
-              <Toolbar
-                rail={landscape}
-                lineWidth={landscape || separate ? undefined : lineWidth}
-                tool={tool}
-                paper={paper}
-                color={colorHex(color)}
-                canUndo={history.strokes.length > 0}
-                canRedo={history.redo.length > 0}
-                onUndo={undo}
-                onRedo={redo}
-                onTool={(next) => {
-                  if (next === 'draw') {
-                    chooseTool('draw')
-                    setShowTips(false)
-                    setBrushOpen(true)
-                  } else if (next === 'move' && tool === next)
-                    setAdjustOpen(true)
-                  else chooseTool(next)
-                }}
-                onAdjust={() => setAdjustOpen(true)}
-                onColor={() => {
-                  cancelGesture()
-                  setColorOpen(true)
-                }}
-              />
-            </View>
+            {!landscape && (
+              <View
+                pointerEvents="box-none"
+                style={[
+                  styles.controls,
+                  {
+                    bottom,
+                    left: insets.left,
+                    right: insets.right,
+                    paddingHorizontal: gutter,
+                  },
+                ]}
+              >
+                <Toolbar
+                  lineWidth={separate ? undefined : lineWidth}
+                  tool={tool}
+                  paper={paper}
+                  color={colorHex(color)}
+                  canUndo={history.strokes.length > 0}
+                  canRedo={history.redo.length > 0}
+                  onUndo={undo}
+                  onRedo={redo}
+                  onTool={selectTool}
+                  onAdjust={() => open('move')}
+                  onColor={() => open('color')}
+                />
+              </View>
+            )}
           </>
         )}
       </Backdrop.Provider>
-      {brushOpen && (
-        <BrushPicker
-          color={colorHex(color)}
-          onClose={() => setBrushOpen(false)}
-        />
+      {!landscape && panel === 'brushes' && (
+        <BrushPicker color={colorHex(color)} onClose={() => open(null)} />
       )}
-      {adjustOpen && (
-        <Sheet title="Move paper" onClose={() => setAdjustOpen(false)}>
-          <Option
-            title="Center and straighten"
-            icon="maximize"
-            onPress={() => {
-              setAdjustOpen(false)
-              updatePose(fitDesk(frame, controls, paperHeight, 0))
-            }}
-          />
-          <Option
-            title="Rotate left"
-            icon="rotate-ccw"
-            onPress={() => adjust(1, -TURN)}
-          />
-          <Option
-            title="Rotate right"
-            icon="rotate-cw"
-            onPress={() => adjust(1, TURN)}
-          />
-          <Option
-            title="Zoom out"
-            icon="zoom-out"
-            onPress={() => adjust(1 / ZOOM_STEP, 0)}
-          />
-          <Option
-            title="Zoom in"
-            icon="zoom-in"
-            onPress={() => adjust(ZOOM_STEP, 0)}
-          />
+      {!landscape && panel === 'move' && (
+        <Sheet title="Move paper" onClose={() => open(null)}>
+          {moves.map(({ label, icon, run }) => (
+            <Option key={label} title={label} icon={icon} onPress={run} />
+          ))}
         </Sheet>
       )}
     </View>
@@ -971,7 +991,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
-  beside: { alignItems: 'flex-end', justifyContent: 'center', paddingRight: 8 },
   controls: { position: 'absolute', justifyContent: 'center' },
   shortcuts: {
     position: 'absolute',
