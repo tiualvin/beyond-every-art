@@ -41,22 +41,22 @@ struct PaletteMenu: View {
             } label: {
                 Label("Mix color", systemImage: "paintpalette")
             }
+            .accessibilityIdentifier("mix-mode")
         } label: {
             HStack(spacing: 4) {
-                if large {
-                    Image(systemName: "paintpalette").font(.system(size: 22))
-                } else {
-                    Circle().fill(Color(rgb: studio.kit.color)).frame(width: 15, height: 15)
-                        .overlay(Circle().stroke(Color.primary.opacity(0.3)))
-                    Text(title).font(.caption.weight(.semibold))
-                }
+                Circle()
+                    .fill(Color(rgb: studio.kit.color))
+                    .frame(width: large ? 26 : 18, height: large ? 26 : 18)
+                    .padding(2)
+                    .overlay(Circle().stroke(Color.primary, lineWidth: 1.4))
+                if !large { Text(title).font(.caption.weight(.semibold)) }
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .bold))
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Choose palette or mix color")
-        .accessibilityValue(title)
+        .accessibilityValue(title + ", " + SwatchName.describe(studio.kit.color))
         .accessibilityIdentifier("palette-menu")
     }
 }
@@ -169,7 +169,7 @@ private struct MixerView: View {
     }
 
     private var wheel: some View {
-        let size = min(136, layout.contentHeight - 10), radius = size / 2
+        let size = max(1, min(136, layout.contentHeight - 10)), radius = size / 2
         let angle = 2 * Double.pi * mix.hue
         let hues = (0...12).map { Color(hue: Double($0) / 12, saturation: 1, brightness: 1) }
         return Circle()

@@ -47,7 +47,6 @@ struct AdjustTray: View {
             .accessibilityIdentifier("smaller")
             .accessibilityLabel("Decrease brush size")
             .accessibilityValue("\(settings.size) points")
-            .accessibilityFocused(focus, equals: .size)
             VStack(spacing: 0) {
                 Text("Size").font(layout.largeText ? .callout : .caption)
                 Text("\(settings.size) pt").font(layout.largeText ? .headline : .subheadline.weight(.semibold))
@@ -57,6 +56,7 @@ struct AdjustTray: View {
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("size-value")
+            .accessibilityFocused(focus, equals: .size)
             Button {
                 step(1)
             } label: {
@@ -157,7 +157,8 @@ private struct TraySwitch: ToggleStyle {
     }
 }
 
-/// The entire labeled control accepts a tap or drag, including the caption.
+/// A native slider inside vertical scrollers leaves the label free to scroll.
+/// The fixed, compact tray has room for one 44 pt combined control.
 struct LevelControl: View {
     let name: String
     let range: ClosedRange<Int>
@@ -169,19 +170,43 @@ struct LevelControl: View {
         CGFloat(value - range.lowerBound) / CGFloat(range.upperBound - range.lowerBound)
     }
 
+    private var caption: some View {
+        HStack(spacing: 4) {
+            Text(name)
+            Spacer(minLength: 0)
+            Text("\(value)\(suffix)").monospacedDigit().fontWeight(.semibold)
+        }
+        .font(large ? .callout : .caption)
+        .padding(.horizontal, 8)
+    }
+
     var body: some View {
-        VStack(spacing: 1) {
-            HStack(spacing: 4) {
-                Text(name)
-                Spacer(minLength: 0)
-                Text("\(value)\(suffix)").monospacedDigit().fontWeight(.semibold)
+        if large {
+            VStack(spacing: 0) {
+                caption.accessibilityHidden(true)
+                Slider(
+                    value: Binding(
+                        get: { Double(value) },
+                        set: { value = Int($0.rounded()) }),
+                    in: Double(range.lowerBound)...Double(range.upperBound), step: 1
+                )
+                .frame(minHeight: 44)
+                .accessibilityLabel(name)
+                .accessibilityIdentifier(name.lowercased())
+                .accessibilityValue("\(value)\(suffix)")
             }
-            .font(large ? .callout : .caption)
-            .padding(.horizontal, 8)
+        } else {
+            compact
+        }
+    }
+
+    private var compact: some View {
+        VStack(spacing: 1) {
+            caption
             GeometryReader { proxy in
                 let length = max(1, proxy.size.width - 24)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.14))
+                    Capsule().fill(Color.primary.opacity(0.48))
                         .frame(width: length, height: 5)
                         .offset(x: 12)
                     Capsule().fill(Color.primary)
@@ -213,6 +238,15 @@ struct LevelControl: View {
         .accessibilityLabel(name)
         .accessibilityIdentifier(name.lowercased())
         .accessibilityValue("\(value)\(suffix)")
+        .focusable()
+        .onKeyPress(.leftArrow) {
+            value = max(range.lowerBound, value - 1)
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            value = min(range.upperBound, value + 1)
+            return .handled
+        }
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: value = min(range.upperBound, value + 5)

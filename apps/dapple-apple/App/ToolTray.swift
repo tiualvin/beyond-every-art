@@ -195,6 +195,7 @@ struct ToolTray: View {
                 .padding(.trailing, 6)
                 .contentShape(Rectangle())
             }
+            .keyboardShortcut(.escape, modifiers: [])
             .accessibilityLabel("Close")
             .accessibilityIdentifier("close-tray")
         }

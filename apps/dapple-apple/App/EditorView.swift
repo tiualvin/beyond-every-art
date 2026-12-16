@@ -43,6 +43,7 @@ struct EditorView: View {
                             .contentShape(Circle())
                     }
                     .frosted(Circle())
+                    .keyboardShortcut(.escape, modifiers: [])
                     .accessibilityLabel("Show tools")
                     .accessibilityHint("Return at the current zoom.")
                     .accessibilityIdentifier("show-tools")
@@ -64,10 +65,14 @@ struct EditorView: View {
                             .placed(in: layout.quickTools)
                             .transition(.opacity)
                     }
-                    history(layout)
-                        .placed(in: layout.history)
-                        .transaction { $0.animation = nil }
                 }
+                // Keep the keyboard actions registered in focus mode.
+                history(layout)
+                    .placed(in: layout.history)
+                    .opacity(studio.tools.hidden ? 0 : 1)
+                    .allowsHitTesting(!studio.tools.hidden)
+                    .accessibilityHidden(studio.tools.hidden)
+                    .transaction { $0.animation = nil }
             }
             .buttonStyle(PressFeedback())
             .foregroundStyle(.primary)
@@ -163,7 +168,11 @@ struct EditorView: View {
                 .rotationEffect(.degrees(locked ? 0 : -13))
                 .frame(width: 49, height: 48)
                 .background {
-                    if active { Capsule().fill(Color.primary.opacity(0.13)).padding(4) }
+                    if active {
+                        Capsule().fill(Color.primary.opacity(0.13))
+                            .overlay(Capsule().stroke(Color.primary.opacity(0.64), lineWidth: 1.3))
+                            .padding(4)
+                    }
                 }
                 .contentShape(Rectangle())
         }
