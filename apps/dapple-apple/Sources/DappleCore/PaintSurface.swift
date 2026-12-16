@@ -95,7 +95,7 @@ final class PaintSurface {
 
     func swap(_ patch: Patch) { dpSwap(handle, patch.handle) }
 
-    func replay(_ stroke: Stroke) -> Patch? {
+    func replay(_ stroke: Stroke, keepingPatch: Bool = true) -> Patch? {
         guard let first = stroke.points.first else { return nil }
         begin(stroke.style)
         sweep(first, first)
@@ -104,7 +104,22 @@ final class PaintSurface {
             sweep(previous, next)
             previous = next
         }
-        return finish()
+        if keepingPatch { return finish() }
+        dpCommitWithoutPatch(handle)
+        return nil
+    }
+
+    /// The host prevents editing while the source is borrowed read-only.
+    /// Rasterize into a private layer, then turn its undo patch into a forward
+    /// patch. Publishing touches only the changed tiles of the original layer.
+    func prepareForwardPatch(_ stroke: Stroke) throws -> Patch {
+        guard stroke.valid(in: guide) else { throw Failure.invalidStroke }
+        let scratch = try PaintSurface(guide: guide)
+        guard dpRestorePixels(scratch.handle, pixels, byteCount),
+            let patch = scratch.replay(stroke)
+        else { throw Failure.allocation }
+        scratch.swap(patch)
+        return patch
     }
 
     func composite(with art: PrintLayer, starter: Bool) -> Data {

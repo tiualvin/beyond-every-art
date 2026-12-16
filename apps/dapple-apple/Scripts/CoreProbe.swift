@@ -105,7 +105,7 @@ enum CoreProbe {
             fatalError("Missing recent patches")
         }
         let copy = ms(capture)
-        try cache.store(prefix, for: page.document)
+        try cache.store(prefix, for: page.document, skippingLast: tail.count)
         let cachedStart = now()
         let cached = try Painting(guide: guide, document: reopened.drawing, replayCache: cache)
         let cachedTime = ms(cachedStart)

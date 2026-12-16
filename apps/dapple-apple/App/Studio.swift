@@ -167,7 +167,7 @@ final class Studio {
                 cover = try await Task.detached(priority: .userInitiated) {
                     let image = try ArtResources.cover(page, printLayer: art)
                     if let cache, let tail, let prefix = page.surface.copyPixels(before: tail) {
-                        cache.enqueue(prefix, for: page.document)
+                        cache.enqueue(prefix, for: page.document, skippingLast: tail.count)
                     }
                     return image
                 }.value
@@ -247,11 +247,12 @@ final class Studio {
         case .restored: changedPage()
         case .replay(let document):
             busy = true
-            let guide = painting.surface.guide
+            let guide = painting.surface.guide, cache = replayCache
+            painting.discardPatches()
             Task {
                 do {
                     let rebuilt = try await Task.detached(priority: .userInitiated) {
-                        try Painting(guide: guide, document: document)
+                        try Painting(guide: guide, document: document, replayCache: cache)
                     }.value
                     painting = rebuilt
                     canvas?.replacePainting(rebuilt)
@@ -265,7 +266,20 @@ final class Studio {
     func redo() {
         guard !busy, !closing, canRedo else { return }
         canvas?.cancelContact()
-        if painting.redo() { changedPage() }
+        guard let job = painting.uncachedRedo() else {
+            if painting.redo() { changedPage() }
+            return
+        }
+        busy = true
+        Task {
+            do {
+                let prepared = try await Task.detached(priority: .userInitiated) {
+                    try job.render()
+                }.value
+                if painting.apply(prepared) { changedPage() }
+            } catch { problem = .undo }
+            busy = false
+        }
     }
 
     func select(_ tool: Tool, via activation: Activation = .tap) {

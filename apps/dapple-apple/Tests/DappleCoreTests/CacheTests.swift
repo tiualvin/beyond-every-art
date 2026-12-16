@@ -35,7 +35,7 @@ final class CacheTests: XCTestCase {
         let before = page.surface.copyPixels()
         let tail = try XCTUnwrap(page.checkpointTail())
         let pixels = try XCTUnwrap(page.surface.copyPixels(before: tail))
-        try cache.store(pixels, for: page.document)
+        try cache.store(pixels, for: page.document, skippingLast: tail.count)
         XCTAssertEqual(before, page.surface.copyPixels())
     }
 
@@ -57,6 +57,54 @@ final class CacheTests: XCTestCase {
         while page.redo() { XCTAssertTrue(earlier.redo()) }
         XCTAssertEqual(earlier.surface.copyPixels(), page.surface.copyPixels())
         XCTAssertFalse(earlier.redo())
+    }
+
+    func testGrowingHistoryAndShortTailReuseOnlyTheValidatedPrefix() throws {
+        let page = try makePage()
+        page.discardPatches()
+        for i in 0..<2 {
+            Fixture.draw(page, Sample(40, 90), Sample(120, 110 + Float(i * 50)))
+        }
+        XCTAssertEqual(page.checkpointTail()?.count, 2)
+        let prefix = page.document.cursor - 2
+        try cachePage(page)
+        Fixture.draw(page, Sample(215, 222), Sample(270, 315))
+        let scratch = try PaintSurface(guide: guide)
+        XCTAssertEqual(cache.restore(page.document, into: scratch), prefix)
+        let reopened = try Painting(guide: guide, document: page.document, replayCache: cache)
+        XCTAssertEqual(reopened.surface.copyPixels(), page.surface.copyPixels())
+        // A valid, re-encoded mark retaining its UUID must invalidate the cache.
+        var strokes = page.document.strokes
+        XCTAssertTrue(strokes[0].append(Sample(300, 450)))
+        let changed = Drawing(strokes: strokes, cursor: strokes.count)
+        XCTAssertEqual(cache.restore(changed, into: scratch), 0)
+        let writable = try FileHandle(forWritingTo: cache.url)
+        try writable.truncate(atOffset: 128 * 1024 * 1024)
+        try writable.close()
+        XCTAssertEqual(cache.restore(page.document, into: scratch), 0)
+    }
+
+    func testColdRedoOnlyPublishesAfterSuccessAndRejectsStaleWork() throws {
+        let page = try makePage()
+        page.discardPatches()
+        let before = page.surface.copyPixels()
+        let job = try XCTUnwrap(page.uncachedRedo())
+        let prepared = try job.render()
+        XCTAssertEqual(page.surface.copyPixels(), before)
+        XCTAssertTrue(page.apply(prepared))
+        let after = page.surface.copyPixels()
+        XCTAssertNotEqual(after, before)
+        XCTAssertEqual(after, try Painting(guide: guide, document: page.document).surface.copyPixels())
+        XCTAssertFalse(page.apply(prepared))
+        guard case .restored = page.undo() else { return XCTFail("Expected an undo patch") }
+        XCTAssertEqual(page.surface.copyPixels(), before)
+        XCTAssertNil(page.uncachedRedo())
+        page.discardPatches()
+        let stale = try XCTUnwrap(page.uncachedRedo()).render()
+        Fixture.draw(page, Sample(50, 110), Sample(180, 240))
+        _ = page.undo()
+        XCTAssertFalse(page.apply(stale))
+        XCTAssertEqual(page.surface.copyPixels(), before)
     }
 
     func testCorruptMissingOrStaleFileFallsBackToStrokeReplay() throws {
@@ -81,7 +129,7 @@ final class CacheTests: XCTestCase {
         try Data("torn".utf8).write(to: cache.url)
         try checkFallback(page.document, expected)
         page.discardPatches()
-        XCTAssertNil(page.checkpointTail())
+        XCTAssertEqual(page.checkpointTail()?.count, 0)
         XCTAssertEqual(page.surface.copyPixels(), expected)
     }
 }

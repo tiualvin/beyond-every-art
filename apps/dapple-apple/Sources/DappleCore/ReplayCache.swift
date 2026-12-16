@@ -9,25 +9,43 @@ struct ReplayCache {
     private static let queue = DispatchQueue(label: "local.dapple.replay-cache", qos: .utility)
     let url: URL
 
-    private func signature(_ document: Drawing, pixels: Data) throws -> Data {
-        let prefix = document.strokes.prefix(document.cursor - Self.tailCount)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let marks = try encoder.encode(Array(prefix)).dappleChecksum
-        let version = BakeryNap.guideVersion
-        return Data("DPC1|\(version)|\(prefix.count)|\(marks)|\(pixels.dappleChecksum)\n".utf8)
+    /// Stream identities and every render input into a fixed-size digest.
+    /// A second JSON representation of a long drawing can exceed the entire
+    /// painting's memory budget. Changing the kernel requires a new cache tag.
+    private func signature(_ document: Drawing, count: Int, pixels: Data) -> Data {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        func mix(_ word: UInt64) { hash = (hash ^ word) &* 1_099_511_628_211 }
+        for mark in document.strokes.prefix(count) {
+            withUnsafeBytes(of: mark.id.uuid) { bytes in
+                for byte in bytes { mix(UInt64(byte)) }
+            }
+            let style = mark.style
+            for byte in style.brush.rawValue.utf8 { mix(UInt64(byte)) }
+            mix(UInt64(style.settings.size))
+            mix(UInt64(style.settings.opacity))
+            mix(UInt64(style.color))
+            mix(style.erase ? 1 : 0)
+            mix(UInt64(style.region ?? 0))
+            mix(UInt64(mark.points.count))
+            for point in mark.points {
+                mix(UInt64(point.x.bitPattern))
+                mix(UInt64(point.y.bitPattern))
+                mix(UInt64(point.pressure.bitPattern))
+            }
+        }
+        return Data("DPC2|\(count)|\(BakeryNap.guideVersion)|\(hash)|\(pixels.dappleChecksum)\n".utf8)
     }
 
-    func enqueue(_ pixels: Data, for document: Drawing) {
-        Self.queue.async { try? self.store(pixels, for: document) }
+    func enqueue(_ pixels: Data, for document: Drawing, skippingLast tail: Int) {
+        Self.queue.async { try? self.store(pixels, for: document, skippingLast: tail) }
     }
 
-    func store(_ pixels: Data, for document: Drawing) throws {
-        guard document.cursor >= Self.threshold,
+    func store(_ pixels: Data, for document: Drawing, skippingLast tail: Int = Self.tailCount) throws {
+        guard document.cursor >= Self.threshold, (0...Self.tailCount).contains(tail),
             pixels.count == BakeryNap.width * BakeryNap.height * 4
         else { return }
         var file = pixels
-        file.append(try signature(document, pixels: pixels))
+        file.append(signature(document, count: document.cursor - tail, pixels: pixels))
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try file.write(to: url, options: .atomic)
@@ -35,16 +53,24 @@ struct ReplayCache {
 
     @discardableResult
     func restore(_ document: Drawing, into surface: PaintSurface) -> Int {
-        guard document.cursor >= Self.threshold, surface.guide.width == BakeryNap.width,
+        guard document.cursor >= Self.threshold - Self.tailCount, surface.guide.width == BakeryNap.width,
             surface.guide.height == BakeryNap.height,
-            let file = try? Data(contentsOf: url, options: .mappedIfSafe),
+            let handle = try? FileHandle(forReadingFrom: url)
+        else { return 0 }
+        defer { try? handle.close() }
+        // Read at most the image, a bounded signature and one overflow byte.
+        guard let file = try? handle.read(upToCount: surface.byteCount + 257),
             file.count > surface.byteCount, file.count <= surface.byteCount + 256
         else { return 0 }
+        let trailer = file.dropFirst(surface.byteCount)
+        let fields = String(decoding: trailer, as: UTF8.self).split(separator: "|")
+        guard fields.count == 5, fields[0] == "DPC2", let count = Int(fields[1]),
+            count >= Self.threshold - Self.tailCount, count <= document.cursor
+        else { return 0 }
         let image = file.prefix(surface.byteCount)
-        guard let expected = try? signature(document, pixels: image),
-            file.dropFirst(surface.byteCount).elementsEqual(expected),
+        guard trailer.elementsEqual(signature(document, count: count, pixels: image)),
             surface.restore(image)
         else { return 0 }
-        return document.cursor - Self.tailCount
+        return count
     }
 }

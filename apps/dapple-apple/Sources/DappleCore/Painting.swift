@@ -33,6 +33,7 @@ final class Painting {
     let surface: PaintSurface
     private(set) var document: Drawing
     private(set) var draft: Stroke?
+    private static let maxPatches = 100
     private let cacheLimit: Int
     private var cacheCost = 0
     private var patches: [UUID: Patch] = [:]
@@ -48,8 +49,11 @@ final class Painting {
         let visible = document.strokes.prefix(document.cursor)
         guard visible.allSatisfy({ $0.valid(in: guide) }) else { throw PaintSurface.Failure.invalidStroke }
         let restored = replayCache?.restore(document, into: surface) ?? 0
-        for stroke in visible.dropFirst(restored) {
-            cache(surface.replay(stroke), for: stroke.id)
+        let firstCached = document.cursor - Self.maxPatches
+        for index in restored..<document.cursor {
+            let stroke = visible[index]
+            let keep = index >= firstCached && self.cacheLimit > 0
+            cache(surface.replay(stroke, keepingPatch: keep), for: stroke.id)
         }
     }
 
@@ -58,13 +62,17 @@ final class Painting {
     func checkpointTail() -> [Patch]? {
         guard draft == nil, document.cursor >= ReplayCache.threshold else { return nil }
         let recent = document.strokes.prefix(document.cursor).suffix(ReplayCache.tailCount)
-        let tail = recent.reversed().compactMap { patches[$0.id] }
-        return tail.count == ReplayCache.tailCount ? tail : nil
+        var tail: [Patch] = []
+        for mark in recent.reversed() {
+            guard let patch = patches[mark.id] else { break }
+            tail.append(patch)
+        }
+        return tail
     }
 
     private func cache(_ patch: Patch?, for id: UUID) {
         guard let patch, patch.cost <= cacheLimit else { return }
-        while cacheCost + patch.cost > cacheLimit || order.count >= 100 {
+        while cacheCost + patch.cost > cacheLimit || order.count >= Self.maxPatches {
             let key = order.removeFirst()
             cacheCost -= patches.removeValue(forKey: key)?.cost ?? 0
         }
@@ -156,6 +164,40 @@ final class Painting {
         surface.swap(patch)
         document.undo()
         return .restored
+    }
+
+    struct RedoJob {
+        fileprivate let source: PaintSurface
+        fileprivate let stroke: Stroke
+
+        func render() throws -> PreparedRedo {
+            let patch = try source.prepareForwardPatch(stroke)
+            return PreparedRedo(source: source, id: stroke.id, patch: patch)
+        }
+    }
+
+    struct PreparedRedo {
+        fileprivate let source: PaintSurface
+        fileprivate let id: UUID
+        fileprivate let patch: Patch
+    }
+
+    func uncachedRedo() -> RedoJob? {
+        guard draft == nil, document.canRedo else { return nil }
+        let next = document.strokes[document.cursor]
+        guard patches[next.id] == nil else { return nil }
+        return RedoJob(source: surface, stroke: next)
+    }
+
+    @discardableResult
+    func apply(_ prepared: PreparedRedo) -> Bool {
+        guard draft == nil, prepared.source === surface, document.canRedo,
+            document.strokes[document.cursor].id == prepared.id, patches[prepared.id] == nil
+        else { return false }
+        surface.swap(prepared.patch)
+        cache(prepared.patch, for: prepared.id)
+        document.redo()
+        return true
     }
 
     @discardableResult

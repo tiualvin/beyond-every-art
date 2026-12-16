@@ -31,6 +31,7 @@ void dpBegin(DPPaint *surface, DPStyle style);
 void dpSweep(DPPaint *surface, DPTip a, DPTip b);
 void dpCancel(DPPaint *surface);
 DPPatch *dpFinish(DPPaint *surface);
+void dpCommitWithoutPatch(DPPaint *surface);
 void dpDestroyPatch(DPPatch *patch);
 size_t dpPatchCost(const DPPatch *patch);
 void dpSwap(DPPaint *surface, DPPatch *patch);

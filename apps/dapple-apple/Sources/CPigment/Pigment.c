@@ -250,8 +250,12 @@ DPPatch *dpFinish(DPPaint *s) {
             slot++;
         }
     }
-    memset(s->touched, 0, s->tiles);
+    dpCommitWithoutPatch(s);
     return patch;
+}
+
+void dpCommitWithoutPatch(DPPaint *s) {
+    memset(s->touched, 0, s->tiles);
 }
 
 void dpDestroyPatch(DPPatch *patch) { free(patch); }
