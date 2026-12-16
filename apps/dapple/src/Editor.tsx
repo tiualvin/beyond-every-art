@@ -724,16 +724,14 @@ export function Editor({
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       >
-        <Image
-          accessible={false}
-          style={styles.desk}
-          resizeMode="cover"
-          source={
-            theme.dark
-              ? require('../assets/desk/dark.jpg')
-              : require('../assets/desk/light.jpg')
-          }
-        />
+        {theme.textured && (
+          <Image
+            accessible={false}
+            style={styles.desk}
+            resizeMode="cover"
+            source={require('../assets/desk/light.jpg')}
+          />
+        )}
         {frame.width > 0 && (
           <CanvasDrawing
             artwork={artwork}

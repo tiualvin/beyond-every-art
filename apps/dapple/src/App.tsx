@@ -31,9 +31,13 @@ import type {
   SaveStatus,
   Tab,
 } from './model'
-import { decodePreferences, defaultPreferences } from './preferences'
+import {
+  decodePreferences,
+  defaultPreferences,
+  resolveAppearance,
+} from './preferences'
 import { createProjectStore } from './project'
-import { android, darkTheme, lightTheme } from './theme'
+import { android, themes } from './theme'
 import { DappleContext } from './ui'
 
 const store = createProjectStore(AsyncStorage)
@@ -72,9 +76,7 @@ export default function App() {
   const currentProjects = useRef(projects)
   const currentPreferences = useRef(preferences)
   const latestSave = useRef(new Map<string, number>())
-  const appearance =
-    preferences.appearance === 'system' ? scheme : preferences.appearance
-  const theme = appearance === 'dark' ? darkTheme : lightTheme
+  const theme = themes[resolveAppearance(preferences.appearance, scheme)]
 
   useEffect(() => {
     if (Platform.OS !== 'ios') return

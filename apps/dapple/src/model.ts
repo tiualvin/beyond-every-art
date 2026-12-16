@@ -27,7 +27,7 @@ export type Project = {
 export type Projects = Record<string, Project>
 export type SaveStatus = 'saving' | 'saved' | 'error'
 export type Tab = 'Library' | 'Favorites' | 'Studio' | 'Settings'
-export type Appearance = 'system' | 'light' | 'dark'
+export type Appearance = 'system' | 'light' | 'dark' | 'pastel'
 export type Preferences = {
   appearance: Appearance
   paper: boolean

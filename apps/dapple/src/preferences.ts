@@ -1,4 +1,4 @@
-import type { Brush, Preferences } from './model'
+import type { Appearance, Brush, Preferences } from './model'
 
 export const palettes = [
   {
@@ -103,7 +103,9 @@ export function decodePreferences(
     pressure: typeof values.pressure === 'boolean' ? values.pressure : true,
     insideLines: values.insideLines === true,
     appearance:
-      appearance === 'light' || appearance === 'dark' ? appearance : 'system',
+      appearance === 'light' || appearance === 'dark' || appearance === 'pastel'
+        ? appearance
+        : 'system',
     paper: typeof values.paper === 'boolean' ? values.paper : true,
     tips: typeof values.tips === 'boolean' ? values.tips : true,
     haptics: typeof values.haptics === 'boolean' ? values.haptics : true,
@@ -126,4 +128,12 @@ export function decodePreferences(
 
 export function withRecent(colors: string[], selected: string) {
   return [selected, ...colors.filter((color) => color !== selected)].slice(0, 7)
+}
+
+export function resolveAppearance(
+  appearance: Appearance,
+  scheme: string | null | undefined,
+) {
+  if (appearance !== 'system') return appearance
+  return scheme === 'dark' ? 'dark' : 'light'
 }
