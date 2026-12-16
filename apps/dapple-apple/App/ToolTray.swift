@@ -213,6 +213,7 @@ private struct StrokeSample: View {
     let kit: BrushKit
     let brush: Brush
     @State private var image: CGImage?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Group {
@@ -220,7 +221,10 @@ private struct StrokeSample: View {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
             } else { Color.clear }
         }
-        .background(Color(white: 0.98), in: RoundedRectangle(cornerRadius: 8))
+        .background(
+            Color(white: BrushPreview.darkBackground(color: kit.color, darkChrome: scheme == .dark) ? 0.19 : 0.98),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
         .accessibilityHidden(true)
         .task(id: BrushPreview.Key(brush: brush, kit: kit)) {
             let brush = brush, kit = kit

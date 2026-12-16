@@ -7,6 +7,17 @@ import XCTest
 #endif
 
 final class MediaTests: XCTestCase {
+    func testLightAndDarkPigmentsRemainVisibleInBothThemes() {
+        for dark in [true, false] {
+            for color: UInt32 in [0xFFFFFF, 0xFADA91, 0xBCCEE6] {
+                XCTAssertTrue(BrushPreview.darkBackground(color: color, darkChrome: dark))
+            }
+            for color: UInt32 in [0, 0x7A243D, 0x31244D] {
+                XCTAssertFalse(BrushPreview.darkBackground(color: color, darkChrome: dark))
+            }
+        }
+    }
+
     func testPreviewIdentityIgnoresChoiceAndUnrelatedChanges() {
         var kit = BrushKit()
         let ink = BrushPreview.Key(brush: .ink, kit: kit)

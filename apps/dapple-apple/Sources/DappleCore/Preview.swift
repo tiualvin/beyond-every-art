@@ -22,6 +22,17 @@ enum BrushPreview {
     static let height = 48
     static let scale = 2
 
+    /// Contrast the sample against a neutral surface while retaining the
+    /// exact selected pigment and opacity. In particular, white stays visible.
+    static func darkBackground(color: UInt32, darkChrome: Bool) -> Bool {
+        func linear(_ bits: UInt32) -> Double {
+            let s = Double(bits & 255) / 255
+            return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+        }
+        let luma = 0.2126 * linear(color >> 16) + 0.7152 * linear(color >> 8) + 0.0722 * linear(color)
+        return luma > (darkChrome ? 0.19 : 0.48)
+    }
+
     static func image(brush: Brush, kit: BrushKit) throws -> Data {
         var adjusted = kit
         adjusted.brush = brush
@@ -41,12 +52,17 @@ enum BrushPreview {
             switch brush {
             case .pencil: profile = 0.65 * sin(5 * a) + 0.22 * sin(13 * a) - 0.16
             case .ink: profile = cos(3 * a) * (0.7 + 0.3 * sin(a))
-            case .marker: profile = 0.7 - t * 1.4
+            case .marker: profile = t * 1.22 - 0.61
             case .pastel: profile = 0.62 * cos(2 * a) + 0.13 * sin(6 * a)
             case .wash: profile = -0.62 * sin(2 * a)
             }
             let pulse = sin(2 * a)
-            let pressure = brush == .ink ? 0.03 + 0.68 * pulse * pulse : 0.12 + 0.6 * sin(a)
+            let pressure: Float
+            switch brush {
+            case .ink: pressure = 0.03 + 0.68 * pulse * pulse
+            case .marker: pressure = 0.45 + 0.12 * sin(a)
+            default: pressure = 0.12 + 0.6 * sin(a)
+            }
             let p = Sample(margin + t * (Float(width) - 2 * margin), Float(height) / 2 + amplitude * profile,
                            pressure: kit.pressure ? pressure : 0.5)
             surface.sweep(prev ?? p, p)
