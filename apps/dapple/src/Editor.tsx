@@ -35,7 +35,7 @@ import type { Artwork } from './artwork'
 import { ColorPicker } from './ColorPicker'
 import { colorHex, hexColor } from './colors'
 import type { Color } from './colors'
-import { CanvasDrawing, lineClip } from './Drawing'
+import { CanvasDrawing, lineClip, type DraftDisplay } from './Drawing'
 import { EditorHeader, FitButton, LineSwitch, Toolbar } from './EditorControls'
 import type { Tool } from './EditorControls'
 import { editorLayout } from './editorLayout'
@@ -137,7 +137,7 @@ export function Editor({
     strokes: project.strokes,
     redo: [],
   })
-  const [draft, setDraft] = useState<Stroke | null>(null)
+  const draft = useRef<DraftDisplay>(null)
 
   const poseRef = useRef<Pose>(INITIAL_POSE)
   const paperRef = useRef(paper)
@@ -304,7 +304,7 @@ export function Editor({
       cancelAnimationFrame(pendingFrame.current)
       pendingFrame.current = null
     }
-    setDraft(null)
+    draft.current?.show(null)
   }
 
   function cancelGesture() {
@@ -389,7 +389,10 @@ export function Editor({
       pendingFrame.current = null
       const active = gesture.current
       if (active?.mode === 'draw') {
-        setDraft({ ...active.stroke, points: [...active.stroke.points] })
+        draft.current?.show({
+          ...active.stroke,
+          points: [...active.stroke.points],
+        })
       }
     })
   }
@@ -532,10 +535,10 @@ export function Editor({
 
   function extraTouch({ nativeEvent }: GestureResponderEvent) {
     const active = gesture.current
-    exitTap.current?.track(touchPoints(nativeEvent.touches))
-    if (!active || active.mode === 'pinch') return
+    if (!active || nativeEvent.touches.length < 2) return
     const points = touchPoints(nativeEvent.touches)
-    if (points.size >= 2) beginPinch(points)
+    exitTap.current?.track(points)
+    if (active.mode !== 'pinch') beginPinch(points)
   }
 
   function updateMotion(active: Gesture, points: TouchPoints) {
@@ -557,22 +560,26 @@ export function Editor({
     }
   }
 
-  function move(event: GestureResponderEvent) {
+  function move({ nativeEvent }: GestureResponderEvent) {
     const active = gesture.current
-    const points = touchPoints(event.nativeEvent.touches)
-    exitTap.current?.track(points)
     if (!active) return
-    if (points.size >= 2 && active.mode !== 'pinch') {
-      beginPinch(points)
-    } else if (active.mode === 'draw') {
-      const point = points.get(active.id)
-      if (point) {
+    const touches = nativeEvent.touches
+    // The common single-pointer path needs no Map or touch array copy.
+    // Focus mode still tracks the full two-finger exit gesture.
+    if (active.mode === 'draw' && touches.length === 1) {
+      const touch = touches[0]
+      const point = localPoint(touch)
+      exitTap.current?.track(new Map([[touch.identifier, point]]))
+      if (touch.identifier === active.id) {
         sample(active, point)
         if (holdTimer.current === null) monitorHold(active)
       }
-    } else {
-      updateMotion(active, points)
+      return
     }
+    const points = touchPoints(touches)
+    exitTap.current?.track(points)
+    if (points.size >= 2 && active.mode !== 'pinch') beginPinch(points)
+    else updateMotion(active, points)
   }
 
   function lift({ nativeEvent }: GestureResponderEvent) {
@@ -719,9 +726,11 @@ export function Editor({
       {android && (
         <NavigationBar hidden={focused} style={theme.dark ? 'light' : 'dark'} />
       )}
+      {/* Android glass samples the stationary desk. New ink never invalidates
+          a blur target or animates a blur radius. */}
       <BlurTargetView
         ref={backdrop}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, { backgroundColor: theme.desk }]}
         pointerEvents="none"
       >
         {theme.textured && (
@@ -732,15 +741,15 @@ export function Editor({
             source={require('../assets/desk/light.jpg')}
           />
         )}
-        {frame.width > 0 && (
-          <CanvasDrawing
-            artwork={artwork}
-            project={project}
-            draft={draft}
-            pose={preview}
-          />
-        )}
       </BlurTargetView>
+      {frame.width > 0 && (
+        <CanvasDrawing
+          artwork={artwork}
+          project={project}
+          ref={draft}
+          pose={preview}
+        />
+      )}
       {/* Controls are siblings of the gesture surface. While a panel is
           open, even its outside dismissal starts and ends off the canvas. */}
       {panel ? (

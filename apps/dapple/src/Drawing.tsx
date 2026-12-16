@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import type { Ref } from 'react'
 import { Image as NativeImage, StyleSheet, View } from 'react-native'
 import {
   Box,
@@ -68,7 +69,9 @@ const PageStroke = memo(function PageStroke({
   const start = stroke.insideLines ? stroke.points[0] : null
   const clip = useMemo(
     () => (start ? lineClip(artwork, start) : null),
-    [artwork, start],
+    // A stationary pressure update replaces the first sample but stays in
+    // exactly the same printed area.
+    [artwork, start?.x, start?.y],
   )
   const mark = <BrushStroke stroke={stroke} />
   if (!stroke.insideLines) return mark
@@ -210,9 +213,13 @@ const PageContent = memo(function PageContent({
     () => paint(artwork, source, strokes, layer),
     [artwork, source, strokes, layer],
   )
-  const erasing =
-    draft?.erase ||
-    strokes.some((stroke, i) => i >= (layer?.count ?? 0) && stroke.erase)
+  const savedEraser = useMemo(() => {
+    for (let i = layer?.count ?? 0; i < strokes.length; i++) {
+      if (strokes[i].erase) return true
+    }
+    return false
+  }, [strokes, layer])
+  const erasing = draft?.erase || savedEraser
 
   return (
     <>
@@ -248,17 +255,23 @@ const PageContent = memo(function PageContent({
   )
 })
 
+export type DraftDisplay = { show: (stroke: Stroke | null) => void }
+
 export const CanvasDrawing = memo(function CanvasDrawing({
   artwork,
   project,
-  draft,
+  ref,
   pose,
 }: {
   artwork: Artwork
   project: Project
-  draft: Stroke | null
+  ref: Ref<DraftDisplay>
   pose: Pose
 }) {
+  // A frame of live ink is transient. Only a committed stroke needs to
+  // update history, the toolbars, preferences and the save queue.
+  const [draft, setDraft] = useState<Stroke | null>(null)
+  useImperativeHandle(ref, () => ({ show: setDraft }), [])
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Canvas style={styles.canvas} accessible={false} colorSpace="srgb">
