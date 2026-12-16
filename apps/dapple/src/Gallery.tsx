@@ -21,6 +21,7 @@ import {
 } from './catalog'
 import type { Gallery, Sort } from './catalog'
 import { ArtworkPreview } from './Drawing'
+import { TodaysPage } from './TodaysPage'
 import {
   androidHeroGap,
   androidSearchHeight,
@@ -545,6 +546,7 @@ export function GalleryView({
           )
         })}
       </View>
+      {featured && <TodaysPage projects={projects} onOpen={open} />}
       {Array.from(groups, ([name, items]) => (
         <View key={name} style={{ marginTop: layout.gridTop }}>
           {(grouped || byLevel) && (
