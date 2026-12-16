@@ -36,6 +36,7 @@ final class PaperView: UIView {
     private var fallbackStarter: Bool?
     private var holdTimer: Timer?
     private var motion: CADisplayLink?
+    private var firstPendingTouch: TimeInterval?
     private var trajectory: (from: PaperPose, to: PaperPose, start: CFTimeInterval)?
 
     init(studio: Studio, layout: EditorLayout, dark: Bool) {
@@ -131,6 +132,7 @@ final class PaperView: UIView {
         metal.removeFromSuperview()
         self.metal = nil
         presenter = nil
+        firstPendingTouch = nil
         studio.disableGPU()
         setNeedsDisplay()
     }
@@ -193,6 +195,7 @@ final class PaperView: UIView {
 
     func cancelContact() {
         stopMotion()
+        firstPendingTouch = nil
         holdTimer?.invalidate()
         holdTimer = nil
         input.cancel()
@@ -240,6 +243,13 @@ final class PaperView: UIView {
 
     private func key(_ touch: UITouch) -> Int { Int(bitPattern: ObjectIdentifier(touch)) }
 
+    /// Consume only on a successful submission. A busy upload ring can merge
+    /// several contacts into one drawable, so retain the oldest pending time.
+    func submittedTouchTime() -> TimeInterval? {
+        defer { firstPendingTouch = nil }
+        return firstPendingTouch
+    }
+
     private func updateHoldTimer() {
         if input.needsHoldSampling {
             if holdTimer == nil {
@@ -267,6 +277,9 @@ final class PaperView: UIView {
         os_signpost(.event, log: InkTrace.log, name: "Contact began")
         for touch in touches where touch.type == .direct || touch.type == .pencil {
             input.begin(contact(touch, id: key(touch)), tools: studio.tools, kit: studio.kit)
+            if input.drawing, input.tracks(key(touch)), metal != nil {
+                firstPendingTouch = firstPendingTouch ?? touch.timestamp
+            } else if !input.drawing { firstPendingTouch = nil }
         }
         updateHoldTimer()
         render()
@@ -277,11 +290,14 @@ final class PaperView: UIView {
         os_signpost(.event, log: InkTrace.log, name: "Contact samples")
         for touch in touches {
             let id = key(touch)
+            guard input.tracks(id) else { continue }
             // Coalesced UITouches have separate identities. Always associate
             // them with the original contact, and never persist predictions.
             if let samples = event?.coalescedTouches(for: touch), !samples.isEmpty {
+                if input.drawing, metal != nil { firstPendingTouch = firstPendingTouch ?? samples.first?.timestamp }
                 for sample in samples { input.move(contact(sample, id: id)) }
             } else {
+                if input.drawing, metal != nil { firstPendingTouch = firstPendingTouch ?? touch.timestamp }
                 input.move(contact(touch, id: id))
             }
         }
@@ -304,6 +320,8 @@ final class PaperView: UIView {
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        // UIKit may cancel an ignored palm independently of the Pencil.
+        guard touches.contains(where: { input.tracks(key($0)) }) else { return }
         cancelContact()
         refreshFit()
     }

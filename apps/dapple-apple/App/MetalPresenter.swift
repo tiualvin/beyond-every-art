@@ -175,8 +175,15 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
                 else if self.pending { view?.setNeedsDisplay() }
             }
         }
-        drawable.addPresentedHandler { _ in
-            os_signpost(.event, log: InkTrace.log, name: "Paper presented")
+        let sample = host.submittedTouchTime()
+        drawable.addPresentedHandler { frame in
+            if let sample, frame.presentedTime > sample {
+                let milliseconds = (frame.presentedTime - sample) * 1_000
+                os_signpost(.event, log: InkTrace.log, name: "Ink presented",
+                            "Oldest input age %{public}.2f ms", milliseconds)
+            } else {
+                os_signpost(.event, log: InkTrace.log, name: "Paper presented")
+            }
         }
         command.present(drawable)
         os_signpost(.event, log: InkTrace.log, name: "Paper submitted")

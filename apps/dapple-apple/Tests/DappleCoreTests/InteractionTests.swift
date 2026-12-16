@@ -207,6 +207,9 @@ final class InteractionTests: XCTestCase {
         let pencil = contact(2, 162, 220, 2, pencil: true, force: 0.1)
         engine.begin(pencil, tools: tools, kit: kit)
         engine.begin(contact(3, 105, 110, 2.01), tools: tools, kit: kit)
+        XCTAssertFalse(engine.tracks(1))
+        XCTAssertTrue(engine.tracks(2))
+        XCTAssertFalse(engine.tracks(3))
         engine.move(contact(2, 171, 223, 2.04, pencil: true, force: 1))
         let up = contact(2, 171, 223, 2.1, pencil: true)
         guard case .committed(let stroke)? = engine.end(up) else { return XCTFail() }
@@ -221,5 +224,18 @@ final class InteractionTests: XCTestCase {
         XCTAssertFalse(engine.hold(at: 1.5))
         guard case .committed(let dot)? = engine.end(finger) else { return XCTFail() }
         XCTAssertEqual(dot.points[0].pressure, 0.5)
+    }
+
+    func testFitAnimationTakesShortRotationAndEndsAtFit() {
+        let fit = pad.fitted
+        var start = fit
+        start.angle += 2 * .pi - 0.12
+        start.scale *= 2
+        start.center.x += 190
+        let half = start.interpolated(to: fit, progress: 0.5)
+        XCTAssertEqual(half.angle - start.angle, 0.06, accuracy: 0.0001)
+        XCTAssertEqual(half.center.x, fit.center.x + 95, accuracy: 0.0001)
+        XCTAssertEqual(half.scale, 1.5 * fit.scale, accuracy: 0.0001)
+        XCTAssertFalse(start.interpolated(to: fit, progress: 1).differs(from: fit))
     }
 }

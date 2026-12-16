@@ -39,6 +39,7 @@ final class CanvasInput {
     var needsFit: Bool { pose.differs(from: layout.fitted) }
     var drawing: Bool { painting.draft != nil }
     var hasContacts: Bool { !contacts.isEmpty }
+    func tracks(_ id: Int) -> Bool { contacts[id] != nil }
 
     func resize(_ next: EditorLayout) {
         guard next != layout else { return }

@@ -118,6 +118,11 @@ struct EditorView: View {
                 .accessibilityHint("Restore the whole page and keep tools visible.")
                 .accessibilityIdentifier("fit")
                 .transition(.opacity)
+            } else {
+                // Keep the lock control still when a pinch first reveals Fit.
+                Color.clear.frame(width: layout.largeText ? 48 : 70, height: 48)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
             Button(action: studio.hideTools) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
