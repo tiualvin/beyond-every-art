@@ -22,8 +22,8 @@ import {
 
 import { colorHex, hexColor, normalizeHue, unit } from './colors'
 import type { Color } from './colors'
-import { PaletteMenu } from './PaletteMenu'
-import { startingPalette } from './preferences'
+import { ColorDots, PaletteMenu } from './PaletteMenu'
+import { palettes, startingPalette } from './preferences'
 import { android, display, headline } from './theme'
 import { Material, rim, useDapple } from './ui'
 
@@ -230,14 +230,22 @@ function Slider({
       <View pointerEvents="none">
         <View style={styles.readout}>
           <Text
-            maxFontSizeMultiplier={1.25}
-            style={[styles.label, { color: theme.ink }]}
+            maxFontSizeMultiplier={width < 110 ? 1.05 : 1.25}
+            style={[
+              styles.label,
+              { color: theme.ink },
+              width < 110 && { fontSize: 11 },
+            ]}
           >
             {channels[channel]}
           </Text>
           <Text
-            maxFontSizeMultiplier={1.25}
-            style={[styles.number, { color: theme.muted }]}
+            maxFontSizeMultiplier={width < 110 ? 1.05 : 1.25}
+            style={[
+              styles.number,
+              { color: theme.muted },
+              width < 110 && { fontSize: 11 },
+            ]}
           >
             {now}
             {isHue ? '°' : '%'}
@@ -278,6 +286,8 @@ type PickerProps = ColorControl & {
   onHeight: (height: number) => void
   width: number
   beside: boolean
+  pocket: boolean
+  maxHeight: number
   bottom: number
   paletteTitle: string
   onPalette: (title: string) => void
@@ -288,6 +298,8 @@ export function ColorPicker({
   onHeight,
   width,
   beside,
+  pocket,
+  maxHeight,
   bottom,
   color,
   paletteTitle,
@@ -300,14 +312,18 @@ export function ColorPicker({
   const [recent, setRecent] = useState(false)
   const { height } = useWindowDimensions()
   const small = height < 710
-  const padding = width < 360 ? 14 : android ? 21 : 16
+  const padding = beside ? 10 : width < 360 ? 14 : android ? 21 : 16
   const inner = width - 2 * padding - (android ? 0 : 2)
-  const diameter = Math.min(small ? 146 : 216, Math.floor(inner * 0.485))
-  const gap = inner < 320 ? 16 : 24
+  const diameter = beside
+    ? pocket
+      ? 100
+      : 174
+    : Math.min(small ? 146 : 216, Math.floor(inner * 0.485))
+  const gap = beside ? 12 : inner < 320 ? 16 : 24
   const palette = startingPalette(paletteTitle)
   const selected = colorHex(color)
   const swatches = recent ? preferences.recent : palette.colors
-  const size = Math.min(38, Math.floor(inner / 7) - 7)
+  const size = beside ? 29 : Math.min(38, Math.floor(inner / 7) - 7)
   const closeY = useRef(0)
 
   return (
@@ -316,12 +332,15 @@ export function ColorPicker({
         styles.sheet,
         rim(theme),
         { width, marginBottom: android || beside ? 0 : bottom },
-        beside && styles.side,
+        beside && [
+          styles.side,
+          { maxHeight, backgroundColor: theme.panel, borderColor: theme.edge },
+        ],
       ]}
       accessibilityLabel="Color picker"
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
-      <Material radius={beside ? 26 : 35} />
+      {!beside && <Material radius={35} />}
       {!beside && (
         <View
           onStartShouldSetResponder={() => true}
@@ -338,13 +357,15 @@ export function ColorPicker({
       )}
       <View style={[styles.top, { paddingHorizontal: padding }]}>
         <View style={[styles.sample, { backgroundColor: selected }]} />
-        <Text
-          maxFontSizeMultiplier={1.2}
-          accessibilityRole="header"
-          style={[display, styles.name, { color: theme.heading }]}
-        >
-          Color
-        </Text>
+        {!beside && (
+          <Text
+            maxFontSizeMultiplier={1.2}
+            accessibilityRole="header"
+            style={[display, styles.name, { color: theme.heading }]}
+          >
+            Color
+          </Text>
+        )}
         <Text
           maxFontSizeMultiplier={1.2}
           style={[styles.hex, { color: theme.muted }]}
@@ -369,151 +390,202 @@ export function ColorPicker({
           </Text>
         </Pressable>
       </View>
-      <ScrollView
-        bounces={false}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: padding,
-          paddingBottom: beside
-            ? 8
-            : (android ? bottom : 0) + (small ? 12 : android ? 29 : 30),
-        }}
-      >
-        <View
-          style={[
-            styles.mix,
-            {
-              gap,
-              paddingTop: beside ? 5 : small || android ? 10 : 11,
-              paddingBottom: beside ? 5 : small ? 10 : android ? 16 : 17,
-              borderColor: theme.edge,
-            },
-          ]}
-        >
-          <Wheel diameter={diameter} color={color} onChange={onChange} />
-          <View style={styles.sliders}>
-            {(['hue', 'saturation', 'brightness'] as const).map((channel) => (
-              <Slider
-                key={channel}
-                channel={channel}
-                color={color}
-                onChange={onChange}
-                width={inner - gap - diameter - 3}
-              />
-            ))}
-          </View>
-        </View>
-        <View
-          style={[
-            styles.paletteRow,
-            { marginTop: beside ? 0 : small ? 6 : 13 },
-          ]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={'Choose palette, ' + palette.title}
-            onPress={() => setOpen(true)}
-            style={styles.paletteTitle}
-          >
-            {(!beside || height >= 400) && (
-              <Text
-                style={[styles.eyebrow, { color: theme.accent }]}
-                maxFontSizeMultiplier={1.4}
-              >
-                BEYOND EVERY ART
-              </Text>
-            )}
-            <View style={styles.inline}>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={1.25}
-                style={[headline, styles.paletteName, { color: theme.heading }]}
-              >
-                {palette.title}
-              </Text>
-              <Feather name="chevron-down" size={17} color={theme.heading} />
-            </View>
-          </Pressable>
-          <Pressable
-            accessibilityLabel="Recent"
-            accessibilityRole="button"
-            accessibilityState={{ selected: recent }}
-            onPress={() => {
-              feedback()
-              setRecent(!recent)
-            }}
-            style={[
-              styles.inline,
-              styles.recent,
-              recent && { backgroundColor: theme.selected },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="history"
-              size={18}
-              color={theme.accent}
-            />
-            <Text
-              style={[styles.recentText, { color: theme.accent }]}
-              maxFontSizeMultiplier={1.3}
-            >
-              Recent
-            </Text>
-          </Pressable>
-        </View>
-        <View
-          style={[
-            styles.swatches,
-            {
-              marginTop: beside ? 0 : small ? 4 : 11,
-              justifyContent: recent ? 'flex-start' : 'space-between',
-            },
-          ]}
-        >
-          {swatches.length === 0 && (
-            <Text style={{ color: theme.muted, fontSize: 14 }}>
-              Colors you use will appear here.
-            </Text>
-          )}
-          {swatches.map((hex) => (
+      {beside && open ? (
+        <ScrollView bounces={false}>
+          {palettes.map(({ title, colors }) => (
             <Pressable
-              key={hex}
+              key={title}
               accessibilityRole="button"
-              accessibilityLabel={hex}
-              accessibilityState={{ selected: selected === hex }}
+              accessibilityLabel={title}
+              accessibilityState={{ selected: paletteTitle === title }}
               onPress={() => {
                 feedback()
-                onChange(hexColor(hex)!)
+                onPalette(title)
+                setRecent(false)
+                setOpen(false)
+              }}
+              style={styles.sideChoice}
+            >
+              <ColorDots colors={colors} />
+              <Text style={{ color: theme.heading, flexShrink: 1 }}>
+                {title}
+              </Text>
+            </Pressable>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to color"
+            onPress={() => setOpen(false)}
+            style={styles.sideChoice}
+          >
+            <Feather name="chevron-left" size={16} color={theme.accent} />
+            <Text style={{ color: theme.accent }}>Back to color</Text>
+          </Pressable>
+        </ScrollView>
+      ) : (
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: padding,
+            paddingBottom: beside
+              ? 8
+              : (android ? bottom : 0) + (small ? 12 : android ? 29 : 30),
+          }}
+        >
+          <View
+            style={[
+              styles.mix,
+              beside &&
+                !pocket && { flexDirection: 'column', paddingHorizontal: 8 },
+              {
+                gap,
+                paddingTop: beside ? 5 : small || android ? 10 : 11,
+                paddingBottom: beside ? 5 : small ? 10 : android ? 16 : 17,
+                borderColor: theme.edge,
+              },
+            ]}
+          >
+            <Wheel diameter={diameter} color={color} onChange={onChange} />
+            <View style={styles.sliders}>
+              {(['hue', 'saturation', 'brightness'] as const).map((channel) => (
+                <Slider
+                  key={channel}
+                  channel={channel}
+                  color={color}
+                  onChange={onChange}
+                  width={
+                    beside && !pocket ? inner - 16 : inner - gap - diameter - 3
+                  }
+                />
+              ))}
+            </View>
+          </View>
+          <View
+            style={[
+              styles.paletteRow,
+              { marginTop: beside ? 0 : small ? 6 : 13 },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={'Choose palette, ' + palette.title}
+              onPress={() => setOpen(true)}
+              style={styles.paletteTitle}
+            >
+              {!beside && (
+                <Text
+                  style={[styles.eyebrow, { color: theme.accent }]}
+                  maxFontSizeMultiplier={1.4}
+                >
+                  BEYOND EVERY ART
+                </Text>
+              )}
+              <View style={styles.inline}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  maxFontSizeMultiplier={1.25}
+                  style={[
+                    headline,
+                    styles.paletteName,
+                    { color: theme.heading },
+                    beside && { fontSize: 15 },
+                  ]}
+                >
+                  {palette.title}
+                </Text>
+                <Feather name="chevron-down" size={17} color={theme.heading} />
+              </View>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="Recent"
+              accessibilityRole="button"
+              accessibilityState={{ selected: recent }}
+              onPress={() => {
+                feedback()
+                setRecent(!recent)
               }}
               style={[
-                styles.swatch,
-                { width: (inner + 10) / 7, height: Math.max(44, size + 8) },
+                styles.inline,
+                styles.recent,
+                beside && { minWidth: 44 },
+                recent && { backgroundColor: theme.selected },
               ]}
             >
-              <View
+              <MaterialCommunityIcons
+                name="history"
+                size={18}
+                color={theme.accent}
+              />
+              {!beside && (
+                <Text
+                  style={[styles.recentText, { color: theme.accent }]}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  Recent
+                </Text>
+              )}
+            </Pressable>
+          </View>
+          <View
+            style={[
+              styles.swatches,
+              beside && { flexWrap: 'wrap' },
+              {
+                marginTop: beside ? 0 : small ? 4 : 11,
+                justifyContent:
+                  recent || beside ? 'flex-start' : 'space-between',
+              },
+            ]}
+          >
+            {swatches.length === 0 && (
+              <Text style={{ color: theme.muted, fontSize: 14 }}>
+                Colors you use will appear here.
+              </Text>
+            )}
+            {swatches.map((hex) => (
+              <Pressable
+                key={hex}
+                accessibilityRole="button"
+                accessibilityLabel={hex}
+                accessibilityState={{ selected: selected === hex }}
+                onPress={() => {
+                  feedback()
+                  onChange(hexColor(hex)!)
+                }}
                 style={[
-                  styles.ring,
+                  styles.swatch,
                   {
-                    borderColor:
-                      selected === hex ? theme.accent : 'transparent',
+                    width: beside ? 52 : (inner + 10) / 7,
+                    height: Math.max(44, size + 8),
                   },
                 ]}
               >
                 <View
-                  style={{
-                    width: size,
-                    height: size,
-                    borderRadius: size / 2,
-                    backgroundColor: hex,
-                  }}
-                />
-              </View>
-            </Pressable>
-          ))}
-        </View>
-      </ScrollView>
-      {open && (
+                  style={[
+                    styles.ring,
+                    {
+                      borderColor:
+                        selected === hex ? theme.accent : 'transparent',
+                    },
+                  ]}
+                >
+                  <View
+                    style={{
+                      width: size,
+                      height: size,
+                      borderRadius: size / 2,
+                      backgroundColor: hex,
+                    }}
+                  />
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+      )}
+      {open && !beside && (
         <PaletteMenu
           current={palette.title}
           onSelect={(title) => {
@@ -536,6 +608,13 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 35,
     borderBottomLeftRadius: android ? 0 : 35,
     borderBottomRightRadius: android ? 0 : 35,
+  },
+  sideChoice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 46,
+    gap: 8,
+    paddingHorizontal: 10,
   },
   side: {
     alignSelf: 'flex-end',

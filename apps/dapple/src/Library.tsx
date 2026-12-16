@@ -156,15 +156,11 @@ export function Library({
       edges={['left', 'right']}
       style={[styles.screen, { backgroundColor: theme.base }]}
     >
-      {tab !== 'Library' && (
+      {theme.textured && tab !== 'Library' && (
         <Image
           pointerEvents="none"
           accessible={false}
-          source={
-            theme.dark
-              ? require('../assets/desk/dark-header.png')
-              : require('../assets/desk/light-header.png')
-          }
+          source={require('../assets/desk/light-header.png')}
           style={styles.headerWash}
           resizeMode="stretch"
         />

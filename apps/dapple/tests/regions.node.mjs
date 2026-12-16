@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import CanvasKitInit from 'canvaskit-wasm'
 import { artworks } from '../src/artwork.ts'
+import { bonusArtwork } from '../src/bonusArtwork.ts'
 import { difficulties, galleryPages } from '../src/catalog.ts'
 import { regionAt } from '../src/regions.ts'
 import { decodePreferences } from '../src/preferences.ts'
@@ -48,7 +49,7 @@ test('all drawings belong to a difficulty collection with consistent ordering', 
 })
 
 test('all line art and illustrated guides consist of valid Skia paths with bounds in paper space', () => {
-  for (const page of artworks) {
+  for (const page of [...artworks, bonusArtwork]) {
     const regions = load(page.id)
     assert.ok(regions.length > 0, page.id)
     for (const [x, y, r, b, contour] of regions) {
@@ -154,4 +155,19 @@ test('a line lock applies to the original stroke and eraser after toggling or re
     strokes: [...strokes, { ...base, insideLines: 1 }],
   })
   assert.deepEqual((await store.load(['flower'])).flower.strokes, strokes)
+})
+
+test('the bonus artwork separates sky, moon, sail, water and the frame', () => {
+  onPage(bonusArtwork.id, (find) => {
+    const samples = [
+      [115, 170],
+      [200, 106],
+      [204, 245],
+      [289, 285],
+      [25, 285],
+    ]
+    const regions = samples.map(([x, y]) => find(x, y))
+    assert.ok(regions.every(Boolean))
+    assert.equal(new Set(regions).size, samples.length)
+  })
 })

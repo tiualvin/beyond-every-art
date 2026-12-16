@@ -19,8 +19,12 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { artworks } from './artwork'
+import { bonusArtwork } from './bonusArtwork'
+import { createBonusTest } from './bonus'
+import type { Access } from './bonus'
 import type { Artwork } from './artwork'
 import { Editor } from './Editor'
+import { useReducedMotion } from './Motion'
 import { Library } from './Library'
 import type { LibraryPosition } from './Library'
 import type {
@@ -31,13 +35,22 @@ import type {
   SaveStatus,
   Tab,
 } from './model'
-import { decodePreferences, defaultPreferences } from './preferences'
+import {
+  decodePreferences,
+  defaultPreferences,
+  resolveAppearance,
+} from './preferences'
 import { createProjectStore } from './project'
-import { android, darkTheme, lightTheme } from './theme'
+import { android, themes } from './theme'
 import { DappleContext } from './ui'
 
 const store = createProjectStore(AsyncStorage)
-const artworkIds = artworks.map(({ id }) => id)
+const artworkIds = [...artworks, bonusArtwork].map(({ id }) => id)
+// Expo inlines this opt-in at bundle time. No production provider exists.
+const bonusTest = createBonusTest(
+  AsyncStorage,
+  process.env.EXPO_PUBLIC_DAPPLE_BONUS_TEST === '1',
+)
 
 function androidHaptic(kind: Feedback) {
   const patterns = Haptics.AndroidHaptics
@@ -55,6 +68,7 @@ function androidHaptic(kind: Feedback) {
 
 export default function App() {
   const scheme = useColorScheme()
+  const reduceMotion = useReducedMotion()
   const [fontsReady, fontError] = useFonts({
     Fraunces: Fraunces_800ExtraBold,
     Lora: Lora_700Bold,
@@ -62,6 +76,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Library')
   const [position, setPosition] = useState<LibraryPosition>()
   const [artwork, setArtwork] = useState<Artwork | null>(null)
+  const [access, setAccess] = useState<Access>('hidden')
   const [projects, setProjects] = useState<Projects>({})
   const [preferences, setPreferences] = useState(defaultPreferences)
   const [reduceTransparency, setReduceTransparency] = useState(false)
@@ -72,9 +87,7 @@ export default function App() {
   const currentProjects = useRef(projects)
   const currentPreferences = useRef(preferences)
   const latestSave = useRef(new Map<string, number>())
-  const appearance =
-    preferences.appearance === 'system' ? scheme : preferences.appearance
-  const theme = appearance === 'dark' ? darkTheme : lightTheme
+  const theme = themes[resolveAppearance(preferences.appearance, scheme)]
 
   useEffect(() => {
     if (Platform.OS !== 'ios') return
@@ -90,9 +103,14 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-    void Promise.all([store.load(artworkIds), store.loadPreferences()]).then(
-      ([loaded, { raw, legacy }]) => {
+    void Promise.all([
+      store.load(artworkIds),
+      store.loadPreferences(),
+      bonusTest.load(),
+    ]).then(
+      ([loaded, { raw, legacy }, bonus]) => {
         if (!active) return
+        setAccess(bonus)
         currentProjects.current = loaded
         currentPreferences.current = decodePreferences(raw, legacy)
         setProjects(loaded)
@@ -181,7 +199,14 @@ export default function App() {
     <GestureHandlerRootView style={styles.screen}>
       <SafeAreaProvider style={background}>
         <DappleContext.Provider
-          value={{ theme, preferences, update, feedback, reduceTransparency }}
+          value={{
+            theme,
+            preferences,
+            update,
+            feedback,
+            reduceTransparency,
+            reduceMotion,
+          }}
         >
           <StatusBar style={theme.dark ? 'light' : 'dark'} />
           {!ready ? (
@@ -252,7 +277,9 @@ export default function App() {
                   setPosition(undefined)
                   setTab(next)
                 }}
+                bonus={{ access, provider: bonusTest, onAccess: setAccess }}
                 onOpen={(page, from) => {
+                  if (page.id === bonusArtwork.id && access !== 'earned') return
                   setPosition(from)
                   setArtwork(page)
                 }}

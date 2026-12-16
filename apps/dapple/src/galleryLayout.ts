@@ -5,6 +5,9 @@ export const coverCaption = { lineHeight: 21, marginTop: 6 }
 export const androidSearchHeight = 50
 export const androidHeroGap = 12
 export const easyRowHeight = 54
+export const dailyRow = { marginTop: 13, padding: 10, thumbnail: 58 }
+export const dailyRowHeight =
+  dailyRow.marginTop + 2 * dailyRow.padding + dailyRow.thumbnail
 
 type Viewport = {
   width: number
@@ -14,6 +17,7 @@ type Viewport = {
   tab: Gallery
   hasHero: boolean
   firstDrawing?: boolean
+  daily?: boolean
 }
 
 // The references show two rows above the tabs. Keep text and controls at their
@@ -27,6 +31,7 @@ export function galleryLayout({
   tab,
   hasHero,
   firstDrawing = false,
+  daily = false,
 }: Viewport) {
   // In a short landscape window the easy-start button can share the cover
   // with its title. A second row would place the filters under the tabs.
@@ -56,10 +61,17 @@ export function galleryLayout({
     const clearance = android ? 11 : 17
     const reserved =
       search + filterHeight + gridTop + rowGap + caption * 2 + clearance
-    const available = contentHeight - reserved
+    const available = contentHeight - reserved - (daily ? dailyRowHeight : 0)
     const preferred = hero + 2 * tile
     if (Math.abs(available - preferred) > 1) {
-      scale = Math.min(1.06, Math.max(0.84, available / preferred))
+      const ratio = available / preferred
+      // With the daily feature, reserve two rows on regular phones and a
+      // single full row on shorter screens rather than shaving off captions.
+      const single = (available + rowGap + caption) / (hero + tile)
+      scale =
+        daily && height >= 480
+          ? Math.min(1.06, ratio >= 0.66 ? ratio : Math.max(0.74, single))
+          : Math.min(1.06, Math.max(0.84, ratio))
     }
   }
   // In landscape the width-based cover can put Continue under the tab bar.

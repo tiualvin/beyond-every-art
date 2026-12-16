@@ -12,26 +12,96 @@ import Feather from '@expo/vector-icons/Feather'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { ColorDots, PaletteMenu } from './PaletteMenu'
 import { startingPalette } from './preferences'
-import { android, display } from './theme'
+import { android, display, themes, paperColor } from './theme'
 import { Sheet, useDapple } from './ui'
 
 const appearances = [
-  {
-    id: 'light',
-    label: 'Light',
-    image: require('../assets/desk/light-preview.jpg'),
-  },
-  {
-    id: 'dark',
-    label: 'Dark',
-    image: require('../assets/desk/dark-preview.jpg'),
-  },
-  {
-    id: 'system',
-    label: 'System',
-    image: require('../assets/desk/system-preview.jpg'),
-  },
+  { id: 'system', label: 'System' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'pastel', label: 'Pastel' },
 ] as const
+
+// These samples deliberately have no Appearance IDs or preference write path.
+const previewPack = [
+  { label: 'Dawn', desk: '#F8D5AF', panel: '#FFF7ED', accent: '#AC4935' },
+  { label: 'Dusk', desk: '#453E68', panel: '#27213E', accent: '#D7C2FF' },
+]
+
+function ThemeSample({
+  desk,
+  panel,
+  accent,
+  split,
+  large,
+}: {
+  desk: string
+  panel: string
+  accent: string
+  split?: boolean
+  large?: boolean
+}) {
+  return (
+    <View
+      style={[styles.thumb, { backgroundColor: desk }]}
+      pointerEvents="none"
+    >
+      {split && (
+        <View style={[styles.split, { backgroundColor: themes.dark.desk }]} />
+      )}
+      <Image
+        source={require('../assets/pages/bakery-nap.jpg')}
+        accessible={false}
+        style={styles.miniPaper}
+      />
+      <View
+        style={[
+          styles.miniDock,
+          { backgroundColor: panel },
+          large && { height: 22 },
+        ]}
+      >
+        {[accent, '#EE887B', '#EAB34E', '#90B7AE'].map((tint) => (
+          <View
+            key={tint}
+            style={[
+              styles.miniChip,
+              { backgroundColor: tint },
+              large && { width: 12, height: 12 },
+            ]}
+          />
+        ))}
+      </View>
+    </View>
+  )
+}
+
+function ThemePack({ onClose }: { onClose: () => void }) {
+  const { theme } = useDapple()
+  return (
+    <Sheet title="Dawn & Dusk" onClose={onClose}>
+      <Text style={[styles.about, { color: theme.muted }]}>
+        Paid theme pack · Preview only
+      </Text>
+      <View style={styles.appearances}>
+        {previewPack.map((sample) => (
+          <View key={sample.label} style={styles.choice}>
+            <View style={styles.preview}>
+              <ThemeSample {...sample} large />
+            </View>
+            <Text style={[styles.packName, { color: theme.heading }]}>
+              {sample.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <Text style={[styles.about, { color: theme.ink, marginTop: 16 }]}>
+        These colors change the tools and desk. Your paper and paint stay the
+        same. Purchases are unavailable in this preview.
+      </Text>
+    </Sheet>
+  )
+}
 
 function AppearancePicker() {
   const { theme, preferences, update, feedback } = useDapple()
@@ -41,7 +111,7 @@ function AppearancePicker() {
       accessibilityLabel="Appearance"
       style={styles.appearances}
     >
-      {appearances.map(({ id, label, image }) => {
+      {appearances.map(({ id, label }) => {
         const selected = preferences.appearance === id
         return (
           <Pressable
@@ -56,11 +126,9 @@ function AppearancePicker() {
             }}
           >
             <View style={styles.preview}>
-              <Image
-                source={image}
-                accessible={false}
-                resizeMode="stretch"
-                style={styles.thumb}
+              <ThemeSample
+                {...themes[id === 'system' ? 'light' : id]}
+                split={id === 'system'}
               />
               {selected && (
                 <View
@@ -109,7 +177,11 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
       <View
         style={[
           styles.rows,
-          { backgroundColor: android ? undefined : theme.panel },
+          {
+            backgroundColor: android ? undefined : theme.panel,
+            borderColor: theme.edge,
+            borderWidth: StyleSheet.hairlineWidth,
+          },
         ]}
       >
         {children}
@@ -258,7 +330,7 @@ function DefaultMode() {
 
 export function Settings() {
   const { theme, preferences, update, feedback } = useDapple()
-  const [sheet, setSheet] = useState<'palette' | 'about' | null>(null)
+  const [sheet, setSheet] = useState<'palette' | 'pack' | 'about' | null>(null)
   const { width, fontScale } = useWindowDimensions()
   const palette = startingPalette(preferences.palette)
   const muted = [styles.value, { color: theme.muted }]
@@ -277,6 +349,19 @@ export function Settings() {
         Appearance
       </Text>
       <AppearancePicker />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Preview paid theme pack"
+        onPress={() => setSheet('pack')}
+        style={({ pressed }) => [styles.previewLink, pressed && styles.pressed]}
+      >
+        <Feather name="sunset" size={16} color={theme.accent} />
+        <Text style={{ color: theme.accent, fontWeight: '600', flexShrink: 1 }}>
+          Preview paid theme pack
+        </Text>
+        <Feather name="chevron-right" size={16} color={theme.accent} />
+      </Pressable>
+      {sheet === 'pack' && <ThemePack onClose={() => setSheet(null)} />}
       <Section title="Coloring">
         <Row title="Default mode" divider>
           <DefaultMode />
@@ -330,13 +415,14 @@ export function Settings() {
           </Text>
           <Text style={[styles.about, { color: theme.ink }]}>
             In the Library, choose Levels to browse by difficulty. On a page,
-            tap Brush to change tools, size or opacity. Turn on Lines to keep a
-            stroke inside its starting shape.
+            tap Brush to pick a stroke. On a small landscape screen, tap Adjust
+            for size, opacity, Pressure and Stay inside the lines.
           </Text>
           <Text style={[styles.about, { color: theme.ink }]}>
-            Tap Fit to hide the tools. Tap with two fingers to bring them back.
-            In Paper mode, pinch or twist to zoom and rotate. Hold Move to
-            center and straighten the page.
+            Tap Fit to hide the tools. On a small landscape screen, Fit is in
+            More. Tap with two fingers to bring them back. In Paper mode, pinch
+            or twist to zoom and rotate. Hold Move to center and straighten the
+            page.
           </Text>
           <Text style={[styles.about, { color: theme.ink }]}>
             Hold a drawing in the Library to save it to Favorites or hide its
@@ -368,7 +454,46 @@ const styles = StyleSheet.create({
   appearances: { flexDirection: 'row', gap: 11 },
   choice: { flex: 1, alignItems: 'center', gap: android ? 8 : 10 },
   preview: { width: '100%', aspectRatio: 116 / 113 },
-  thumb: { width: '100%', height: '100%', borderRadius: 17 },
+  thumb: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  split: { position: 'absolute', right: 0, width: '50%', height: '100%' },
+  miniPaper: {
+    height: '78%',
+    width: '53%',
+    borderWidth: 2,
+    borderColor: paperColor,
+    backgroundColor: paperColor,
+    borderRadius: 3,
+    transform: [{ rotate: '-5deg' }],
+  },
+  miniDock: {
+    position: 'absolute',
+    bottom: '8%',
+    height: 14,
+    flexDirection: 'row',
+    gap: 3,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    borderRadius: 20,
+    boxShadow: '0px 1px 4px #0002',
+  },
+  miniChip: { width: 6, height: 6, borderRadius: 10 },
+  previewLink: {
+    minHeight: 44,
+    gap: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 6,
+    marginTop: 4,
+    marginBottom: -10,
+  },
+  packName: { fontWeight: '600', fontSize: 16 },
   selected: {
     position: 'absolute',
     inset: -2,

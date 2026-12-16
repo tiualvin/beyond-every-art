@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import CanvasKitInit from 'canvaskit-wasm'
 import { artworks } from '../src/artwork.ts'
+import { bonusArtwork } from '../src/bonusArtwork.ts'
 import { inkMatrix, inset, widths } from '../src/ink.ts'
 import { PAPER_WIDTH, PAPER_HEIGHT } from '../src/paper.ts'
 
@@ -256,7 +257,7 @@ function formatRegion(row, index, rows) {
     : '  [\n    ' + fields.join(',\n    ') + '\n  ]'
 }
 
-for (const page of artworks) {
+for (const page of [...artworks, bonusArtwork]) {
   const rows = regionsFor(page)
   const json = '[\n' + rows.map(formatRegion).join(',\n') + '\n]\n'
   const path = new URL('regions/' + page.id + '.json', assets)
