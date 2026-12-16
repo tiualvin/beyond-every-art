@@ -545,6 +545,7 @@ export function LandscapeControls({
                 rim(theme),
                 {
                   maxHeight: panelHeight,
+                  paddingVertical: layout.panelPadding,
                   backgroundColor: theme.panel,
                   borderColor: theme.edge,
                 },

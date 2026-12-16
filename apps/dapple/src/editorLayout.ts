@@ -23,8 +23,11 @@ export function editorLayout(
   // Reserve the largest tool footprint once. Neither the open panel nor the
   // current tool participates in fitting, including on the first measured frame.
   const edge = insets.right + (pocket ? Math.max(8, 22 - insets.right) : 12)
-  const backTop = Math.max(10, insets.top + 4)
-  const dockBottom = Math.max(24, insets.bottom + 6)
+  // The four adjustment rows and footer need five full 44 pt targets.
+  // Spend spare space on margins only after accounting for system bars.
+  const tight = pocket && height - insets.top - insets.bottom < 300
+  const backTop = tight ? insets.top + 2 : Math.max(10, insets.top + 4)
+  const dockBottom = tight ? insets.bottom + 2 : Math.max(24, insets.bottom + 6)
   const railWidth = 54
   const panelWidth = 232 // Five 44 pt controls, plus the rim and both margins.
   const panelRight = pocket ? edge : edge + railWidth + 10
@@ -32,6 +35,10 @@ export function editorLayout(
     ? height - dockBottom - backTop - 48
     : height - top - bottom
   const reserve = panelRight + panelWidth + (pocket ? 4 : 0)
+  const panelPadding = Math.min(
+    5,
+    Math.max(0, Math.floor((panelHeight - 5 * 44 - 3) / 2)),
+  )
   const controls = landscape
     ? {
         left:
@@ -73,6 +80,7 @@ export function editorLayout(
     railWidth,
     panelWidth,
     panelHeight,
+    panelPadding,
     panelRight,
     left: insets.left + 12,
   }

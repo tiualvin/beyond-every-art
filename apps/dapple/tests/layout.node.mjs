@@ -136,6 +136,10 @@ test('landscape reserves the full tool footprint from first fit, including safe 
       assert.ok(layout.panelRight >= right + (pocket ? 8 : 54 + 8))
       assert.ok(layout.panelHeight >= 2 * 44 + 24)
       if (pocket) {
+        assert.ok(
+          layout.panelHeight - 2 * layout.panelPadding - 3 >= 5 * 44,
+          'all Adjust rows clear the footer',
+        )
         assert.ok(layout.backTop >= top && layout.dockBottom >= bottom)
         assert.ok(
           layout.backTop + 44 + layout.panelHeight + layout.dockBottom <=
