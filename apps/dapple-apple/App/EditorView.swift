@@ -35,44 +35,8 @@ struct EditorView: View {
                         .transition(.identity)
                 }
 
-                if studio.tools.hidden {
-                    Button(action: studio.showTools) {
-                        Image(systemName: "paintbrush.fill")
-                            .font(.system(size: 25, weight: .medium))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Circle())
-                    }
-                    .frosted(Circle())
-                    .keyboardShortcut(.escape, modifiers: [])
-                    .accessibilityLabel("Show tools")
-                    .accessibilityHint("Return at the current zoom.")
-                    .accessibilityIdentifier("show-tools")
-                    .accessibilityFocused($focus, equals: .show)
-                    .placed(in: layout.showTools)
-                    .transition(.opacity)
-                } else {
-                    header(layout)
-                        .placed(in: layout.header)
-                    if let tray = studio.tools.tray {
-                        ToolTray(studio: studio, layout: layout, tray: tray, focus: $focus)
-                            .placed(in: layout.tray)
-                            .transition(
-                                reduceMotion
-                                    ? .identity
-                                    : .opacity.combined(with: .scale(scale: 0.97, anchor: .bottomLeading)))
-                    } else {
-                        quickTools(layout)
-                            .placed(in: layout.quickTools)
-                            .transition(.opacity)
-                    }
-                }
-                // Keep the keyboard actions registered in focus mode.
-                history(layout)
-                    .placed(in: layout.history)
-                    .opacity(studio.tools.hidden ? 0 : 1)
-                    .allowsHitTesting(!studio.tools.hidden)
-                    .accessibilityHidden(studio.tools.hidden)
-                    .transaction { $0.animation = nil }
+                controls(layout)
+                    .controlGlassGroup()
             }
             .buttonStyle(PressFeedback())
             .foregroundStyle(.primary)
@@ -103,6 +67,49 @@ struct EditorView: View {
         }
     }
 
+    private func controls(_ layout: EditorLayout) -> some View {
+        ZStack(alignment: .topLeading) {
+            if studio.tools.hidden {
+                Button(action: studio.showTools) {
+                    Image(systemName: "paintbrush.fill")
+                        .font(.system(size: 25, weight: .medium))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Circle())
+                }
+                .controlSurface(Circle(), interactive: true)
+                .keyboardShortcut(.escape, modifiers: [])
+                .accessibilityLabel("Show tools")
+                .accessibilityHint("Return at the current zoom.")
+                .accessibilityIdentifier("show-tools")
+                .accessibilityFocused($focus, equals: .show)
+                .placed(in: layout.showTools)
+                .transition(.opacity)
+            } else {
+                header(layout)
+                    .placed(in: layout.header)
+                if let tray = studio.tools.tray {
+                    ToolTray(studio: studio, layout: layout, tray: tray, focus: $focus)
+                        .placed(in: layout.tray)
+                        .transition(
+                            reduceMotion
+                                ? .identity
+                                : .opacity.combined(with: .scale(scale: 0.97, anchor: .bottomLeading)))
+                } else {
+                    quickTools(layout)
+                        .placed(in: layout.quickTools)
+                        .transition(.opacity)
+                }
+            }
+            // Keep the keyboard actions registered in focus mode.
+            history(layout)
+                .placed(in: layout.history)
+                .opacity(studio.tools.hidden ? 0 : 1)
+                .allowsHitTesting(!studio.tools.hidden)
+                .accessibilityHidden(studio.tools.hidden)
+                .transaction { $0.animation = nil }
+        }
+    }
+
     private func header(_ layout: EditorLayout) -> some View {
         HStack(spacing: 6) {
             Button(action: studio.close) {
@@ -110,7 +117,7 @@ struct EditorView: View {
                     .font(.system(size: 21, weight: .semibold))
                     .frame(width: 48, height: 48).contentShape(Circle())
             }
-            .frosted(Circle())
+            .controlSurface(Circle(), interactive: true)
             .accessibilityLabel("Back to Library")
             .accessibilityIdentifier("close-editor")
             Spacer(minLength: 0)
@@ -121,7 +128,7 @@ struct EditorView: View {
                     paperMode(locked: false)
                     paperMode(locked: true)
                 }
-                .frosted(Capsule())
+                .controlSurface(Capsule())
             }
             Spacer(minLength: 0)
             if studio.needsFit {
@@ -134,7 +141,7 @@ struct EditorView: View {
                     }
                     .frame(width: layout.largeText ? 48 : 70, height: 48).contentShape(Capsule())
                 }
-                .frosted(Capsule())
+                .controlSurface(Capsule(), interactive: true)
                 .accessibilityLabel("Fit paper")
                 .accessibilityHint("Restore the whole page and keep tools visible.")
                 .accessibilityIdentifier("fit")
@@ -150,7 +157,7 @@ struct EditorView: View {
                     .font(.system(size: 20, weight: .semibold))
                     .frame(width: 48, height: 48).contentShape(Circle())
             }
-            .frosted(Circle())
+            .controlSurface(Circle(), interactive: true)
             .accessibilityLabel("Hide tools")
             .accessibilityHint("Keep the current view. Tap with two fingers to show tools.")
             .accessibilityIdentifier("hide-tools")
@@ -202,7 +209,7 @@ struct EditorView: View {
             .accessibilityValue(SwatchName.describe(studio.kit.color))
             .accessibilityFocused($focus, equals: .swatch)
         }
-        .frosted(Capsule())
+        .controlSurface(Capsule())
     }
 
     private func history(_ layout: EditorLayout) -> some View {
@@ -222,7 +229,7 @@ struct EditorView: View {
             .accessibilityIdentifier("redo")
             .disabled(!studio.canRedo)
         }
-        .frosted(Capsule())
+        .controlSurface(Capsule())
     }
 
     private func historyImage(_ name: String, _ layout: EditorLayout) -> some View {

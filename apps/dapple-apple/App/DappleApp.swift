@@ -82,7 +82,7 @@ private struct BookContent: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: studio.editing)
         .overlay {
             if studio.busy || studio.closing {
-                ProgressView().padding(18).frosted(Circle())
+                ProgressView().padding(18).controlSurface(Circle())
                     .accessibilityLabel(studio.closing ? "Saving drawing" : "Preparing page")
             }
         }
@@ -122,7 +122,7 @@ struct SaveWarning: View {
             .frame(width: 98, height: 48).contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .frosted(Capsule())
+        .controlSurface(Capsule(), interactive: true)
         .accessibilityLabel(studio.saveStatus)
         .accessibilityIdentifier("retry-save")
         .accessibilityFocused($focused)

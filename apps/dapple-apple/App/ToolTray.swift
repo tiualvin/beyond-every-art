@@ -65,7 +65,7 @@ struct ToolTray: View {
                 }
         }
         .frame(width: width, height: layout.tray.height, alignment: .topLeading)
-        .frosted(outline)
+        .controlSurface(outline)
         .contentShape(outline)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { studio.dismissTray() }

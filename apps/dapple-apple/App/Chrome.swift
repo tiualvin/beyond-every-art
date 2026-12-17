@@ -12,13 +12,32 @@ extension Color {
     }
 }
 
-private struct FrostedSurface<S: Shape>: ViewModifier {
+/// One material per floating surface. A group of controls shares its glass
+/// so a color swatch, a selected tool, or Undo never samples a second pane.
+private struct ControlSurface<S: Shape>: ViewModifier {
     let shape: S
+    let interactive: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var solid
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        // Xcode 16 still builds the iOS 17 path without importing iOS 26 symbols.
+        #if compiler(>=6.2)
+            if #available(iOS 26.0, *), !solid, contrast != .increased {
+                content.glassEffect(
+                    interactive && !reduceMotion ? Glass.regular.interactive() : Glass.regular, in: shape)
+            } else {
+                fallback(content)
+            }
+        #else
+            fallback(content)
+        #endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
         content
             .background {
                 ZStack {
@@ -46,8 +65,23 @@ struct PressFeedback: ButtonStyle {
 }
 
 extension View {
-    func frosted<S: Shape>(_ shape: S) -> some View {
-        modifier(FrostedSurface(shape: shape))
+    func controlSurface<S: Shape>(_ shape: S, interactive: Bool = false) -> some View {
+        modifier(ControlSurface(shape: shape, interactive: interactive))
+    }
+
+    /// Keep the controls in one glass pass, without joining the two bottom
+    /// capsules. The drawing surface itself lives outside this container.
+    @ViewBuilder
+    func controlGlassGroup() -> some View {
+        #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                GlassEffectContainer(spacing: 0) { self }
+            } else {
+                self
+            }
+        #else
+            self
+        #endif
     }
 
     func primaryAction() -> some View {
