@@ -1,16 +1,42 @@
 # Verification record
 
-The native project was prepared on 16 December 2026 using a Linux cloud computer. The source baseline was [merged PR #270](https://github.com/tiualvin/beyond-every-art/pull/270) at `c649472ebe9d15ceacfa9dddd2831807242cb22e`. All changes are under `apps/dapple-apple` on the isolated local branch `codex/dapple-apple-offline`.
+The native project was prepared on 16–17 December 2026 using a Linux cloud computer. The source baseline was [merged PR #270](https://github.com/tiualvin/beyond-every-art/pull/270) at `c649472ebe9d15ceacfa9dddd2831807242cb22e`. All changes are under `apps/dapple-apple` on the isolated local branch `codex/dapple-apple-offline`.
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Expanded native book · 17 December 2026
+
+The [source baseline](https://github.com/tiualvin/beyond-every-art/tree/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple) provides the twelve free drawings and Library, Favorites, Studio, Settings and editor behavior. The free daily selection, optional Moonrise Cove, Pastel, Dawn and Dusk extend that baseline. The Library now loads small page indexes and uses a serial preview cache. The editor opens only one full drawing at a time. Fill removes the entire tool and history surfaces, leaving a single Show Tools control.
+
+| Local check           | What ran                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Swift package         | 83 portable XCTest cases passed in Debug and Release on Linux. The core also passed complete concurrency checking with warnings as errors in Swift 5 and Swift 6 language modes using Swift 6.1.2.                                                                                                                                                                                                                                                                                    |
+| Native state          | Nine additional Studio and Bookshelf controller tests passed in a disposable Linux harness using the actual models and disk writer. It substituted Apple UI, image decoding, thumbnail and GPU services.                                                                                                                                                                                                                                                                              |
+| Artwork               | All 48 entries in the SHA-256 manifest matched. CanvasKit 0.41.0 reproduced all thirteen region maps, the seven transparent print layers and generated catalog. See [credits](CREDITS.md).                                                                                                                                                                                                                                                                                            |
+| Pages and storage     | Tests exercised clipping, undo, cold reopen and redo independently across all 13 drawings. Other tests cover version-one compatibility, wrong guides, interrupted saves, recovery, stale menu edits and reopening after completion.                                                                                                                                                                                                                                                   |
+| Free and bonus access | Tests covered rotating the free selection at local midnight, gallery/search routes, separate device receipts, duplicate and stale outcomes, skip, interruption, simulated errors, failed writes and reopening earned work with offers disabled.                                                                                                                                                                                                                                       |
+| Project               | The checker found 39 app source files including C and Metal, 34 bundled resources, 13 unit-test source files and one UI-test source file. Swift parsed the app and suites targeting both iOS Simulator architectures and arm64 iOS. Linux stand-ins checked gallery view expressions and Metal callback selection. These checks cannot validate Apple API availability, linkage or rendering.                                                                                         |
+| Memory                | All 83 tests passed under AddressSanitizer with process leak detection disabled. With leak detection enabled the Linux XCTest process reported allocations at exit. After releasing the retained store fixtures, the remaining direct traces led to XCTest wait and fulfillment code. The standalone Swift and C CPU workload passed with leak detection enabled. A standalone 3,200-stroke scalar and vector comparison also passed AddressSanitizer and UndefinedBehaviorSanitizer. |
+
+A separate optimized Linux run used the same 200-stroke workloads at 375 × 647 and 1194 × 790 points. The 95th percentile for four synthetic move samples was 1.47 and 1.39 ms at default sizes, or 3.18 and 2.78 ms with a 56 pt Wash. Full replay took 1,187 and 727 ms. Checked cached replay took 151 and 126 ms. Each replay matched the original pixels. These timings exclude display work, touch delivery and physical-device scheduling.
+
+### Additional checks on a Mac
+
+1. On the default Debug scheme, verify the twelve free pages, the daily page and one large featured action. Search for “vase” in Easy, pin the result, open it from Favorites, draw, mark it finished in Studio, edit it again and reopen it after a quit.
+2. In Settings, choose Pastel and set Fixed, gesture tips, haptics and a starting palette. Verify them on the next drawing and after relaunch. Try the largest accessibility text size, iPad Split View and both orientations.
+3. Select Dawn or Dusk. Start the simulated ad. Try Skip, Simulate error, closing the sheet and backgrounding the app on separate attempts. Confirm both themes stay locked. Complete one attempt and switch between both themes. The bonus page should still be locked.
+4. Scroll to the bonus at the end of Library → All. Complete a separate test ad for Moonrise Cove. Color it, close, relaunch with `-DappleDisableTestAds`, and check the drawing, undo history and both earned themes. Use a fresh disposable Simulator book to check a clean Release build with no offers.
+5. Tap Fill in the editor. Check that Undo, Redo and all controls except the floating brush disappear. Draw across their former positions, restore tools, undo and choose Fit. Repeat on the phone and tablet. The Xcode UI and Metal test suites include regressions for these paths.
+
+The sections below retain the earlier one-page measurements and review history. The expanded book uses per-page native indexes and adds optional local test receipts.
+
 ## Full-window editor and Liquid Glass · 17 December 2026
 
-This update follows the Simulator fix at `4c62f71`. The Library, illustration, save format, signing configuration and minimum OS remain unchanged. The editor uses the full window for rendering and input. Fit alone uses the smaller rectangle that protects a visible sheet from an open tray. The Metal parameters now occupy four aligned vectors (64 bytes) on both the Swift and shader sides.
+This update follows the Simulator fix at `4c62f71`. This earlier revision kept the one-page Library, save format, signing configuration and minimum OS unchanged. The editor uses the full window for rendering and input. Fit alone uses the smaller rectangle that protects a visible sheet from an open tray. The Metal parameters now occupy four aligned vectors (64 bytes) on both the Swift and shader sides.
 
 - **Portable checks.** The interaction suite covers all four filled corners, safe control placement, a real stroke with Stay inside the lines in the former gap, an open tray blocking contacts, visible and hidden tool hit targets, rotation, resizing and return to Fit. A separate Linux geometry sweep exercised 5,580 combinations of window dimensions, synthetic insets and text size. It checked 22,320 filled corners. These are layout calculations.
 - **Materials.** `App/Chrome.swift` gates Liquid Glass on a Swift 6.2 or newer compiler and iOS 26 or newer. A Linux harness tested the material selection logic against stand-ins for modern, older-runtime and older-compiler paths. This did not link SwiftUI or validate the optical result.
-- **Apple checks to run.** From the Library, open Bakery Nap and tap Fill. Draw 36 points above the brush button in portrait and landscape. Hide and restore the tools, undo and tap Fit. Repeat on iPhone and iPad, including Split View. Try the default appearance, Reduce Motion, Reduce Transparency and Increase Contrast. Check an iOS 17 or 18 destination for the fallback and an iOS 26 or newer destination for native glass. Confirm that controls remain readable over both ink and blank paper.
+- **Apple checks to run.** From the Library, open Bakery Nap, tap Fill and restore the tools. Draw 36 points above the brush button in portrait and landscape. Hide and restore the tools, undo and tap Fit. Repeat on iPhone and iPad, including Split View. Try the default appearance, Reduce Motion, Reduce Transparency and Increase Contrast. Check an iOS 17 or 18 destination for the fallback and an iOS 26 or newer destination for native glass. Confirm that controls remain readable over both ink and blank paper.
 - **New native tests.** The UI test compares the paper frame against the app window, samples visible ink in the former gap and verifies that hiding the controls preserves the drawing. The Metal test samples the edges and toolbar band at 2x and 3x. The software test compares visible and hidden chrome with the same filled pose. Running these tests requires Xcode.
 
 ## Xcode 27.3 Simulator correction · 17 December 2026
@@ -21,7 +47,7 @@ On Linux, Swift selected the conditional branches for arm64 and x86_64 iOS Simul
 
 The same build warned about capturing a non-Sendable disk writer. A Swift actor now owns the opened store and serializes saving, verification and recovery. The save format and location are unchanged. The core compiled in Swift 5 and 6 language modes under Swift 6.1.2 with complete concurrency checking and warnings as errors. All four save-queue tests passed in 20 consecutive runs, including a transfer of a book with a damaged index. The app still uses Swift 5 language mode. A separate strict check of the Linux controller harness reports existing sendability warnings for the undo and redo tasks.
 
-## Checks completed here
+## Earlier one-page checks
 
 | Check                      | Result                                                                                                                                                                                                                             |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +60,7 @@ The same build warned about capturing a non-Sendable disk writer. A Swift actor 
 | Layout and input           | The portable tests cover 14 viewport and safe-area combinations at standard and larger type, a zero-size transition, synthetic fingers and Pencil force, cancellation, pinch, turn, Fit, lock, tool options and two-finger reveal. |
 | Project                    | The project graph, resource membership, scheme XML, plists, module import and Swift syntax were checked. Simulated device inventories exercised the Mac script’s selection and failure paths.                                      |
 
-See the [review report](REVIEW.md) for the ten investigations. One permission test runs only on Linux. The project has 25 application source files, including the shader and C kernel, eight unit-test source files and one UI-test source file. The test suite checks damaged marks and indexes, missing caches, previous-generation recovery, write failures and retry, redo through a cold reopen, and the newest pending state during a 500-edit burst.
+See the [review report](REVIEW.md) for the ten investigations. One permission test runs only on Linux. The earlier project had 25 application source files, including the shader and C kernel, eight unit-test source files and one UI-test source file. The test suite checks damaged marks and indexes, missing caches, previous-generation recovery, write failures and retry, redo through a cold reopen, and the newest pending state during a 500-edit burst.
 
 ### Portable timing sample
 
@@ -66,7 +92,7 @@ The exact 12 private Library IDs were requested. Library supplied extracted text
 
 Open **Dapple.xcodeproj**, choose **Dapple** and an iPhone Simulator, then press **⌘R**. Use **⌘U** to run unit and UI tests. Repeat with an iPad Simulator. The UI tests start at the Library and use unique Debug-only test books. Hosted tests check decoded art, compare rendered pixels with the CPU compositor, and verify tilted, filled and zoomed renders with a high-frequency texture at 2× and 3×. A missing Metal device skips the GPU tests and leaves validation incomplete.
 
-An optional command runs a Release Simulator build and Debug tests on installed iPhone and iPad Simulators. It prefers a compact phone and an 11-inch tablet. The script flags missing suite results or skipped GPU tests. It prints the location of logs and `.xcresult` reports, including the UI screenshots. No personal team or physical-device destination is used.
+An optional command runs a Release Simulator build and Debug tests on installed iPhone and iPad Simulators. It prefers an iPhone 16e when available and an 11-inch tablet. The script flags missing suite results or skipped GPU tests. It prints the location of logs and `.xcresult` reports, including the UI screenshots. No personal team or physical-device destination is used.
 
 ```sh
 bash Scripts/check-mac.sh
@@ -74,12 +100,12 @@ bash Scripts/check-mac.sh
 
 ### What to look for
 
-1. Open Page settings → About this page. Record whether the display says **Metal** or **Software**, the model, OS and build. Test compact portrait and iPad landscape in Light and Dark.
+1. Open a drawing, return to the Library and choose the three dots → About this page. Record whether the display says **Metal** or **Software**, the model, OS and build. Test compact portrait and iPad landscape in Light and Dark.
 2. Enter Bakery Nap. Draw rapid short curves and slow diagonals. Try the 56 pt Wash. Check for delayed first marks, gaps after a fast turn and pauses when lifting. Try Pressure on and off with identical settings.
 3. Turn on **Stay inside the lines**. Cross two awning stripes and the right doughnut hole. Repeat with the eraser. A touch on a printed line should leave the undo count unchanged. Undo and redo both marks.
 4. Hold Brush once and switch through all five previews. Select Wash at 34 pt and 42%, then Ink at 14 pt and 80%. Switch back and verify Wash retains its settings. The drawing and history controls should hold still. Tap outside to dismiss and check for stray marks.
 5. Pinch, pan and turn, then rotate the device. Check Fit, Lock, Move, Hide and Show Tools. Try a two-finger reveal. Check larger text, VoiceOver options and focus return, Increase Contrast and Reduce Motion.
-6. Undo once, close, quit and relaunch. Choose Continue coloring and redo. Confirm the same drawing, starter setting, active brush, pressure and clipping settings. Repeat after backgrounding. Trigger a save failure in a disposable test book and check VoiceOver focus on Retry. Confirm the system picker exports a separate folder and leaves the conflicting book untouched.
+6. Undo once, close, quit and relaunch. Choose Continue and redo. Confirm the same drawing, starter setting, active brush, pressure and clipping settings. Repeat after backgrounding. Trigger a save failure in a disposable test book and check VoiceOver focus on Retry. Confirm the system picker exports a separate folder and leaves the conflicting book untouched.
 
 ### Physical checks still needed
 
@@ -94,11 +120,12 @@ Run from the extracted project directory with Swift, Clang and `shasum` availabl
 ```sh
 bash Scripts/check-source.sh
 swift test
-ASAN_OPTIONS=detect_leaks=0 swift test --sanitize=address
+ASAN_OPTIONS=detect_leaks=0 swift test -c release --sanitize=address
+bash Scripts/check-ink.sh
 bash Scripts/profile-core.sh
 ```
 
-For artwork maintenance only, point the following command at a tools directory containing `canvaskit-wasm@0.41.0`. It checks the source raster before the small native correction.
+For artwork maintenance only, point the following command at a tools directory containing `canvaskit-wasm@0.41.0`. It checks all guide rasters, transparent line drawings and generated catalog before the small native correction to Bakery Nap.
 
 ```sh
 node Scripts/bake-regions.mjs /path/to/tools/node_modules --check

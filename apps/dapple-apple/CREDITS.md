@@ -1,17 +1,26 @@
-# Artwork and provenance
+# Dapple artwork and provenance
 
-**Bakery Nap** belongs to the Little Companions collection in Dapple, a coloring book from Beyond Every Art. A tabby sleeps in the window above a bakery counter.
+Dapple is a coloring book from Beyond Every Art. The source designs supply the illustrations and launcher icon. The [original credits](https://github.com/tiualvin/beyond-every-art/blob/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple/README.md) and [catalog](https://github.com/tiualvin/beyond-every-art/blob/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple/src/artwork.ts) identify no individual illustrator. Confirm the original illustration and icon rights and the working name before distribution. This internal build grants no new license.
 
-The image and launcher icon are the assets supplied for the Dapple designs. The [source README](https://github.com/tiualvin/beyond-every-art/blob/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple/README.md) and [artwork catalog](https://github.com/tiualvin/beyond-every-art/blob/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple/src/artwork.ts) do not identify an individual illustrator. Retain these credits and confirm the original illustration, icon rights and working name before any distribution. This internal comparison gives no new license.
+## Artwork in the book
 
-The following files are unchanged from `apps/dapple` at `c649472ebe9d15ceacfa9dddd2831807242cb22e`.
+| Collection or origin | Drawings                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| Little Companions    | Bakery Nap and Pond Pals                                                                 |
+| Small Rituals        | Bread Day                                                                                |
+| The Artist’s Table   | Window Seat                                                                              |
+| In Bloom             | Flower Shop                                                                              |
+| After Hours          | Moonlit Story                                                                            |
+| Original line art    | Garden anemones, Hillside cottages, Olive grove, Tea for two, Luna moth and Coastal walk |
+| Bonus illustration   | Moonrise Cove                                                                            |
 
-| Original resource                | SHA-256                                                            |
-| -------------------------------- | ------------------------------------------------------------------ |
-| `assets/pages/bakery-nap.jpg`    | `5d01de40371ead5d161048da8f76b2b25e66510aae77dd7ee579d93677215328` |
-| `assets/regions/bakery-nap.json` | `a50a1e0586207046ffcedd6c96d179640de323ae331c7515fc2fed8be5d6d1aa` |
-| `assets/icon.png`                | `637c397ed4509c347aa6e9b84540c9446a8d6556086b6a54b752bbbe1eb61c60` |
+Window Seat and Moonlit Story use covers reconstructed from the original design references. The full credit for Bakery Nap remains Little Companions, from Beyond Every Art. Its tabby sleeps in the window above a bakery counter.
 
-The native app reuses the three palettes, pressure response, paper dimensions, ink isolation and brush defaults from the same revision. The guide generator samples the 214 original paths with the same CanvasKit version used in the baseline tests. It produces a compact local file for the native engine. The app has no Skia, Expo, JavaScript, third-party font or icon dependency.
+## Source files
 
-The Apple guide revision `apple-1` splits the right doughnut’s hole from the icing at load time. It relabels 598 pixels in region 170 as region 215 for clipping and leaves the printed linework intact. The save format records this revision so replay cannot silently use a different boundary.
+- [Dapple #270](https://github.com/tiualvin/beyond-every-art/tree/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple) at `c649472ebe9d15ceacfa9dddd2831807242cb22e` supplied the six illustrated JPEGs, twelve original JSON guides, launcher icon, four illustrated tab icons, three appearance previews, drawing paths, metadata, palettes, brush defaults, pressure response and ink separation. The copied files match the original Git blobs.
+- [Moonrise Cove paths](https://github.com/tiualvin/beyond-every-art/blob/cc49b69c58b6bbed3d8d7da7608e852f6a96a539/apps/dapple/src/bonusArtwork.ts) and its [guide](https://github.com/tiualvin/beyond-every-art/blob/cc49b69c58b6bbed3d8d7da7608e852f6a96a539/apps/dapple/assets/regions/moonrise-cove.json) came from the earlier design reference at `cc49b69c58b6bbed3d8d7da7608e852f6a96a539`. Only the artwork data was reused. The native test implements the simulated reward interactions in Swift.
+- [Artwork metadata](Scripts/artwork.json) retains the source vector paths. [The offline compiler](Scripts/bake-regions.mjs) uses CanvasKit 0.41.0 to create seven transparent print layers and thirteen compact guide rasters at three pixels per paper point. The generated files ship in the project. CanvasKit, Expo and JavaScript are absent from the app runtime.
+- [SHA-256 manifest](Scripts/Artwork.sha256) records the copied and generated assets. From the project directory run `shasum -a 256 -c Scripts/Artwork.sha256`. For artwork maintenance, use the reproduction command in [VERIFY.md](VERIFY.md).
+
+Bakery Nap’s native guide revision `apple-1` splits the right doughnut’s hole from the icing at load time. It relabels 598 pixels in region 170 as region 215 for clipping and keeps the original print intact. This adjustment applies only to Bakery Nap. Each native save carries its own page identifier and guide revision.

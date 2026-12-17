@@ -1,6 +1,6 @@
 # Dapple Apple review
 
-This record describes the earlier review at `4a1cabd`. The [current verification record](VERIFY.md) covers the later Simulator fix and full-window editor. The original shared clipping rectangle in item 6 now applies only to Fit.
+This record describes the earlier review at `4a1cabd`. The [current verification record](VERIFY.md) covers the later Simulator fix, full-window editor and expanded Library. The original shared clipping rectangle in item 6 now applies only to Fit.
 
 16 December 2026 · Bakery Nap · iPhone and iPad
 
@@ -30,7 +30,7 @@ These measurements used Swift 6.1.2 and Clang 17 on the same shared x86-64 cloud
 - **Cold Redo.** The earlier implementation spent 269 ms synchronously rasterizing one 241-sample, 56 pt Wash mark at 0.72 pressure. Three revised runs took 194–205 ms for preparation and 1.31–1.61 ms for publication. The app prepares it off the main actor, keeps the page visible and waits before accepting another edit. All three runs matched the expected pixels.
 - **Long history.** A separate optimized probe used 4,096 Ink marks of 120 samples each on Bakery Nap. Through cached reopen, the process high-water mark went from 338,020 KiB to 113,184 KiB. Cache creation measured 2,039 ms before and 24 ms after in one comparison. Appending one stroke reused the first 4,080 marks. These figures include the retained reference page used for pixel comparison.
 - **Pixel equivalence.** The full C engine passed a 3,000-stroke randomized comparison with address and undefined-behavior sanitizers. Another 3,200 randomized Wash cases matched a scalar build under both generic x86-64 and host-specific optimization. The 25 preview images retained identical raw RGB output.
-- **Rendering outliers.** The largest single four-move Wash batch was 34.94 ms. The cause remains unresolved. The raw runs in the ZIP under `Review/CPU-probe.txt` include maxima and percentiles.
+- **Rendering outliers.** The largest single four-move Wash batch was 34.94 ms. The cause remains unresolved. Run `bash Scripts/profile-core.sh` to record new maxima and percentiles.
 
 ## What remains
 

@@ -1,50 +1,59 @@
 # Dapple for iPhone and iPad
 
-An offline coloring study from Beyond Every Art. This first build follows one page, **Bakery Nap**, from the Library through coloring, history and a cold reopen. Dapple is a working name for internal testing.
+Dapple is an offline coloring book from Beyond Every Art. This native project includes all twelve drawings from [the React Native app at #270](https://github.com/tiualvin/beyond-every-art/tree/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple), the free daily selection, and two optional test unlocks. Dapple remains a working name for internal testing.
 
-## Run on a Mac
+## Open in Xcode
 
-1. Unzip the entire folder and double-click **Dapple.xcodeproj** in Finder.
-2. Choose **Dapple** and an installed **iPhone or iPad Simulator** running iOS 17 or later. The project targets Xcode 16.2 or newer.
-3. Press **⌘R**. Tap **Start coloring** or **Continue coloring** in the Library.
-4. Tap **Fill** to cover the window. The diagonal arrows hide the controls. Tap the brush bubble to bring them back, then **Fit** to see the entire sheet.
+1. Extract the entire ZIP into a new folder and open **Dapple.xcodeproj**.
+2. Select the **Dapple** scheme and an installed **iPhone 16e** or **iPad** Simulator running iOS or iPadOS 17 or later.
+3. Press **⌘R**. In the Library, tap **Start coloring** on Bakery Nap. Draw, undo, redo and return with the back arrow. Quit and reopen to check **Continue**.
+4. Tap **Fill**. Only the floating brush should remain. Draw through the old toolbar position, tap the brush to restore controls, then tap **Fit**.
 
-Use Xcode 26 or newer and an iOS or iPadOS 26 or newer destination to see native Liquid Glass. Older systems and builds made with Xcode 16 use the frosted material. Reduce Transparency and Increase Contrast request solid surfaces. The minimum system version remains 17.
+Use Xcode 16.2 or later. Native Liquid Glass needs Xcode 26 or later and iOS or iPadOS 26 or later. Earlier combinations use a frosted material. Reduce Transparency or Increase Contrast selects solid surfaces. If the Metal compiler is missing, check Xcode → Settings → Components → Metal Toolchain.
 
-The source includes the project, scheme, artwork, native code and shader. No package install, server or Apple account is needed for the Simulator. Leave signing and the development team unset. This ZIP contains source code. It cannot install an app directly on an iPhone.
+The Simulator needs no development team, Apple account, package installation or server. Leave the development team unset. This is source code for Xcode. The ZIP cannot install an app directly on a phone.
 
-**Validation status.** The engine and project checks passed on Linux. Xcode compilation, Simulator launch and device feel still need a Mac. See the [ten-reviewer report](REVIEW.md) and [verification record](VERIFY.md) for fixes, measurements and optional Mac checks. If Xcode reports a missing Metal compiler, check Settings → Components → Metal Toolchain.
+## Test the unlocks
 
-## Drawing edge to edge
+Run the default **Debug** scheme. Both offers use the earlier simulated rewarded-ad flow. They work offline.
 
-The editor draws across the app window on iPhone and iPad. It asks the system to hide the status bar and persistent overlays while editing. The operating system can retain window controls, the home indicator or gesture areas. The editor respects the available iPad window and does not force an app out of multitasking.
+| What you want | Where to find it                                     | After completing the test                               |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------- |
+| Moonrise Cove | Scroll to **Bonus page** at the end of Library → All | Open Moonrise Cove and color it like any other drawing. |
+| Dawn and Dusk | Settings → Appearance → either locked theme          | Choose either theme. Both remain available in Settings. |
 
-- **Fit** shows the whole tilted page with room for the largest tray. Opening Brushes or Adjust keeps the paper still.
-- **Fill** centers and straightens the drawing, then zooms until it covers the window. Parts of the page extend outside the view. Pan to reach them or use Fit. This framing changes no saved artwork.
-- Zoomed paper extends under the controls. A stroke can start in the space above the closed toolbar. The controls and a tap to dismiss an open tray cannot start a mark. Hiding or showing controls leaves the current zoom and position alone.
+Choose **Start test ad** and then **Complete test ad**. One completion earns only the selected reward. **Skip**, **Simulate error**, dismissal, leaving the foreground and a failed receipt write keep it locked. You can retry. Relaunch with the same book to verify access persists. There are no live ads, purchases, tracking, accounts or payment SDKs.
 
-## Try it
+A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release also hides them. Both can reopen test content previously earned in that book, so existing work remains reachable. Test receipts are local fixtures. Any commercial entitlement system would need separate verification.
 
-- Draw across the awning. Use the separate **Undo** and **Redo** buttons, even with a tray open.
-- Tap a tool to select it. Tap the selected Brush or Move again, or hold it, to open options. VoiceOver offers named options actions. A hold gives one light haptic when enabled.
-- Switch among Pencil, Ink, Marker, Pastel and Wash. **Adjust** replaces the previews in the same tray. Each brush remembers its size and opacity. Pressure and **Stay inside the lines** apply across brushes. A stroke that starts on printed ink in this mode makes no mark.
-- Tap the swatch for three palettes, recent colors and a mixer. **Close** or tap outside the tray to select Brush and remember the color. The dismissal tap cannot paint.
-- Move, pinch and turn with two fingers, or use Move and its controls. A remaining finger can keep panning after a pinch. Lock freezes the current view. **Fit** returns the paper to its initial framing. Hide the controls with the diagonal arrows. The separate brush bubble or a two-finger tap brings them back at the same zoom. Hiding tools keeps the active tool, including Move.
-- Return to the Library with the back arrow. Choose **Continue coloring** after reopening. Page settings include starter colors, haptics, system/light/dark appearance and the artwork credit. **About this page** also shows the active display path.
+## Browse and customize
 
-## How it works
+- **Library** features the most recently edited unfinished drawing. Search by title, subject or collection. Switch between subjects and **Levels** to browse Easy, Medium and Hard. Each free level contains four pages.
+- **Today’s Page** selects one of six free line drawings at local midnight. It opens the same drawing and history found in the Library. You can still open any of the twelve free pages on any day.
+- **Page options** are available by holding a drawing or tapping its three dots. Add or remove a favorite, mark a page finished, change the starter colors or view the credit. After closing a page, **About this page** shows whether the last session used Metal or the software fallback.
+- **Favorites** supports search, filtering and sorting by pin date or title. **Studio** groups saved work by progress or collection. Editing a finished page returns it to In progress.
+- **Settings** includes free System, Light, Dark and Pastel appearances, Paper or Fixed as the opening mode, gesture tips, haptics and three starting palettes. Themes change the interface and drawing desk. Printed lines and pigments retain their colors.
+- A fresh book includes four starter examples and four favorites. **Hide starter colors** keeps your strokes and eraser marks. Moonlit Story has an example cover and opens as line art.
 
-SwiftUI owns the Library and controls. A UIKit view handles direct and coalesced finger and Pencil samples. The portable Swift and C engine computes variable-width stroke coverage and clips it to the first region. It keeps printed ink separate and blends a self-crossing wash once per stroke. The eraser reveals the warm paper beneath the starter colors.
+## Color and move the paper
 
-MetalKit presents the changed paint tiles, the illustration and the printed contours with a single ordered command queue. Paper transforms stay outside SwiftUI. The app falls back to a software display when Metal is unavailable. The five samples use the same brush engine as the page.
+- Tap Brush or Move to select it. Tap it again, hold it or use the named VoiceOver action for options. A hold gives one light haptic when enabled. The five stroke previews stay open when switching brushes. Adjust remembers size and opacity for each brush.
+- Pressure and **Stay inside the lines** apply across brushes. Start inside a shape, draw across its edge and lift before starting another. A contact on a printed line is ignored with clipping enabled. The eraser preserves printed contours.
+- The color swatch opens palettes, recent colors and a mixer. Dismiss the tray with Close or a tap outside. The dismissal tap cannot paint. Undo and Redo stay in their own bubble while using tools.
+- In Paper mode, pan, pinch and turn with two fingers. Select Move to drag with one. A remaining finger can pan after a pinch. Fixed locks the current position. **Fit** leaves room for the open tray so switching tools keeps the sheet still.
+- **Fill** straightens and enlarges the page to cover the window, crops the edges and hides all tools, including Undo and Redo. The diagonal arrows hide controls at the current zoom. Tap the floating brush or tap once with two fingers to reveal the tools. Fit restores the whole page. These actions preserve the drawing and its history.
+- Ink can extend under the controls. A stroke can start just above the toolbar. The editor asks iOS to hide system overlays. The system retains control of protected gestures and iPad multitasking.
 
-The root project has no third-party runtime dependencies. `Package.swift` runs portable engine tests. The optional `Scripts/bake-regions.mjs` reproduces the source mask during artwork maintenance. Its output is included.
+## Local storage
 
-## Your drawing
+The bundle ID is `local.dapple.apple.pilot`. Page folders live under `Application Support/DappleApple-v1/<page-id>`. Existing native Bakery Nap saves and preferences remain readable. Opening a version-one native drawing leaves it unchanged. The next edit writes the new checked index with completion status. The app never reads or changes Expo saves. Removing the app or erasing its Simulator can remove your work.
 
-- The app uses bundle ID `local.dapple.apple.pilot` and `Application Support/DappleApple-v1/bakery-nap` inside its own sandbox. It never imports or alters Expo saves. Removing the app or erasing its Simulator can remove its work.
-- Each finished stroke goes to a serial writer. Immutable mark files, a checked history index, the starter switch and a redo cursor survive a close. The writer retains a previous generation. A failed drawing save keeps the editor open. Tap **Retry** to retry the save or choose **Save a copy to Files**. The latter preserves a separate native book without replacing a conflicting save. This build has no import screen for exported folders.
-- If recovery is needed, the app previews the readable marks. **Keep recovered copy** first archives the original files under `DappleApple-v1/Recovery`. It blocks unknown versions and mismatched artwork. Brush preferences are separate.
-- Recent Undo and Redo use a bounded tile cache. Missing history is prepared off the input thread. On a clean close with at least 64 visible marks, the app can store a purgeable image of the page before up to 16 recent strokes. A verified prefix can be reused after more edits. A mismatched or missing cache triggers full replay.
+The serial writer saves immutable mark files, a checked index, starter state, history cursor and a previous generation. If saving fails, the editor stays open. Retry or use **Save a copy to Files** for a separate native folder. There is no import screen. A recovery preview lets you leave the original files alone or choose **Keep recovered copy** to archive them under `DappleApple-v1/Recovery` before continuing.
 
-The [artwork credit and source hashes](CREDITS.md) accompany this project. It has no accounts, network service, payments, ads or theme store. Distribution, naming clearance and any future legacy import are separate decisions.
+A bounded undo cache keeps recent edits fast. Long documents can use a verified, disposable replay cache. Missing or stale cached pixels trigger full replay. Local preferences and test receipts are independent of page histories.
+
+## Implementation and checks
+
+SwiftUI owns the gallery and controls. UIKit collects coalesced finger and Pencil samples. Swift and C compute stroke coverage and region clipping. MetalKit uploads changed paint tiles and composites the sheet, user pigment and immutable print. A software path uses the same paint data. Previews render away from the stroke path.
+
+See [credits and provenance](CREDITS.md), the [earlier ten-reviewer report](REVIEW.md) and [verification record](VERIFY.md). Linux checks cover the engine, resources and project structure. Run **⌘U** in Xcode for the hosted and UI suites, or use `bash Scripts/check-mac.sh` to test both Simulator sizes. Apple compilation, visual behavior and real device performance still need verification.
