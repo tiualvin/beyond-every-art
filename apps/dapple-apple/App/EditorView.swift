@@ -9,6 +9,7 @@ typealias EditorFocusBinding = AccessibilityFocusState<EditorFocus?>.Binding
 struct EditorView: View {
     let studio: Studio
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.layoutDirection) private var direction
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var focus: EditorFocus?
@@ -16,53 +17,69 @@ struct EditorView: View {
     private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.16) }
 
     var body: some View {
-        GeometryReader { proxy in
-            let layout = EditorLayout(size: proxy.size, largeText: type >= .xxLarge)
-            ZStack(alignment: .topLeading) {
-                DrawingCanvas(
-                    studio: studio, layout: layout, dark: scheme == .dark, reduceMotion: reduceMotion,
-                    tools: studio.tools, needsFit: studio.needsFit
-                )
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .accessibilityHidden(studio.tools.tray != nil)
-                .transaction { $0.animation = nil }
+        // Read the safe insets before extending the drawing plane underneath
+        // them. Both geometry readers describe the current window, even in
+        // Split View. All transforms and touch coordinates use the inner one.
+        GeometryReader { safe in
+            let edges = safe.safeAreaInsets
+            let insets = EditorLayout.Insets(
+                top: edges.top, left: direction == .leftToRight ? edges.leading : edges.trailing,
+                bottom: edges.bottom, right: direction == .leftToRight ? edges.trailing : edges.leading)
+            GeometryReader { window in
+                editor(EditorLayout(size: window.size, insets: insets, largeText: type >= .xxLarge))
+            }
+            .ignoresSafeArea(.container, edges: .all)
+        }
+    }
 
-                if studio.tools.tray != nil {
-                    // Consume the whole dismissal tap. It never reaches UIKit.
+    private func editor(_ layout: EditorLayout) -> some View {
+        ZStack(alignment: .topLeading) {
+            DrawingCanvas(
+                studio: studio, layout: layout, dark: scheme == .dark, reduceMotion: reduceMotion,
+                tools: studio.tools, needsFit: studio.needsFit
+            )
+            .frame(width: layout.frame.width, height: layout.frame.height)
+            .accessibilityHidden(studio.tools.tray != nil)
+            .transaction { $0.animation = nil }
+
+            if studio.tools.tray != nil {
+                // Consume the whole dismissal tap. It never reaches UIKit.
+                Button(action: studio.dismissTray) {
                     Color.clear.contentShape(Rectangle())
-                        .onTapGesture { studio.dismissTray() }
-                        .accessibilityHidden(true)
-                        .transition(.identity)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close tool options")
+                .accessibilityHidden(true)
+                .transition(.identity)
+            }
 
-                controls(layout)
-                    .controlGlassGroup()
+            controls(layout)
+                .controlGlassGroup()
+        }
+        .buttonStyle(PressFeedback())
+        .foregroundStyle(.primary)
+        .tint(.primary)
+        .animation(motion, value: studio.tools.tray)
+        .animation(motion, value: studio.tools.hidden)
+        .animation(motion, value: studio.needsFit)
+        .onChange(of: studio.tools.hidden) { _, hidden in focus = hidden ? .show : .hide }
+        .onChange(of: studio.tools.tray) { old, next in
+            guard !studio.tools.hidden else { return }
+            switch next {
+            case .brushes: focus = .preview(studio.kit.brush)
+            case .adjust: focus = .size
+            case .move: focus = .center
+            case .color: focus = .palette
+            case nil: focus = old == .color ? .swatch : (old == .move ? .move : .brush)
             }
-            .buttonStyle(PressFeedback())
-            .foregroundStyle(.primary)
-            .tint(.primary)
-            .animation(motion, value: studio.tools.tray)
-            .animation(motion, value: studio.tools.hidden)
-            .animation(motion, value: studio.needsFit)
-            .onChange(of: studio.tools.hidden) { _, hidden in focus = hidden ? .show : .hide }
-            .onChange(of: studio.tools.tray) { old, next in
-                guard !studio.tools.hidden else { return }
-                switch next {
-                case .brushes: focus = .preview(studio.kit.brush)
-                case .adjust: focus = .size
-                case .move: focus = .center
-                case .color: focus = .palette
-                case nil: focus = old == .color ? .swatch : (old == .move ? .move : .brush)
-                }
-            }
-            .accessibilityAction(.escape) {
-                if studio.tools.tray != nil {
-                    studio.dismissTray()
-                } else if studio.tools.hidden {
-                    studio.showTools()
-                } else {
-                    studio.close()
-                }
+        }
+        .accessibilityAction(.escape) {
+            if studio.tools.tray != nil {
+                studio.dismissTray()
+            } else if studio.tools.hidden {
+                studio.showTools()
+            } else {
+                studio.close()
             }
         }
     }
@@ -86,7 +103,6 @@ struct EditorView: View {
                 .transition(.opacity)
             } else {
                 header(layout)
-                    .placed(in: layout.header)
                 if let tray = studio.tools.tray {
                     ToolTray(studio: studio, layout: layout, tray: tray, focus: $focus)
                         .placed(in: layout.tray)
@@ -110,59 +126,61 @@ struct EditorView: View {
         }
     }
 
+    @ViewBuilder
     private func header(_ layout: EditorLayout) -> some View {
-        HStack(spacing: 6) {
-            Button(action: studio.close) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 21, weight: .semibold))
-                    .frame(width: 48, height: 48).contentShape(Circle())
-            }
-            .controlSurface(Circle(), interactive: true)
-            .accessibilityLabel("Back to Library")
-            .accessibilityIdentifier("close-editor")
-            Spacer(minLength: 0)
-            if studio.hasSaveError {
-                SaveWarning(studio: studio)
-            } else {
-                HStack(spacing: 0) {
-                    paperMode(locked: false)
-                    paperMode(locked: true)
-                }
-                .controlSurface(Capsule())
-            }
-            Spacer(minLength: 0)
-            if studio.needsFit {
-                Button {
-                    studio.paper(.fit)
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "viewfinder").font(.system(size: 21, weight: .medium))
-                        if !layout.largeText { Text("Fit").font(.subheadline.weight(.semibold)) }
-                    }
-                    .frame(width: layout.largeText ? 48 : 70, height: 48).contentShape(Capsule())
-                }
-                .controlSurface(Capsule(), interactive: true)
-                .accessibilityLabel("Fit paper")
-                .accessibilityHint("Restore the whole page and keep tools visible.")
-                .accessibilityIdentifier("fit")
-                .transition(.opacity)
-            } else {
-                // Keep the lock control still when a pinch first reveals Fit.
-                Color.clear.frame(width: layout.largeText ? 48 : 70, height: 48)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            Button(action: studio.hideTools) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 20, weight: .semibold))
-                    .frame(width: 48, height: 48).contentShape(Circle())
-            }
-            .controlSurface(Circle(), interactive: true)
-            .accessibilityLabel("Hide tools")
-            .accessibilityHint("Keep the current view. Tap with two fingers to show tools.")
-            .accessibilityIdentifier("hide-tools")
-            .accessibilityFocused($focus, equals: .hide)
+        Button(action: studio.close) {
+            Label("Back to Library", systemImage: "chevron.left")
+                .labelStyle(.iconOnly)
+                .font(.system(size: 21, weight: .semibold))
+                .frame(width: 48, height: 48).contentShape(Circle())
         }
+        .controlSurface(Circle(), interactive: true)
+        .accessibilityIdentifier("close-editor")
+        .placed(in: layout.back)
+        if studio.hasSaveError {
+            SaveWarning(studio: studio)
+                .placed(in: layout.modes)
+        } else {
+            HStack(spacing: 0) {
+                paperMode(locked: false)
+                paperMode(locked: true)
+            }
+            .controlSurface(Capsule())
+            .placed(in: layout.modes)
+        }
+        let needsFit = studio.needsFit
+        Button {
+            studio.paper(needsFit ? .fit : .fill)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: needsFit ? "viewfinder" : "plus.magnifyingglass")
+                    .font(.system(size: 20, weight: .medium))
+                if layout.framing.width > 48 {
+                    Text(needsFit ? "Fit" : "Fill").font(.subheadline.weight(.semibold))
+                }
+            }
+            .frame(width: layout.framing.width, height: 48)
+            .contentShape(Capsule())
+        }
+        .controlSurface(Capsule(), interactive: true)
+        .accessibilityLabel(needsFit ? "Fit paper" : "Fill screen")
+        .accessibilityHint(
+            needsFit
+                ? "Restore the whole page and keep tools visible." : "Center and zoom the page to cover the window."
+        )
+        .accessibilityIdentifier(needsFit ? "fit" : "fill-screen")
+        .placed(in: layout.framing)
+        Button(action: studio.hideTools) {
+            Label("Hide tools", systemImage: "arrow.up.left.and.arrow.down.right")
+                .labelStyle(.iconOnly)
+                .font(.system(size: 20, weight: .semibold))
+                .frame(width: 48, height: 48).contentShape(Circle())
+        }
+        .controlSurface(Circle(), interactive: true)
+        .accessibilityHint("Draw full screen at the current zoom. Tap with two fingers to show tools.")
+        .accessibilityIdentifier("hide-tools")
+        .accessibilityFocused($focus, equals: .hide)
+        .placed(in: layout.hide)
     }
 
     private func paperMode(locked: Bool) -> some View {

@@ -1,5 +1,8 @@
 import Foundation
 import XCTest
+#if canImport(UIKit)
+    import UIKit
+#endif
 @testable import Dapple
 
 /// Use the same observable controller, disk writer and cover refresh as the
@@ -28,6 +31,53 @@ final class StudioTests: XCTestCase {
                 store: PageWriter(store), replayCache: nil, recovery: document.recovery,
                 kit: kit, art: art, cover: cover, painting: page, gpu: nil))
     }
+
+    #if canImport(UIKit)
+        @MainActor
+        func testSoftwareFillHasNoGapWithToolsVisible() throws {
+            let studio = try launch()
+            studio.open()
+            XCTAssertNil(studio.gpu)
+            let layouts = [
+                EditorLayout(size: CGSize(width: 390, height: 844), insets: .init(top: 47, bottom: 34)),
+                EditorLayout(size: CGSize(width: 1194, height: 834), insets: .init(top: 24, bottom: 20)),
+            ]
+            for layout in layouts {
+                let view = PaperView(studio: studio, layout: layout, dark: true)
+                view.perform(.fill)
+                XCTAssertEqual(view.input.pose, layout.filled)
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                format.opaque = true
+                let renderer = UIGraphicsImageRenderer(size: layout.frame.size, format: format)
+                let visible = renderer.image { _ in view.draw(view.bounds) }
+                let first = try XCTUnwrap(visible.pngData())
+                studio.hideTools()
+                let hidden = renderer.image { _ in view.draw(view.bounds) }
+                let second = try XCTUnwrap(hidden.pngData())
+                XCTAssertTrue(first == second, "Toggling tools cropped the software drawing surface")
+                // Every full-bleed corner is inside the page's cream margin.
+                let cg = try XCTUnwrap(visible.cgImage)
+                for x in [0, cg.width - 1] {
+                    for y in [0, cg.height - 1] {
+                        let rect = CGRect(x: CGFloat(x), y: CGFloat(y), width: 1, height: 1)
+                        let pixel = try XCTUnwrap(cg.cropping(to: rect))
+                        var rgba = [UInt8](repeating: 0, count: 4)
+                        try rgba.withUnsafeMutableBytes { raw in
+                            let ctx = try XCTUnwrap(
+                                CGContext(
+                                    data: raw.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                    bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                            ctx.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                        }
+                        XCTAssertGreaterThan(rgba[0], 220)
+                    }
+                }
+                studio.showTools()
+            }
+        }
+    #endif
 
     @MainActor
     private func settle(_ studio: Studio) async throws {

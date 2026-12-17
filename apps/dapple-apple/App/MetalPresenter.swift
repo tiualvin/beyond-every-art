@@ -61,14 +61,11 @@ final class PaperGPU {
         let viewport: SIMD4<Float>
         let pose: SIMD4<Float>
         let desk: SIMD4<Float>
-        let clip: SIMD4<Float>
         let sheet: SIMD4<Float>
 
         init(
-            size: CGSize, transform: PaperPose, scale: CGFloat, dark: Bool, starter: Bool, workspace: CGRect? = nil
+            size: CGSize, transform: PaperPose, scale: CGFloat, dark: Bool, starter: Bool
         ) {
-            let area = workspace ?? CGRect(origin: .zero, size: size)
-            clip = SIMD4(Float(area.minX), Float(area.minY), Float(area.maxX), Float(area.maxY))
             viewport = SIMD4(
                 Float(size.width), Float(size.height), Float(transform.center.x), Float(transform.center.y))
             pose = SIMD4(
@@ -177,7 +174,7 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
         let scene = PaperGPU.Scene(
             size: view.bounds.size, transform: host.input.pose,
             scale: view.drawableSize.width / view.bounds.width, dark: host.dark,
-            starter: page.document.starter, workspace: host.paintingBounds)
+            starter: page.document.starter)
         let uploaded: Bool
         do {
             command.label = "Dapple • display paper"

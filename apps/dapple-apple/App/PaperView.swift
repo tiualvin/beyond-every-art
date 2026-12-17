@@ -40,7 +40,6 @@ final class PaperView: UIView {
     private var paused = false
     private var lastTools: ToolState?
     private var lastFit: Bool?
-    var paintingBounds: CGRect { input.layout.paintingBounds(hidden: studio.tools.hidden) }
     var displayActive: Bool {
         !paused && window?.windowScene?.activationState == .foregroundActive
             && UIApplication.shared.applicationState == .active
@@ -141,17 +140,19 @@ final class PaperView: UIView {
             UIAccessibilityCustomAction(name: "Show brush options", target: self, selector: #selector(brushes)))
         if needsFit {
             actions.append(UIAccessibilityCustomAction(name: "Fit paper", target: self, selector: #selector(fit)))
+        } else {
+            actions.append(
+                UIAccessibilityCustomAction(name: "Fill screen", target: self, selector: #selector(fill)))
         }
         accessibilityCustomActions = actions
     }
 
     func configure(layout: EditorLayout, dark: Bool, reduceMotion: Bool, tools: ToolState, needsFit: Bool) {
         self.reduceMotion = reduceMotion
-        let changedBounds = lastTools?.hidden != tools.hidden
         updateAccessibility(tools: tools, needsFit: needsFit)
         // Tool selection, opacity and palette state belong to the chrome.
         // They should not consume a drawable or restart a gesture.
-        guard changedBounds || input.layout != layout || dark != self.dark || (reduceMotion && trajectory != nil)
+        guard input.layout != layout || dark != self.dark || (reduceMotion && trajectory != nil)
         else { return }
         if reduceMotion, let trajectory {
             stopMotion()
@@ -220,7 +221,6 @@ final class PaperView: UIView {
         context.fill(bounds)
         let pose = input.pose
         context.saveGState()
-        context.clip(to: paintingBounds)
         context.translateBy(x: pose.center.x, y: pose.center.y)
         context.rotate(by: pose.angle)
         context.scaleBy(x: pose.scale, y: pose.scale)
@@ -250,6 +250,11 @@ final class PaperView: UIView {
 
     @objc private func fit() -> Bool {
         studio.paper(.fit)
+        return true
+    }
+
+    @objc private func fill() -> Bool {
+        studio.paper(.fill)
         return true
     }
 

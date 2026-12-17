@@ -4,22 +4,33 @@ extension CGRect {
     var center: CGPoint { CGPoint(x: midX, y: midY) }
 }
 
-/// Coordinates are relative to the safe area presented by the root GeometryReader.
-/// Reserve the largest tray once. No tray/selection/focus state is a layout input.
+/// The canvas always occupies the window. The safe area positions controls.
+/// Only Fit reserves an open tray. Nothing clips the renderer to that rectangle.
 struct EditorLayout: Equatable {
+    struct Insets: Equatable {
+        var top: CGFloat = 0
+        var left: CGFloat = 0
+        var bottom: CGFloat = 0
+        var right: CGFloat = 0
+    }
+
     let frame: CGRect
+    let safeArea: CGRect
     let side: Bool
     let largeText: Bool
-    let workspace: CGRect
+    let fitBounds: CGRect
     let header: CGRect
     let tray: CGRect
     let quickTools: CGRect
     let history: CGRect
     let showTools: CGRect
 
-    init(size: CGSize, largeText: Bool = false) {
+    init(size: CGSize, insets: Insets = Insets(), largeText: Bool = false) {
         frame = CGRect(origin: .zero, size: size)
-        let width = size.width, height = size.height
+        let left = max(0, insets.left), topInset = max(0, insets.top)
+        let width = max(0, size.width - left - max(0, insets.right))
+        let height = max(0, size.height - topInset - max(0, insets.bottom))
+        safeArea = CGRect(x: left, y: topInset, width: width, height: height)
         let wide = width >= 900
         side = width > height && width >= 480
         self.largeText = largeText
@@ -30,12 +41,12 @@ struct EditorLayout: Equatable {
         let gap: CGFloat = width >= 360 ? 12 : 8
         let availableWidth = max(0, width - 2 * outside)
         let column = side ? min(max(304, floor(width * 0.36)), 456) : min(availableWidth, 476)
-        let anchorX = side ? width - outside - column : (width - column) / 2
+        let anchorX = left + (side ? width - outside - column : (width - column) / 2)
         let headerWidth = side ? column : min(availableWidth, 760)
         header = CGRect(
-            x: side ? anchorX : (width - headerWidth) / 2,
-            y: top, width: headerWidth, height: 48)
-        let rowY = height - bottom - buttonHeight
+            x: side ? anchorX : left + (width - headerWidth) / 2,
+            y: topInset + top, width: headerWidth, height: 48)
+        let rowY = safeArea.maxY - bottom - buttonHeight
         let rowWidth = max(0, column - gap)
         let historyWidth = min(144, max(88, floor(rowWidth / 3)))
         let needsStack = rowWidth - historyWidth < 176
@@ -46,7 +57,7 @@ struct EditorLayout: Equatable {
             y: needsStack ? rowY - buttonHeight - 4 : rowY,
             width: historyWidth, height: buttonHeight)
         showTools = CGRect(
-            x: width - outside - buttonHeight, y: rowY,
+            x: safeArea.maxX - outside - buttonHeight, y: rowY,
             width: buttonHeight, height: buttonHeight)
         let preferred: CGFloat
         if largeText {
@@ -58,21 +69,51 @@ struct EditorLayout: Equatable {
         }
         let trayHeight = min(
             preferred + (needsStack ? buttonHeight + 4 : 0),
-            max(buttonHeight, height - bottom - header.maxY - 6))
-        tray = CGRect(x: anchorX, y: height - bottom - trayHeight, width: column, height: trayHeight)
+            max(buttonHeight, safeArea.maxY - bottom - header.maxY - 6))
+        tray = CGRect(x: anchorX, y: safeArea.maxY - bottom - trayHeight, width: column, height: trayHeight)
         if side {
-            workspace = CGRect(x: 0, y: 0, width: max(1, anchorX - 6), height: height)
+            fitBounds = CGRect(x: left, y: topInset, width: max(1, anchorX - left - 6), height: height)
         } else {
-            workspace = CGRect(x: 0, y: header.maxY, width: width, height: max(1, tray.minY - header.maxY))
+            fitBounds = CGRect(x: left, y: header.maxY, width: width, height: max(1, tray.minY - header.maxY))
         }
     }
 
     var controlsHeight: CGFloat { tray.maxY - min(history.minY, quickTools.minY) }
     var contentHeight: CGFloat { max(0, tray.height - controlsHeight - 4) }
-    var fitted: PaperPose { PaperPose.fit(in: workspace) }
+    var fitted: PaperPose { PaperPose.fit(in: fitBounds) }
     var minimumScale: CGFloat { min(0.4, fitted.scale) }
-    var usable: Bool { workspace.width > 1 && workspace.height > 1 && frame.width > 1 && frame.height > 1 }
-    func paintingBounds(hidden: Bool) -> CGRect { hidden ? frame : workspace }
+    var usable: Bool { fitBounds.width > 1 && fitBounds.height > 1 && safeArea.width > 1 && safeArea.height > 1 }
+
+    var back: CGRect { CGRect(x: header.minX, y: header.minY, width: 48, height: 48) }
+    var hide: CGRect { CGRect(x: header.maxX - 48, y: header.minY, width: 48, height: 48) }
+    var framing: CGRect {
+        let width: CGFloat = largeText || header.width < 288 ? 48 : 70
+        return CGRect(x: hide.minX - 6 - width, y: header.minY, width: width, height: 48)
+    }
+    var modes: CGRect {
+        CGRect(x: (back.maxX + framing.minX - 98) * 0.5, y: header.minY, width: 98, height: 48)
+    }
+
+    /// Protect even disabled buttons from passing through to UIKit. The empty
+    /// space beside and between controls is still canvas, including the area
+    /// occupied by a closed tray. A stroke already underway can cross an edge.
+    func acceptsContact(at point: CGPoint, tools: ToolState) -> Bool {
+        guard frame.contains(point), tools.tray == nil else { return false }
+        if tools.hidden { return !showTools.contains(point) }
+        if quickTools.contains(point) || history.contains(point) { return false }
+        guard header.contains(point) else { return true }
+        return !back.contains(point) && !modes.contains(point) && !framing.contains(point) && !hide.contains(point)
+    }
+
+    /// Aspect-fill, never stretch. The extra point hides the antialiased paper
+    /// boundary. On matching aspect ratios, cover the rounded corners too.
+    var filled: PaperPose {
+        let paper = BakeryNap.paper
+        let w = frame.width + 2, h = frame.height + 2
+        let edges = max(w / paper.width, h / paper.height)
+        let corners = min(w / (paper.width - 2 * BakeryNap.corner), h / (paper.height - 2 * BakeryNap.corner))
+        return PaperPose(center: frame.center, scale: max(edges, corners), angle: 0)
+    }
 }
 
 struct PaperPose: Equatable {
@@ -118,7 +159,7 @@ struct PaperPose: Equatable {
         minimum: CGFloat = 0.4
     ) -> PaperPose {
         var result = self
-        result.scale = min(4, max(min(scale, minimum), scale * factor))
+        result.scale = min(max(4, scale), max(min(scale, minimum), scale * factor))
         result.angle = angle + turn
         let point = result.screen(paper(anchor))
         result.center.x += target.x - point.x
@@ -141,13 +182,14 @@ struct PaperPose: Equatable {
             turn: distinct ? atan2(x * v - y * u, x * u + y * v) : 0, minimum: minimum)
     }
 
-    /// On rotation retain the paper point at the workspace center, and its
+    /// On rotation retain the paper point at the Fit center, and its
     /// magnification relative to Fit. A fitted sheet remains fitted.
     func resized(from old: EditorLayout, to new: EditorLayout) -> PaperPose {
         guard new.usable else { return self }
         guard old.usable, differs(from: old.fitted) else { return new.fitted }
+        if !differs(from: old.filled) { return new.filled }
         return transformed(
-            anchor: old.workspace.center, to: new.workspace.center,
+            anchor: old.fitBounds.center, to: new.fitBounds.center,
             factor: new.fitted.scale / old.fitted.scale, turn: 0, minimum: new.minimumScale)
     }
 

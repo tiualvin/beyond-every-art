@@ -176,8 +176,8 @@ final class DappleUITests: XCTestCase {
         tap("redo")
     }
 
-    /// The fitted portrait paper is anchored to the reserved workspace. Infer
-    /// the two printed awning centers from the visible chrome in screen points.
+    /// Infer the printed awning centers from the actual safe-area header and
+    /// expanded tray. The full window and the fitted art have different bounds.
     func testClippedAwningAndColorAfterEraser() throws {
         app.launch()
         tap("open-bakery")
@@ -194,8 +194,9 @@ final class DappleUITests: XCTestCase {
         let frame = paper.frame
         XCTAssertGreaterThan(frame.height, frame.width)
         let top = find("close-editor").frame.maxY
-        let tray: CGFloat = frame.height > 880 ? 196 : (frame.height > 630 ? 172 : 154)
-        let bottom = find("undo").frame.maxY - tray
+        tap("tool-brush")
+        let bottom = find("brush-ink").frame.minY
+        tap("close-tray")
         let height = bottom - top
         let angle: CGFloat = -.pi / 63
         let c = cos(angle), s = sin(angle)
@@ -233,6 +234,61 @@ final class DappleUITests: XCTestCase {
         first.press(forDuration: 0.05, thenDragTo: neighbor)
         waitUntilEnabled("undo")
         XCTAssertNotEqual(try sample(neighbor), original)
+    }
+
+    func testFillDrawAboveControlsAndRestoreFit() throws {
+        app.launch()
+        tap("open-bakery")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let paper = find("paper")
+            let frame = paper.frame
+            let window = app.windows.firstMatch.frame
+            XCTAssertEqual(frame.minX, window.minX, accuracy: 1)
+            XCTAssertEqual(frame.minY, window.minY, accuracy: 1)
+            XCTAssertEqual(frame.maxX, window.maxX, accuracy: 1)
+            XCTAssertEqual(frame.maxY, window.maxY, accuracy: 1)
+            let whole = try paperPixels()
+            tap("fill-screen")
+            XCTAssertTrue(find("fit").isHittable)
+            XCTAssertNotEqual(try paperPixels(), whole)
+            XCTAssertFalse(find("undo").isEnabled)
+
+            let brush = find("tool-brush").frame
+            let swatch = find("color").frame
+            let y = brush.minY - 36
+            func point(_ x: CGFloat) -> XCUICoordinate {
+                paper.coordinate(
+                    withNormalizedOffset: CGVector(
+                        dx: (x - frame.minX) / frame.width, dy: (y - frame.minY) / frame.height))
+            }
+            let start = point(brush.midX), end = point(swatch.midX)
+            func band() throws -> Data {
+                let image = try XCTUnwrap(app.screenshot().image.cgImage)
+                let density = CGFloat(image.width) / app.frame.width
+                let rect = CGRect(
+                    x: (brush.midX - app.frame.minX) * density, y: (y - app.frame.minY - 8) * density,
+                    width: (swatch.midX - brush.midX) * density, height: 16 * density)
+                let strip = try XCTUnwrap(image.cropping(to: rect.integral))
+                return try XCTUnwrap(UIImage(cgImage: strip).pngData())
+            }
+            let blank = try band()
+            start.press(forDuration: 0.08, thenDragTo: end)
+            waitUntilEnabled("undo")
+            XCTAssertNotEqual(try band(), blank, "The former gap did not receive visible ink")
+            let filled = try paperPixels()
+            record(orientation == .portrait ? "13 Full portrait" : "14 Full landscape")
+            tap("hide-tools")
+            XCTAssertTrue(find("show-tools").isHittable)
+            XCTAssertEqual(try paperPixels(), filled, "Hiding tools moved the artwork")
+            tap("show-tools")
+            XCTAssertEqual(try paperPixels(), filled)
+            tap("undo")
+            XCTAssertEqual(try band(), blank)
+            tap("fit")
+            XCTAssertTrue(find("fill-screen").isHittable)
+            XCTAssertEqual(try paperPixels(), whole)
+        }
     }
 
     func testMovementFocusRotationAndCleanDismissal() {

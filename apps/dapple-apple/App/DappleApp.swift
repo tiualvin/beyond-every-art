@@ -78,6 +78,10 @@ private struct BookContent: View {
                     .transition(.opacity)
             }
         }
+        // Keep the window geometry stable when hiding and revealing tools.
+        // iPad windowing and the system retain control of mandatory overlays.
+        .statusBarHidden(studio.editing)
+        .persistentSystemOverlays(studio.editing ? .hidden : .automatic)
         .disabled(studio.busy || studio.closing)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: studio.editing)
         .overlay {

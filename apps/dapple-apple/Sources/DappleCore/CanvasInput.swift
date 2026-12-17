@@ -55,11 +55,12 @@ final class CanvasInput {
     }
 
     func target(_ command: PaperCommand) -> PaperPose {
-        let pivot = layout.workspace.center
+        let pivot = layout.fitBounds.center
         var factor: CGFloat = 1, turn: CGFloat = 0
         switch command {
         case .fit: return layout.fitted
-        case .straighten: return .fit(in: layout.workspace, angle: 0)
+        case .fill: return layout.filled
+        case .straighten: return .fit(in: layout.fitBounds, angle: 0)
         case .zoomIn: factor = 1.25
         case .zoomOut: factor = 0.8
         case .rotateLeft: turn = -.pi / 12
@@ -88,7 +89,7 @@ final class CanvasInput {
     }
 
     func begin(_ contact: Contact, tools: ToolState, kit: BrushKit) {
-        guard tools.tray == nil else { return }
+        guard layout.acceptsContact(at: contact.point, tools: tools) else { return }
         // Pencil takes priority over an incidental palm. Its other contacts
         // cannot turn an in-flight Pencil stroke into a pinch.
         if contacts.values.contains(where: \.pencil) { return }
@@ -117,9 +118,7 @@ final class CanvasInput {
         }
         guard !trackingPair else { mode = .blocked; return }
         let p = pose.paper(contact.point)
-        if tools.selected == .move || !BakeryNap.paper.contains(p)
-            || !layout.paintingBounds(hidden: tools.hidden).contains(contact.point)
-        {
+        if tools.selected == .move || !BakeryNap.paper.contains(p) {
             mode = locked ? .blocked : .drag(contact, pose)
             return
         }

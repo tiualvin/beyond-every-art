@@ -3,7 +3,7 @@ import Foundation
 enum Tool: String, CaseIterable { case brush = "Brush", move = "Move", erase = "Erase" }
 enum Tray: Equatable { case brushes, adjust, move, color }
 enum Activation { case tap, hold, options }
-enum PaperCommand { case fit, straighten, zoomIn, zoomOut, rotateLeft, rotateRight }
+enum PaperCommand { case fit, fill, straighten, zoomIn, zoomOut, rotateLeft, rotateRight }
 
 struct ToolState: Equatable {
     private(set) var selected: Tool = .brush
