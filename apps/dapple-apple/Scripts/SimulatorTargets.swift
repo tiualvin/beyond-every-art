@@ -31,7 +31,9 @@ for (runtime, devices) in list.devices {
         let kind: String, score: Int
         if model.contains("iphone") {
             kind = "phone"
-            if model.contains("se-") || model.contains("se (") {
+            if model.contains("16e") {
+                score = -1
+            } else if model.contains("se-") || model.contains("se (") {
                 score = 0
             } else if model.contains("mini") {
                 score = 1

@@ -37,13 +37,17 @@ while IFS=$'\t' read -r kind identifier version name; do
         testLibraryPaintHistoryAndColdResume testMovementFocusRotationAndCleanDismissal \
         testClippedAwningAndColorAfterEraser testLargeTypeDarkControls \
         testFillDrawAboveControlsAndRestoreFit testSoftwareFillHasNoGapWithToolsVisible \
-        testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits; do
+        testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
+        testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
+        testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
+        testSettingsFixedModePaletteAndLandscape testSimulatedUnlocksSkipFailInterruptCompleteAndRelaunch; do
         if ! grep -Ei "$test.*passed" "$work/$kind.log" >/dev/null; then
             echo "$kind has no recorded pass for $test. Inspect its .xcresult report." >&2
             failed=1
         fi
     done
-    for test in testCompositeMatchesCPUAfterDirtyUploadEraseAndUndo testTiltedFitZoomAndEdgeToEdgeFill; do
+    for test in testCompositeMatchesCPUAfterDirtyUploadEraseAndUndo testTiltedFitZoomAndEdgeToEdgeFill \
+        testVectorPrintAndThemedDeskMatchCPU; do
         if grep -Ei "$test.*skipped" "$work/$kind.log" >/dev/null; then
             echo "$kind skipped $test. Metal validation is outstanding." >&2
             failed=1
