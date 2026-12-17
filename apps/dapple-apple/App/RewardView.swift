@@ -6,6 +6,7 @@ struct RewardView: View {
     let shelf: Bookshelf
     @State private var simulation: RewardSimulation
     @Environment(\.scenePhase) private var scene
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dappleTheme) private var theme
     @AccessibilityFocusState private var messageFocus: Bool
 
@@ -109,12 +110,14 @@ struct RewardView: View {
         switch simulation.phase {
         case .playing(let attempt):
             primary("Complete test ad", id: "complete-ad") { finish(.complete, attempt: attempt) }
-            Button("Skip") { finish(.skip, attempt: attempt) }
-                .frame(minWidth: 66, minHeight: 44)
-                .accessibilityIdentifier("skip-ad")
-            Button("Simulate error") { finish(.error, attempt: attempt) }
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("fail-ad")
+            let layout =
+                type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                SecondaryAction(title: "Skip") { finish(.skip, attempt: attempt) }
+                    .accessibilityIdentifier("skip-ad")
+                SecondaryAction(title: "Simulate error") { finish(.error, attempt: attempt) }
+                    .accessibilityIdentifier("fail-ad")
+            }
         case .unlocked:
             if page {
                 primary("Open Moonrise Cove", id: "open-reward") {
@@ -134,8 +137,7 @@ struct RewardView: View {
                 guard shelf.offersTestAds, scene == .active else { return }
                 simulation.start()
             }
-            Button(page ? "Back to Library" : "Back to Settings", action: close)
-                .frame(minHeight: 44)
+            SecondaryAction(title: page ? "Back to Library" : "Back to Settings", action: close)
         }
     }
 

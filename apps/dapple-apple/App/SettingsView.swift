@@ -283,7 +283,7 @@ private struct PaletteChoices: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("starting-palette-\(index)")
                 }
-                Button("Done") { dismiss() }.frame(minHeight: 44)
+                SecondaryAction(title: "Done") { dismiss() }
             }
             .padding(20)
         }

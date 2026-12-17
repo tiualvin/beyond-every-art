@@ -143,9 +143,9 @@ private struct GalleryView: View {
                     Text(emptyMessage)
                 } actions: {
                     if !selection.query.isEmpty || selection.filter != selection.choices.first {
-                        Button("Reset filters") { shelf.selection.resetSearch() }.frame(minHeight: 48)
+                        SecondaryAction(title: "Reset filters") { shelf.selection.resetSearch() }
                     } else {
-                        Button("Browse Library") { shelf.selection.select(.library) }.frame(minHeight: 48)
+                        SecondaryAction(title: "Browse Library") { shelf.selection.select(.library) }
                     }
                 }
                 .frame(maxWidth: .infinity)

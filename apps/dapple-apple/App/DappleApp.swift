@@ -27,11 +27,10 @@ struct BookRoot: View {
                 } description: {
                     Text("Check the available storage on this device. Your existing files are unchanged.")
                 } actions: {
-                    Button("Try again") {
+                    SecondaryAction(title: "Try again") {
                         failed = false
                         attempt += 1
                     }
-                    .frame(minHeight: 48)
                     .accessibilityIdentifier("retry-open")
                 }
             } else {
@@ -233,8 +232,7 @@ private struct RecoveryView: View {
                 }
                 .buttonStyle(PressFeedback())
                 .accessibilityIdentifier("accept-recovery")
-                Button("Return to Library", action: cancel)
-                    .frame(minHeight: 48)
+                SecondaryAction(title: "Return to Library", action: cancel)
                     .accessibilityIdentifier("cancel-recovery")
             }
             .multilineTextAlignment(.center)

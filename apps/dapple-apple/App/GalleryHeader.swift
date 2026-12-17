@@ -38,6 +38,7 @@ struct GalleryHeader: View {
             Image(systemName: "magnifyingglass").font(.body.weight(.medium))
             TextField("Search drawings", text: $shelf.selection.query)
                 .textFieldStyle(.plain)
+                .frame(minHeight: 44)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -50,7 +51,7 @@ struct GalleryHeader: View {
                     focused = false
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .frame(width: 44, height: 44)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")

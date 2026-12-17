@@ -104,3 +104,26 @@ extension View {
         frame(width: rect.width, height: rect.height).position(x: rect.midX, y: rect.midY)
     }
 }
+
+/// Put the minimum size and hit shape on the label itself so the button
+/// receives taps anywhere in its visible row, including the padding.
+struct SecondaryAction: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.dappleTheme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(.medium))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(theme.accent)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .frame(minWidth: 48, maxWidth: .infinity, minHeight: 48)
+                .background(theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 22))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressFeedback())
+    }
+}
