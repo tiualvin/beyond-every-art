@@ -35,14 +35,14 @@ final class PaperGPU {
         descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
         pipeline = try gpu.makeRenderPipelineState(descriptor: descriptor)
 
-        let width = BakeryNap.width, height = BakeryNap.height
+        let width = artwork.artwork.pixelWidth, height = artwork.artwork.pixelHeight
         let texture = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba8Unorm,
             width: width, height: height, mipmapped: false)
         texture.usage = .shaderRead
         texture.storageMode = .shared
         guard let art = gpu.makeTexture(descriptor: texture) else { throw Failure.unavailable }
-        art.label = "Bakery Nap • starter RGB, ink alpha"
+        art.label = "\(artwork.artwork.title) • printed artwork"
         artwork.rgba.withUnsafeBytes { bytes in
             if let base = bytes.baseAddress {
                 art.replace(
@@ -64,16 +64,24 @@ final class PaperGPU {
         let sheet: SIMD4<Float>
 
         init(
-            size: CGSize, transform: PaperPose, scale: CGFloat, dark: Bool, starter: Bool
+            size: CGSize, transform: PaperPose, scale: CGFloat, dark: Bool, starter: Bool,
+            lineDrawing: Bool = false, deskColor: UInt32? = nil
         ) {
             viewport = SIMD4(
                 Float(size.width), Float(size.height), Float(transform.center.x), Float(transform.center.y))
             pose = SIMD4(
-                Float(cos(transform.angle)), Float(sin(transform.angle)), Float(transform.scale), starter ? 1 : 0)
-            desk = dark ? SIMD4(0.067, 0.067, 0.074, Float(scale)) : SIMD4(1, 1, 1, Float(scale))
+                Float(cos(transform.angle)), Float(sin(transform.angle)), Float(transform.scale),
+                lineDrawing ? 2 : (starter ? 1 : 0))
+            if let rgb = deskColor {
+                desk = SIMD4(
+                    Float((rgb >> 16) & 255) / 255, Float((rgb >> 8) & 255) / 255,
+                    Float(rgb & 255) / 255, Float(scale))
+            } else {
+                desk = dark ? SIMD4(0.067, 0.067, 0.074, Float(scale)) : SIMD4(1, 1, 1, Float(scale))
+            }
             sheet = SIMD4(
-                Float(BakeryNap.paper.width), Float(BakeryNap.paper.height), Float(BakeryNap.scale),
-                Float(BakeryNap.corner))
+                Float(transform.sheet.width), Float(transform.sheet.height), Float(Artwork.scale),
+                Float(Artwork.corner))
         }
     }
 
@@ -174,7 +182,8 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
         let scene = PaperGPU.Scene(
             size: view.bounds.size, transform: host.input.pose,
             scale: view.drawableSize.width / view.bounds.width, dark: host.dark,
-            starter: page.document.starter)
+            starter: page.document.starter, lineDrawing: page.surface.guide.artwork.kind == .drawing,
+            deskColor: host.deskColor)
         let uploaded: Bool
         do {
             command.label = "Dapple • display paper"

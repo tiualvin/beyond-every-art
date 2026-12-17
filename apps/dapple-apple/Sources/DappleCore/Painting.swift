@@ -5,25 +5,28 @@ struct Drawing: Equatable {
     private(set) var strokes: [Stroke]
     private(set) var cursor: Int
     var starter: Bool
+    var finished: Bool
     var canUndo: Bool { cursor > 0 }
     var canRedo: Bool { cursor < strokes.count }
-    var started: Bool { !strokes.isEmpty || !starter }
+    var started: Bool { !strokes.isEmpty }
 
-    init(strokes: [Stroke] = [], cursor: Int = 0, starter: Bool = true) {
+    init(strokes: [Stroke] = [], cursor: Int = 0, starter: Bool = true, finished: Bool = false) {
         precondition((0...strokes.count).contains(cursor))
         self.strokes = strokes
         self.cursor = cursor
         self.starter = starter
+        self.finished = finished
     }
 
     mutating func record(_ stroke: Stroke) {
         if canRedo { strokes.removeSubrange(cursor...) }
+        finished = false
         strokes.append(stroke)
         cursor += 1
     }
 
-    mutating func undo() { if canUndo { cursor -= 1 } }
-    mutating func redo() { if canRedo { cursor += 1 } }
+    mutating func undo() { if canUndo { cursor -= 1; finished = false } }
+    mutating func redo() { if canRedo { cursor += 1; finished = false } }
 }
 
 /// Only committed marks reach the document. The transient surface can always
@@ -90,6 +93,7 @@ final class Painting {
     func setStarter(_ visible: Bool) {
         cancel()
         document.starter = visible
+        document.finished = false
     }
 
     @discardableResult

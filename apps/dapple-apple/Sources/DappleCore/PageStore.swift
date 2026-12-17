@@ -35,24 +35,29 @@ final class PageStore {
         let entries: [Entry]
         let cursor: Int
         let starter: Bool
+        let finished: Bool?
         let checksum: UInt64
 
-        init(entries: [Entry], drawing: Drawing) {
-            header = Header(format: 1, page: BakeryNap.id, guide: BakeryNap.guideVersion)
+        init(entries: [Entry], drawing: Drawing, artwork: Artwork) {
+            header = Header(format: 2, page: artwork.id, guide: artwork.guideVersion)
             self.entries = entries
             cursor = drawing.cursor
             starter = drawing.starter
-            checksum = Self.digest(entries, cursor: drawing.cursor, starter: drawing.starter)
+            finished = drawing.finished
+            checksum = Self.digest(
+                entries, cursor: drawing.cursor, starter: drawing.starter, finished: drawing.finished)
         }
 
         /// Cover the history order, redo cursor and starter switch, including
         /// damage that still parses as plausible JSON. Use a fixed byte order
         /// independent of Foundation's whitespace and escaping choices.
-        private static func digest(_ entries: [Entry], cursor: Int, starter: Bool) -> UInt64 {
+        private static func digest(_ entries: [Entry], cursor: Int, starter: Bool, finished: Bool?) -> UInt64 {
             var data = Data(capacity: 9 + 24 * entries.count)
             var offset = UInt64(cursor).littleEndian
             withUnsafeBytes(of: &offset) { data.append(contentsOf: $0) }
             data.append(starter ? 1 : 0)
+            // An absent completion flag has exactly the native v1 digest.
+            if let finished { data.append(finished ? 1 : 0) }
             for entry in entries {
                 var uuid = entry.id.uuid
                 var hash = entry.checksum.littleEndian
@@ -64,11 +69,14 @@ final class PageStore {
 
         var valid: Bool {
             (0...entries.count).contains(cursor)
-                && checksum == Self.digest(entries, cursor: cursor, starter: starter)
+                && ((header.format == 1 && finished == nil) || (header.format == 2 && finished != nil))
+                && checksum == Self.digest(entries, cursor: cursor, starter: starter, finished: finished)
         }
     }
 
     private struct Container: Decodable {
+        let page: String
+        let guide: String
         private enum Keys: String, CodingKey { case header, version, format }
         private enum Fields: String, CodingKey { case page, guide, format, version }
 
@@ -78,10 +86,12 @@ final class PageStore {
                 let header = try? body.nestedContainer(keyedBy: Fields.self, forKey: .header),
                 !header.contains(.version), let format = try? header.decode(Int.self, forKey: .format)
             else { throw PageStoreError.incompatiblePage }
-            guard format == 1 else { throw PageStoreError.newerFormat }
-            guard (try? header.decode(String.self, forKey: .page)) == BakeryNap.id,
-                (try? header.decode(String.self, forKey: .guide)) == BakeryNap.guideVersion
+            guard format == 1 || format == 2 else { throw PageStoreError.newerFormat }
+            guard let page = try? header.decode(String.self, forKey: .page),
+                let guide = try? header.decode(String.self, forKey: .guide)
             else { throw PageStoreError.incompatiblePage }
+            self.page = page
+            self.guide = guide
         }
     }
 
@@ -90,11 +100,10 @@ final class PageStore {
     private let guide: RegionGuide
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
-    private var directory: URL { root.appendingPathComponent(BakeryNap.id, isDirectory: true) }
+    private var directory: URL { root.appendingPathComponent(guide.artwork.id, isDirectory: true) }
     private var current: URL { directory.appendingPathComponent("page.json") }
     private var previous: URL { directory.appendingPathComponent("previous.json") }
     private var marks: URL { directory.appendingPathComponent("marks", isDirectory: true) }
-    private var tools: URL { root.appendingPathComponent("tools-v1.json") }
     private var entries: [UUID: Entry] = [:]
     private var currentBytes: Data?
     private var previousBytes: Data?
@@ -122,12 +131,16 @@ final class PageStore {
         { return nil }
     }
 
-    private func decodeIndex(_ bytes: Data?) throws -> Index? {
+    private static func decodeIndex(_ bytes: Data?, for artwork: Artwork) throws -> Index? {
         guard let bytes else { return nil }
+        let decoder = JSONDecoder()
         // Validate the identity without relying on the shape of the payload.
         // An unfamiliar envelope must not be replaced by a familiar backup.
         do {
-            _ = try decoder.decode(Container.self, from: bytes)
+            let identity = try decoder.decode(Container.self, from: bytes)
+            guard identity.page == artwork.id, identity.guide == artwork.guideVersion else {
+                throw PageStoreError.incompatiblePage
+            }
         } catch let error as PageStoreError {
             throw error
         } catch {
@@ -137,7 +150,36 @@ final class PageStore {
             return nil
         }
         guard let index = try? decoder.decode(Index.self, from: bytes) else { return nil }
+        guard artwork.hasStarter || !index.starter else { throw PageStoreError.incompatiblePage }
         return index.valid ? index : nil
+    }
+
+    /// Read only the small index on Library entry. A damaged page offers
+    /// recovery on open without blocking access to the other drawings.
+    static func summary(root: URL, artwork: Artwork) -> PageSummary {
+        let folder = root.appendingPathComponent(artwork.id, isDirectory: true)
+        let file = folder.appendingPathComponent("page.json")
+        let previous = folder.appendingPathComponent("previous.json")
+        let fresh = PageSummary(artwork)
+        guard FileManager.default.fileExists(atPath: folder.path) else { return fresh }
+        do {
+            for url in [file, previous] where FileManager.default.fileExists(atPath: url.path) {
+                let bytes = try Data(contentsOf: url)
+                guard let index = try decodeIndex(bytes, for: artwork) else { continue }
+                let modified = try url.resourceValues(forKeys: [.contentModificationDateKey])
+                    .contentModificationDate
+                return PageSummary(
+                    starter: index.starter, marks: index.cursor, history: index.entries.count,
+                    finished: index.finished ?? false,
+                    updatedAt: modified?.timeIntervalSince1970 ?? 5,
+                    revision: bytes.dappleChecksum, needsReview: url != file)
+            }
+            let items = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            if items.isEmpty { return fresh }
+        } catch { /* Preserve the unreadable files. Opening runs the full validation. */  }
+        var unavailable = fresh
+        unavailable.needsReview = true
+        return unavailable
     }
 
     private func checkIndexes() throws {
@@ -177,8 +219,8 @@ final class PageStore {
         currentBytes = try read(current)
         lastValidBytes = nil
         previousBytes = try read(previous)
-        let main = try decodeIndex(currentBytes)
-        let backup = try decodeIndex(previousBytes)
+        let main = try Self.decodeIndex(currentBytes, for: guide.artwork)
+        let backup = try Self.decodeIndex(previousBytes, for: guide.artwork)
         guard let index = main ?? backup else {
             // Absence is different from corruption, unreadable storage or an
             // interrupted save that left unindexed strokes.
@@ -189,7 +231,7 @@ final class PageStore {
                 throw PageStoreError.unreadable
             }
             writable = true
-            return OpenedPage(drawing: Drawing(), recovery: nil)
+            return OpenedPage(drawing: Drawing(starter: guide.artwork.initiallyColored), recovery: nil)
         }
         var valid: [Stroke] = []
         var cursor = 0
@@ -204,7 +246,8 @@ final class PageStore {
             valid.append(stroke)
             if i < index.cursor { cursor += 1 }
         }
-        let drawing = Drawing(strokes: valid, cursor: cursor, starter: index.starter)
+        let drawing = Drawing(
+            strokes: valid, cursor: cursor, starter: index.starter, finished: index.finished ?? false)
         let skipped = index.entries.count - valid.count
         let recovery: OpenedPage.Recovery?
         currentIDs = Set(entries.keys)
@@ -267,6 +310,7 @@ final class PageStore {
     func save(_ drawing: Drawing) throws {
         guard writable else { throw PageStoreError.recoveryRequired }
         try checkIndexes()
+        guard guide.artwork.hasStarter || !drawing.starter else { throw PageStoreError.incompatiblePage }
         var list: [Entry] = []
         var newIDs = Set<UUID>()
         var pending: [(Entry, Data)] = []
@@ -284,7 +328,7 @@ final class PageStore {
             pending.append((entry, bytes))
             list.append(entry)
         }
-        let data = try encoder.encode(Index(entries: list, drawing: drawing))
+        let data = try encoder.encode(Index(entries: list, drawing: drawing, artwork: guide.artwork))
         if data == currentBytes && lastValidBytes != nil && unfinished.isEmpty { return }
         try manager.createDirectory(at: marks, withIntermediateDirectories: true)
         if currentBytes == nil, pendingRecovery == nil {
@@ -327,7 +371,7 @@ final class PageStore {
     static func makeBackup(_ page: Drawing, kit: BrushKit, guide: RegionGuide) throws -> URL {
         let manager = FileManager.default
         let parent = manager.temporaryDirectory.appendingPathComponent("Dapple-copy-" + UUID().uuidString)
-        let folder = parent.appendingPathComponent(BakeryNap.title, isDirectory: true)
+        let folder = parent.appendingPathComponent(guide.artwork.title, isDirectory: true)
         try manager.createDirectory(at: parent, withIntermediateDirectories: false)
         do {
             let copy = PageStore(root: folder, guide: guide)
@@ -342,15 +386,23 @@ final class PageStore {
         }
     }
 
-    func loadKit() -> BrushKit {
-        guard let bytes = try? read(tools),
-            let kit = try? decoder.decode(BrushKit.self, from: bytes)
+    func loadKit() -> BrushKit { ToolPreferences(root: root).load() }
+    func saveKit(_ kit: BrushKit) throws { try ToolPreferences(root: root).save(kit) }
+}
+
+struct ToolPreferences: Sendable {
+    let root: URL
+    private var url: URL { root.appendingPathComponent("tools-v1.json") }
+
+    func load() -> BrushKit {
+        guard let bytes = try? Data(contentsOf: url),
+            let kit = try? JSONDecoder().decode(BrushKit.self, from: bytes)
         else { return BrushKit() }
         return kit.sanitized
     }
 
-    func saveKit(_ kit: BrushKit) throws {
-        try manager.createDirectory(at: root, withIntermediateDirectories: true)
-        try encoder.encode(kit.sanitized).write(to: tools, options: .atomic)
+    func save(_ kit: BrushKit) throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try JSONEncoder().encode(kit.sanitized).write(to: url, options: .atomic)
     }
 }

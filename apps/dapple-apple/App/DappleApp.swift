@@ -10,24 +10,26 @@ struct DappleApp: App {
 }
 
 struct BookRoot: View {
-    @State private var studio: Studio?
-    @State private var error: String?
+    @State private var shelf: Bookshelf?
+    @State private var failed = false
     @State private var attempt = 0
-    @Environment(\.scenePhase) private var scene
 
     var body: some View {
         Group {
-            if let studio {
-                BookContent(studio: studio)
-                    .preferredColorScheme(studio.appearance)
-            } else if let error {
+            if let shelf {
+                BookContent(shelf: shelf)
+                    .preferredColorScheme(shelf.kit.appearance.scheme)
+                    .environment(\.dappleTheme, shelf.kit.appearance)
+                    .tint(shelf.kit.appearance.accent)
+            } else if failed {
                 ContentUnavailableView {
-                    Label("Couldn’t open Bakery Nap", systemImage: "doc.badge.ellipsis")
+                    Label("Couldn’t open the Library", systemImage: "doc.badge.ellipsis")
                 } description: {
-                    Text(error)
+                    Text("Check the available storage on this device. Your existing files are unchanged.")
                 } actions: {
                     Button("Try again") {
-                        self.error = nil; attempt += 1
+                        failed = false
+                        attempt += 1
                     }
                     .frame(minHeight: 48)
                     .accessibilityIdentifier("retry-open")
@@ -37,53 +39,108 @@ struct BookRoot: View {
             }
         }
         .task(id: attempt) {
-            guard studio == nil else { return }
+            guard shelf == nil else { return }
             do {
-                let book = try await Task.detached(priority: .userInitiated) { try OpenBook.load() }.value
+                let (library, catalog) = try await Task.detached(priority: .userInitiated) {
+                    let library = try LibraryStorage.device()
+                    return (library, library.load())
+                }.value
                 guard !Task.isCancelled else { return }
-                studio = Studio(book)
-            } catch PageStoreError.newerFormat {
-                error = "This drawing needs a different version of Dapple. Its files are unchanged."
-            } catch PageStoreError.incompatiblePage {
-                error = "The saved drawing belongs to another edition of the artwork. Its files are unchanged."
-            } catch {
-                self.error = "The artwork or its local save couldn’t be read. Your existing files are unchanged."
-            }
-        }
-        .onChange(of: scene) { _, phase in
-            if phase != .active { studio?.suspend() } else { studio?.canvas?.resumeDisplay() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) {
-            _ in
-            studio?.painting.discardPatches()
+                shelf = Bookshelf(storage: library, catalog: catalog)
+            } catch { failed = true }
         }
     }
 }
 
 private struct BookContent: View {
-    @Bindable var studio: Studio
+    @Bindable var shelf: Bookshelf
+    @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dappleTheme) private var theme
+    @State private var clockRevision = 0
+
+    var body: some View {
+        let editing = shelf.studio?.editing == true
+        ZStack {
+            theme.background.ignoresSafeArea()
+            // Keep the selected tab, filter and scroll position through a
+            // drawing session. The gallery never intercepts editor touches.
+            LibraryView(shelf: shelf)
+                .disabled(shelf.busy || shelf.studio != nil)
+                .accessibilityHidden(shelf.studio != nil)
+                .opacity(shelf.studio == nil ? 1 : 0)
+            if let studio = shelf.studio {
+                OpenPage(studio: studio, shelf: shelf)
+                    .transition(.opacity)
+            } else if shelf.busy {
+                ProgressView().padding(18).controlSurface(Circle())
+                    .accessibilityLabel("Preparing page")
+            }
+        }
+        .statusBarHidden(editing)
+        .persistentSystemOverlays(editing ? .hidden : .automatic)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: shelf.studio != nil)
+        .alert(item: $shelf.problem) { problem in
+            Alert(title: Text(problem.title), message: Text(problem.detail), dismissButton: .default(Text("OK")))
+        }
+        .sheet(item: $shelf.details) { page in
+            PageDetails(shelf: shelf, page: page)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $shelf.reward) { reward in
+            RewardView(shelf: shelf, reward: reward)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .onChange(of: scene) { _, phase in
+            if phase != .active {
+                shelf.studio?.suspend()
+            } else {
+                shelf.studio?.canvas?.resumeDisplay()
+                clockRevision += 1
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
+            _ in
+            clockRevision += 1
+        }
+        .task(id: clockRevision) {
+            while !Task.isCancelled {
+                shelf.refreshDay()
+                let now = Date()
+                guard let midnight = Calendar.autoupdatingCurrent.dateInterval(of: .day, for: now)?.end else {
+                    return
+                }
+                do { try await Task.sleep(for: .seconds(max(1, midnight.timeIntervalSince(now)))) } catch { return }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) {
+            _ in
+            shelf.studio?.painting.discardPatches()
+            Task { await shelf.previews.clear() }
+        }
+    }
+}
+
+private struct OpenPage: View {
+    @Bindable var studio: Studio
+    let shelf: Bookshelf
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
-            Color.desk(scheme).ignoresSafeArea()
+            (studio.kit.appearance.deskColor.map { Color(rgb: $0) } ?? Color.desk(scheme)).ignoresSafeArea()
             if let recovery = studio.recovery {
-                RecoveryView(studio: studio, issue: recovery)
-            } else if studio.editing {
-                EditorView(studio: studio)
-                    .transition(.opacity)
+                RecoveryView(studio: studio, issue: recovery, cancel: shelf.cancelRecovery)
             } else {
-                LibraryView(studio: studio)
-                    .transition(.opacity)
+                EditorView(studio: studio)
             }
         }
-        // Keep the window geometry stable when hiding and revealing tools.
-        // iPad windowing and the system retain control of mandatory overlays.
-        .statusBarHidden(studio.editing)
-        .persistentSystemOverlays(studio.editing ? .hidden : .automatic)
-        .disabled(studio.busy || studio.closing)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: studio.editing)
+        .disabled(studio.busy || studio.closing || shelf.busy)
+        .onChange(of: studio.editing) { _, editing in
+            if !editing { shelf.closed(studio) }
+        }
         .overlay {
             if studio.busy || studio.closing {
                 ProgressView().padding(18).controlSurface(Circle())
@@ -94,7 +151,9 @@ private struct BookContent: View {
             CopyPicker(folder: backup.folder)
         }
         .alert(item: $studio.problem) { problem in
-            Alert(title: Text("Bakery Nap"), message: Text(problem.detail), dismissButton: .default(Text("OK")))
+            Alert(
+                title: Text(studio.artwork.title), message: Text(problem.detail),
+                dismissButton: .default(Text("OK")))
         }
     }
 }
@@ -148,11 +207,12 @@ struct SaveWarning: View {
 private struct RecoveryView: View {
     let studio: Studio
     let issue: OpenedPage.Recovery
+    let cancel: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                Text("Recover Bakery Nap")
+                Text("Recover \(studio.artwork.title)")
                     .font(.system(.largeTitle, design: .serif, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
                 Image(decorative: studio.cover, scale: 1)
@@ -173,6 +233,9 @@ private struct RecoveryView: View {
                 }
                 .buttonStyle(PressFeedback())
                 .accessibilityIdentifier("accept-recovery")
+                Button("Return to Library", action: cancel)
+                    .frame(minHeight: 48)
+                    .accessibilityIdentifier("cancel-recovery")
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: 420)

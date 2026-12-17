@@ -51,4 +51,4 @@ void dpInvalidate(DPPaint *surface);
 // Pixels in the working layer are premultiplied RGBA, independent of the print.
 void dpPreparePrint(uint8_t *rgba, const uint8_t *guide, size_t pixelCount);
 void dpComposite(uint8_t *out, const uint8_t *print, const uint8_t *paint,
-                 size_t pixelCount, bool starter);
+                 size_t pixelCount, bool starter, bool lineDrawing);

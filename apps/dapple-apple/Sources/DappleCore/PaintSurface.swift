@@ -15,12 +15,21 @@ private extension Brush {
 
 struct PrintLayer {
     let rgba: [UInt8]
+    let artwork: Artwork
+    var isLineDrawing: Bool { artwork.kind == .drawing }
 
     init(pixels: [UInt8], guide: RegionGuide) {
         precondition(pixels.count == guide.labels.count * 4)
-        var result = pixels
-        dpPreparePrint(&result, guide.labels, guide.labels.count)
-        rgba = result
+        artwork = guide.artwork
+        // Original line art is a transparent, premultiplied print. Only
+        // illustrated pages need the luminance separation from the JPEG.
+        if artwork.kind == .drawing {
+            rgba = pixels
+        } else {
+            var result = pixels
+            dpPreparePrint(&result, guide.labels, guide.labels.count)
+            rgba = result
+        }
     }
 }
 
@@ -128,7 +137,7 @@ final class PaintSurface {
         data.withUnsafeMutableBytes { raw in
             dpComposite(
                 raw.bindMemory(to: UInt8.self).baseAddress, art.rgba,
-                pixels, byteCount / 4, starter)
+                pixels, byteCount / 4, starter, art.isLineDrawing)
         }
         return data
     }
@@ -152,7 +161,8 @@ final class PaintSurface {
                     let width = Int(rect.width)
                     for row in Int(rect.y)..<Int(rect.y + rect.height) {
                         let offset = 4 * (row * guide.width + Int(rect.x))
-                        dpComposite(out + offset, source + offset, paint + offset, width, starter)
+                        dpComposite(
+                            out + offset, source + offset, paint + offset, width, starter, art.isLineDrawing)
                     }
                 }
             }

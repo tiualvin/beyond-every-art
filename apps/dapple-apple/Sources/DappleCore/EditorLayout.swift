@@ -14,6 +14,8 @@ struct EditorLayout: Equatable {
         var right: CGFloat = 0
     }
 
+    let paper: CGRect
+    let tilt: CGFloat
     let frame: CGRect
     let safeArea: CGRect
     let side: Bool
@@ -25,7 +27,12 @@ struct EditorLayout: Equatable {
     let history: CGRect
     let showTools: CGRect
 
-    init(size: CGSize, insets: Insets = Insets(), largeText: Bool = false) {
+    init(
+        size: CGSize, insets: Insets = Insets(), largeText: Bool = false,
+        paper: CGRect = Artwork.bakeryNap.paper, tilt: CGFloat = PaperPose.tilt
+    ) {
+        self.paper = paper
+        self.tilt = tilt
         frame = CGRect(origin: .zero, size: size)
         let left = max(0, insets.left), topInset = max(0, insets.top)
         let width = max(0, size.width - left - max(0, insets.right))
@@ -80,7 +87,7 @@ struct EditorLayout: Equatable {
 
     var controlsHeight: CGFloat { tray.maxY - min(history.minY, quickTools.minY) }
     var contentHeight: CGFloat { max(0, tray.height - controlsHeight - 4) }
-    var fitted: PaperPose { PaperPose.fit(in: fitBounds) }
+    var fitted: PaperPose { PaperPose.fit(in: fitBounds, angle: tilt, sheet: paper) }
     var minimumScale: CGFloat { min(0.4, fitted.scale) }
     var usable: Bool { fitBounds.width > 1 && fitBounds.height > 1 && safeArea.width > 1 && safeArea.height > 1 }
 
@@ -108,11 +115,10 @@ struct EditorLayout: Equatable {
     /// Aspect-fill, never stretch. The extra point hides the antialiased paper
     /// boundary. On matching aspect ratios, cover the rounded corners too.
     var filled: PaperPose {
-        let paper = BakeryNap.paper
         let w = frame.width + 2, h = frame.height + 2
         let edges = max(w / paper.width, h / paper.height)
-        let corners = min(w / (paper.width - 2 * BakeryNap.corner), h / (paper.height - 2 * BakeryNap.corner))
-        return PaperPose(center: frame.center, scale: max(edges, corners), angle: 0)
+        let corners = min(w / (paper.width - 2 * Artwork.corner), h / (paper.height - 2 * Artwork.corner))
+        return PaperPose(center: frame.center, scale: max(edges, corners), angle: 0, sheet: paper)
     }
 }
 
@@ -120,20 +126,21 @@ struct PaperPose: Equatable {
     var center: CGPoint
     var scale: CGFloat
     var angle: CGFloat
+    var sheet: CGRect = Artwork.bakeryNap.paper
     static let tilt: CGFloat = -.pi / 63
 
-    static func fit(in rect: CGRect, angle: CGFloat = tilt) -> PaperPose {
+    static func fit(in rect: CGRect, angle: CGFloat = tilt, sheet: CGRect = Artwork.bakeryNap.paper) -> PaperPose {
         let c = abs(cos(angle)), s = abs(sin(angle))
-        let page = BakeryNap.paper
+        let page = sheet
         let w = page.width * c + page.height * s
         let h = page.height * c + page.width * s
         let pad: CGFloat = min(rect.width, rect.height) >= 500 ? 20 : 8
         let zoom = min(4, max(1, rect.width - 2 * pad) / w, max(1, rect.height - 2 * pad) / h)
-        return PaperPose(center: rect.center, scale: zoom, angle: angle)
+        return PaperPose(center: rect.center, scale: zoom, angle: angle, sheet: sheet)
     }
 
     func screen(_ p: CGPoint) -> CGPoint {
-        let d = CGPoint(x: p.x - BakeryNap.paper.midX, y: p.y - BakeryNap.paper.midY)
+        let d = CGPoint(x: p.x - sheet.midX, y: p.y - sheet.midY)
         let c = cos(angle), s = sin(angle)
         return CGPoint(
             x: center.x + scale * (d.x * c - d.y * s),
@@ -144,8 +151,8 @@ struct PaperPose: Equatable {
         let dx = (p.x - center.x) / scale, dy = (p.y - center.y) / scale
         let c = cos(angle), s = sin(angle)
         return CGPoint(
-            x: BakeryNap.paper.midX + dx * c + dy * s,
-            y: BakeryNap.paper.midY - dx * s + dy * c)
+            x: sheet.midX + dx * c + dy * s,
+            y: sheet.midY - dx * s + dy * c)
     }
 
     func differs(from other: PaperPose) -> Bool {
@@ -200,6 +207,6 @@ struct PaperPose: Equatable {
                 x: center.x + t * (other.center.x - center.x),
                 y: center.y + t * (other.center.y - center.y)),
             scale: scale + (other.scale - scale) * t,
-            angle: angle + atan2(sin(da), cos(da)) * t)
+            angle: angle + atan2(sin(da), cos(da)) * t, sheet: sheet)
     }
 }

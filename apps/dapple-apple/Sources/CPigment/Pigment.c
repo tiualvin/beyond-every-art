@@ -381,13 +381,15 @@ void dpPreparePrint(uint8_t *rgba, const uint8_t *guide, size_t count) {
 
 // Portable reference compositor, also used for thumbnails and non-Metal hosts.
 void dpComposite(uint8_t *out, const uint8_t *print, const uint8_t *paint,
-                 size_t count, bool starter) {
+                 size_t count, bool starter, bool lineDrawing) {
     const uint8_t ink[] = {51, 26, 23};
     for (size_t i = 0; i < count; ++i, out += 4, paint += 4, print += 4) {
         for (int c = 0; c < 3; ++c) {
-            int base = starter ? print[c] : paper[c];
+            int base = starter && !lineDrawing ? print[c] : paper[c];
             int color = lesser(255, paint[c] + (base * (255 - paint[3]) + 127) / 255);
-            out[c] = mixByte(color, lesser(color, ink[c]), print[3]);
+            out[c] = lineDrawing
+                ? (uint8_t)lesser(255, print[c] + (color * (255 - print[3]) + 127) / 255)
+                : mixByte(color, lesser(color, ink[c]), print[3]);
         }
         out[3] = 255;
     }

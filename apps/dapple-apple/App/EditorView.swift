@@ -13,6 +13,7 @@ struct EditorView: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var focus: EditorFocus?
+    @State private var tipVisible = true
 
     private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.16) }
 
@@ -26,7 +27,10 @@ struct EditorView: View {
                 top: edges.top, left: direction == .leftToRight ? edges.leading : edges.trailing,
                 bottom: edges.bottom, right: direction == .leftToRight ? edges.trailing : edges.leading)
             GeometryReader { window in
-                editor(EditorLayout(size: window.size, insets: insets, largeText: type >= .xxLarge))
+                editor(
+                    EditorLayout(
+                        size: window.size, insets: insets, largeText: type >= .xxLarge,
+                        paper: studio.artwork.paper, tilt: studio.kit.fixed ? 0 : PaperPose.tilt))
             }
             .ignoresSafeArea(.container, edges: .all)
         }
@@ -53,12 +57,34 @@ struct EditorView: View {
                 .transition(.identity)
             }
 
+            if tipVisible, studio.kit.tips, !layout.side, !layout.largeText, !studio.needsFit,
+                !studio.tools.hidden, studio.tools.tray == nil, !studio.hasSaveError
+            {
+                Text("Tap the selected brush or hold it for options.")
+                    .font(.footnote.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .controlSurface(RoundedRectangle(cornerRadius: 18))
+                    .frame(maxWidth: min(388, max(0, layout.safeArea.width - 24)))
+                    .position(x: layout.safeArea.midX, y: layout.quickTools.minY - 36)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
             controls(layout)
                 .controlGlassGroup()
         }
         .buttonStyle(PressFeedback())
         .foregroundStyle(.primary)
         .tint(.primary)
+        .task {
+            guard studio.kit.tips else { return }
+            do { try await Task.sleep(for: .milliseconds(4500)) } catch { return }
+            withAnimation(motion) { tipVisible = false }
+        }
+        .onChange(of: studio.tools) { _, _ in tipVisible = false }
+        .onChange(of: studio.canUndo) { _, _ in tipVisible = false }
+        .onChange(of: studio.needsFit) { _, changed in if changed { tipVisible = false } }
         .animation(motion, value: studio.tools.tray)
         .animation(motion, value: studio.tools.hidden)
         .animation(motion, value: studio.needsFit)
@@ -165,7 +191,8 @@ struct EditorView: View {
         .accessibilityLabel(needsFit ? "Fit paper" : "Fill screen")
         .accessibilityHint(
             needsFit
-                ? "Restore the whole page and keep tools visible." : "Fill the screen and hide tools. Tap the brush to restore them."
+                ? "Restore the whole page and keep tools visible."
+                : "Fill the screen and hide tools. Tap the brush to restore them."
         )
         .accessibilityIdentifier(needsFit ? "fit" : "fill-screen")
         .placed(in: layout.framing)

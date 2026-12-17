@@ -9,7 +9,7 @@ struct ScreenVertex {
 // Mirrored by four aligned SIMD4<Float>s in MetalPresenter.swift.
 struct Scene {
     float4 viewport; // view width, height and paper center in points
-    float4 pose;     // cos, sin, scale, starter visible
+    float4 pose;     // cos, sin, scale, 0 = outlines, 1 = starter, 2 = vector print
     float4 desk;     // RGB, display pixels per point
     float4 sheet;    // paper width, height, artwork texels per point, corner radius
 };
@@ -24,15 +24,16 @@ inline float distanceToPaper(float2 p, float2 halfSize, float radius) {
     return length(max(q, 0.f)) + min(max(q.x, q.y), 0.f) - radius;
 }
 
-inline float3 pigment(float2 uv, texture2d<float> art, texture2d<float> paint, float starter) {
+inline float3 pigment(float2 uv, texture2d<float> art, texture2d<float> paint, float mode) {
     constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
     const float3 paper = float3(253.f, 249.f, 240.f) / 255.f;
     const float3 ink = float3(51.f, 26.f, 23.f) / 255.f;
     float4 source = art.sample(linearSampler, uv);
     float4 color = paint.sample(linearSampler, uv);
-    float3 base = mix(paper, source.rgb, starter);
+    float3 base = mode == 1.f ? source.rgb : paper;
     float3 lower = color.rgb + (1.f - color.a) * base;
     // Immutable printed contours are never part of an undo or an erase.
+    if (mode == 2.f) return source.rgb + (1.f - source.a) * lower;
     return mix(lower, min(ink, lower), source.a);
 }
 

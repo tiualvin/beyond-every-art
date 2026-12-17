@@ -8,6 +8,12 @@ struct ReplayCache {
     static let tailCount = 16
     private static let queue = DispatchQueue(label: "local.dapple.replay-cache", qos: .utility)
     let url: URL
+    let artwork: Artwork
+
+    init(url: URL, artwork: Artwork = .bakeryNap) {
+        self.url = url
+        self.artwork = artwork
+    }
 
     /// Stream identities and every render input into a fixed-size digest.
     /// A second JSON representation of a long drawing can exceed the entire
@@ -33,7 +39,7 @@ struct ReplayCache {
                 mix(UInt64(point.pressure.bitPattern))
             }
         }
-        return Data("DPC2|\(count)|\(BakeryNap.guideVersion)|\(hash)|\(pixels.dappleChecksum)\n".utf8)
+        return Data("DPC2|\(count)|\(artwork.guideVersion)|\(hash)|\(pixels.dappleChecksum)\n".utf8)
     }
 
     func enqueue(_ pixels: Data, for document: Drawing, skippingLast tail: Int) {
@@ -42,7 +48,7 @@ struct ReplayCache {
 
     func store(_ pixels: Data, for document: Drawing, skippingLast tail: Int = Self.tailCount) throws {
         guard document.cursor >= Self.threshold, (0...Self.tailCount).contains(tail),
-            pixels.count == BakeryNap.width * BakeryNap.height * 4
+            pixels.count == artwork.pixelWidth * artwork.pixelHeight * 4
         else { return }
         var file = pixels
         file.append(signature(document, count: document.cursor - tail, pixels: pixels))
@@ -53,8 +59,9 @@ struct ReplayCache {
 
     @discardableResult
     func restore(_ document: Drawing, into surface: PaintSurface) -> Int {
-        guard document.cursor >= Self.threshold - Self.tailCount, surface.guide.width == BakeryNap.width,
-            surface.guide.height == BakeryNap.height,
+        guard document.cursor >= Self.threshold - Self.tailCount, surface.guide.artwork == artwork,
+            surface.guide.width == artwork.pixelWidth,
+            surface.guide.height == artwork.pixelHeight,
             let handle = try? FileHandle(forReadingFrom: url)
         else { return 0 }
         defer { try? handle.close() }

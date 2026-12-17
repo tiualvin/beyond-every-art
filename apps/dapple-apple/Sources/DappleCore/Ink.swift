@@ -1,18 +1,12 @@
 import Foundation
 
+// Keep the original page constants for the one-page fixtures and profiling tools.
 enum BakeryNap {
-    static let id = "bakery-nap"
-    static let title = "Bakery Nap"
-    static let collection = "Little Companions"
-    static let description = "A tabby sleeps in the window above a bakery counter."
-    static let paper = CGRect(x: 0, y: 0, width: 360, height: 535)
-    static let illustration = paper.insetBy(dx: 11, dy: 13)
-    static let corner: CGFloat = 10
-    static let scale = 3
-    static let width = Int(paper.width) * scale
-    static let height = Int(paper.height) * scale
-    static let sourceGuideHash = "a50a1e0586207046ffcedd6c96d179640de323ae331c7515fc2fed8be5d6d1aa"
-    static let guideVersion = sourceGuideHash + "/apple-1"
+    static let id = Artwork.bakeryNap.id
+    static let paper = Artwork.bakeryNap.paper
+    static let corner = Artwork.corner
+    static let width = Artwork.bakeryNap.pixelWidth
+    static let height = Artwork.bakeryNap.pixelHeight
 }
 
 struct Palette: Equatable {
@@ -50,11 +44,49 @@ struct BrushSettings: Codable, Equatable {
 }
 
 enum Appearance: String, Codable, CaseIterable {
-    case system = "System", light = "Light", dark = "Dark"
+    case system = "System", light = "Light", dark = "Dark", pastel = "Pastel", dawn = "Dawn", dusk = "Dusk"
+
+    var needsUnlock: Bool { self == .dawn || self == .dusk }
+    var deskColor: UInt32? {
+        switch self {
+        case .pastel: return 0xE9DBEB
+        case .dawn: return 0xF8D5AF
+        case .dusk: return 0x453E68
+        case .light, .dark, .system: return nil
+        }
+    }
 }
 
 struct BrushKit: Codable, Equatable {
     var appearance: Appearance = .system
+    // Optional storage keeps the original single-page preferences readable.
+    private var defaultLocked: Bool?
+    private var gestureTips: Bool?
+    private var pins: [String]?
+    var fixed: Bool {
+        get { defaultLocked ?? false }
+        set { defaultLocked = newValue }
+    }
+    var tips: Bool {
+        get { gestureTips ?? true }
+        set { gestureTips = newValue }
+    }
+    var favorites: [String] {
+        get { pins ?? ["moonlit-story", "bakery-nap", "flower-shop", "window-seat"] }
+        set { pins = newValue }
+    }
+    mutating func toggleFavorite(_ artwork: Artwork) {
+        if favorites.contains(artwork.id) {
+            favorites.removeAll { $0 == artwork.id }
+        } else {
+            favorites.insert(artwork.id, at: 0)
+        }
+    }
+    mutating func startingPalette(_ index: Int) {
+        guard Palette.all.indices.contains(index) else { return }
+        palette = index
+        color = Palette.all[index].colors[1]
+    }
     var haptics = true
     var brush: Brush = .ink
     var pressure = true
@@ -86,6 +118,10 @@ struct BrushKit: Codable, Equatable {
         result.overrides = overrides.filter { Brush(rawValue: $0.key) != nil && $0.value.valid }
         if !Palette.all.indices.contains(palette) { result.palette = 0 }
         if color > 0xFFFFFF { result.color = BrushKit().color }
+        if let pins {
+            var saved = Set<String>()
+            result.pins = pins.filter { Artwork.page(id: $0) != nil && saved.insert($0).inserted }
+        }
         var unique = Set<UInt32>()
         result.recent = Array(recent.filter { $0 <= 0xFFFFFF && unique.insert($0).inserted }.prefix(7))
         return result

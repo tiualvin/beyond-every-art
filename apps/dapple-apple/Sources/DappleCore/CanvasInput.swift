@@ -60,7 +60,7 @@ final class CanvasInput {
         switch command {
         case .fit: return layout.fitted
         case .fill: return layout.filled
-        case .straighten: return .fit(in: layout.fitBounds, angle: 0)
+        case .straighten: return .fit(in: layout.fitBounds, angle: 0, sheet: layout.paper)
         case .zoomIn: factor = 1.25
         case .zoomOut: factor = 0.8
         case .rotateLeft: turn = -.pi / 12
@@ -118,7 +118,7 @@ final class CanvasInput {
         }
         guard !trackingPair else { mode = .blocked; return }
         let p = pose.paper(contact.point)
-        if tools.selected == .move || !BakeryNap.paper.contains(p) {
+        if tools.selected == .move || !layout.paper.contains(p) {
             mode = locked ? .blocked : .drag(contact, pose)
             return
         }

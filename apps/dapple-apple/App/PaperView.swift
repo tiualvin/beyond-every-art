@@ -32,6 +32,7 @@ final class PaperView: UIView {
     private let studio: Studio
     private(set) var input: CanvasInput
     private(set) var dark: Bool
+    var deskColor: UInt32? { studio.kit.appearance.deskColor }
     private var reduceMotion = false
     private var metal: MTKView?
     private var presenter: MetalPresenter?
@@ -60,7 +61,7 @@ final class PaperView: UIView {
         isMultipleTouchEnabled = true
         isAccessibilityElement = true
         accessibilityIdentifier = "paper"
-        accessibilityLabel = "Bakery Nap, drawing canvas"
+        accessibilityLabel = "\(studio.artwork.title), drawing canvas"
         accessibilityTraits = [.allowsDirectInteraction]
         studio.canvas = self
         attachMetal()
@@ -230,21 +231,30 @@ final class PaperView: UIView {
             page.surface.updateComposite(
                 &fallbackPixels, with: studio.printLayer,
                 starter: page.document.starter, rebuild: rebuild)
-            if let image = ArtResources.image(fallbackPixels) {
+            if let image = ArtResources.image(
+                fallbackPixels, width: page.surface.guide.width, height: page.surface.guide.height)
+            {
                 fallbackImage = UIImage(cgImage: image)
                 fallbackStarter = page.document.starter
                 page.surface.markClean()
             }
         }
-        (dark ? UIColor(white: 0.067, alpha: 1) : .white).setFill()
+        if let rgb = deskColor {
+            UIColor(
+                red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                blue: CGFloat(rgb & 255) / 255, alpha: 1
+            ).setFill()
+        } else {
+            (dark ? UIColor(white: 0.067, alpha: 1) : .white).setFill()
+        }
         context.fill(bounds)
         let pose = input.pose
         context.saveGState()
         context.translateBy(x: pose.center.x, y: pose.center.y)
         context.rotate(by: pose.angle)
         context.scaleBy(x: pose.scale, y: pose.scale)
-        context.translateBy(x: -BakeryNap.paper.midX, y: -BakeryNap.paper.midY)
-        let paper = UIBezierPath(roundedRect: BakeryNap.paper, cornerRadius: BakeryNap.corner)
+        context.translateBy(x: -input.pose.sheet.midX, y: -input.pose.sheet.midY)
+        let paper = UIBezierPath(roundedRect: input.pose.sheet, cornerRadius: Artwork.corner)
         context.saveGState()
         context.setShadow(
             offset: CGSize(width: 0, height: 5), blur: 12, color: UIColor.black.withAlphaComponent(0.18).cgColor)
@@ -252,7 +262,7 @@ final class PaperView: UIView {
         paper.fill()
         context.restoreGState()
         paper.addClip()
-        fallbackImage?.draw(in: BakeryNap.paper)
+        fallbackImage?.draw(in: input.pose.sheet)
         context.restoreGState()
     }
 

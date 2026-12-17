@@ -19,6 +19,7 @@ private struct ControlSurface<S: Shape>: ViewModifier {
     let interactive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dappleTheme) private var theme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var solid
 
@@ -27,8 +28,12 @@ private struct ControlSurface<S: Shape>: ViewModifier {
         // Xcode 16 still builds the iOS 17 path without importing iOS 26 symbols.
         #if compiler(>=6.2)
             if #available(iOS 26.0, *), !solid, contrast != .increased {
-                content.glassEffect(
-                    interactive && !reduceMotion ? Glass.regular.interactive() : Glass.regular, in: shape)
+                let glass = interactive && !reduceMotion ? Glass.regular.interactive() : Glass.regular
+                if theme.deskColor != nil {
+                    content.glassEffect(glass.tint(theme.accent.opacity(0.09)), in: shape)
+                } else {
+                    content.glassEffect(glass, in: shape)
+                }
             } else {
                 fallback(content)
             }
@@ -43,7 +48,8 @@ private struct ControlSurface<S: Shape>: ViewModifier {
                 ZStack {
                     if !solid && contrast != .increased { shape.fill(.regularMaterial) }
                     shape.fill(
-                        (scheme == .dark ? Color(white: 0.14) : Color.white)
+                        (theme.deskColor != nil
+                            ? theme.panel : (scheme == .dark ? Color(white: 0.14) : Color.white))
                             .opacity(solid || contrast == .increased ? 1 : 0.63))
                     shape.stroke(Color.primary.opacity(contrast == .increased ? 0.48 : 0.14), lineWidth: 0.8)
                 }

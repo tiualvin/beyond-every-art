@@ -1,148 +1,182 @@
 import SwiftUI
 
 struct LibraryView: View {
-    let studio: Studio
+    @Bindable var shelf: Bookshelf
     @Environment(\.dynamicTypeSize) private var type
-    @State private var info = false
-    @AccessibilityFocusState private var cardFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { proxy in
-            let size = proxy.size
-            let side = size.width > size.height && size.width >= 500 && !type.isAccessibilitySize
-            let compact = size.height < 620
-            let margin: CGFloat = size.width >= 700 ? 40 : 22
+        GeometryReader { window in
+            let layout = GalleryLayout(
+                viewport: window.size, tab: shelf.selection.tab,
+                accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge)
             ScrollView {
-                VStack(alignment: .leading, spacing: compact ? 8 : 18) {
-                    HStack(spacing: 16) {
-                        Text("Library")
-                            .font(.system(.largeTitle, design: .serif, weight: .bold))
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        options
-                    }
-                    .frame(minHeight: 48)
-                    .padding(.top, compact ? 6 : 14)
-                    if studio.hasSaveError { SaveWarning(studio: studio) }
-                    Button(action: studio.open) {
-                        if side {
-                            HStack(spacing: min(68, size.width * 0.065)) {
-                                printPreview(maxHeight: max(190, min(660, size.height - 134)))
-                                    .frame(maxWidth: size.width * 0.4)
-                                details(wide: true, compact: compact)
-                                    .frame(maxWidth: 370)
-                            }
-                            .padding(.vertical, compact ? 6 : 16)
-                            .frame(maxWidth: .infinity, minHeight: max(0, size.height - (compact ? 94 : 135)))
-                        } else {
-                            VStack(spacing: compact ? 18 : 28) {
-                                printPreview(maxHeight: max(220, min(660, size.height - (compact ? 254 : 307))))
-                                details(wide: false, compact: compact)
-                                    .frame(maxWidth: 382)
-                            }
-                            .padding(.vertical, compact ? 10 : 18)
-                            .frame(maxWidth: .infinity, minHeight: max(0, size.height - (compact ? 90 : 136)))
+                VStack(spacing: 14) {
+                    if shelf.settingsIssue {
+                        Button(action: shelf.saveSettings) {
+                            Label("Settings weren’t saved. Retry", systemImage: "exclamationmark.circle")
+                                .frame(minHeight: 48)
                         }
+                        .accessibilityIdentifier("retry-settings")
                     }
-                    .buttonStyle(PressFeedback())
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(studio.started ? "Continue Bakery Nap" : "Start Bakery Nap")
-                    .accessibilityValue(studio.saveStatus)
-                    .accessibilityHint("Little Companions. A tabby sleeps in the window above a bakery counter.")
-                    .accessibilityIdentifier("open-bakery")
-                    .accessibilityFocused($cardFocused)
+                    if shelf.selection.tab == .settings {
+                        SettingsView(shelf: shelf)
+                            .frame(maxWidth: 620)
+                    } else {
+                        GalleryView(shelf: shelf, layout: layout)
+                    }
                 }
-                .frame(maxWidth: 1000)
-                .padding(.horizontal, margin)
-                .padding(.bottom, compact ? 12 : 26)
+                .frame(width: layout.width)
+                .padding(.top, 8).padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
+            .accessibilityIdentifier("gallery-scroll")
+            .id(shelf.selection.tab)
         }
-        .alert("Bakery Nap", isPresented: $info) {
-            Button("Done", role: .cancel) {}
-        } message: {
-            Text(
-                "Little Companions\nFrom Beyond Every Art\n\nYour drawings stay on this device. Removing the app can remove your work.\n\nDisplay · \(studio.gpu == nil || studio.softwareDisplay ? "Software" : "Metal")"
-            )
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            GalleryTabs(selected: shelf.selection.tab) { tab in
+                guard shelf.selection.tab != tab else { return }
+                shelf.selection.select(tab)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
         }
-        .onAppear { cardFocused = true }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: shelf.selection.tab)
+    }
+}
+
+private struct GalleryTabs: View {
+    let selected: GalleryTab
+    let select: (GalleryTab) -> Void
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.dappleTheme) private var theme
+    @Environment(\.verticalSizeClass) private var vertical
+
+    var body: some View {
+        let compact = vertical == .compact || type.isAccessibilitySize
+        HStack(spacing: 0) {
+            ForEach(GalleryTab.allCases) { tab in
+                let active = selected == tab
+                Button {
+                    select(tab)
+                } label: {
+                    VStack(spacing: 1) {
+                        Image(tab.rawValue.lowercased()).renderingMode(.original)
+                            .resizable().scaledToFit().frame(width: 32, height: 32)
+                        if !compact {
+                            Text(tab.rawValue)
+                                .font(.caption.weight(active ? .bold : .medium))
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                    }
+                    .foregroundStyle(active ? theme.accent : Color.primary)
+                    .frame(maxWidth: .infinity, minHeight: compact ? 48 : 58)
+                    .background(active ? theme.accent.opacity(0.12) : Color.clear, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .accessibilityLabel(tab.rawValue)
+                .accessibilityIdentifier("tab-" + tab.rawValue.lowercased())
+                .accessibilityAddTraits(active ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer { Text(tab.rawValue) }
+            }
+        }
+        .buttonStyle(PressFeedback())
+        .padding(4)
+        .frame(maxWidth: 500)
+        .controlSurface(Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sections")
+    }
+}
+
+private struct GalleryView: View {
+    @Bindable var shelf: Bookshelf
+    let layout: GalleryLayout
+
+    var body: some View {
+        let selection = shelf.selection
+        let display = GalleryPresentation(
+            selection, catalog: shelf.catalog, today: shelf.today, offersTestAds: shelf.offersTestAds)
+        VStack(alignment: .leading, spacing: 12) {
+            if selection.tab != .library {
+                Text(selection.tab.rawValue).galleryTitle()
+            }
+            GalleryHeader(shelf: shelf, layout: layout, page: display.featured)
+            GalleryFilters(shelf: shelf)
+            if let daily = display.daily {
+                SpecialPage(shelf: shelf, page: daily)
+            }
+            ForEach(display.sections) { section in
+                if !section.id.isEmpty {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(section.id).font(.system(.title2, design: .serif, weight: .bold))
+                        Spacer()
+                        if selection.byLevel {
+                            Text(section.pages.count == 1 ? "1 page" : "\(section.pages.count) pages")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.top, 6)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: GalleryLayout.gap, alignment: .top),
+                        count: layout.columns),
+                    alignment: .leading, spacing: 18
+                ) {
+                    ForEach(section.pages) { page in
+                        GalleryCard(shelf: shelf, page: page, height: layout.tileHeight)
+                    }
+                }
+                .padding(.bottom, 8)
+            }
+            if display.bonus {
+                SpecialPage(shelf: shelf, page: .moonriseCove)
+            }
+            if display.count == 0 {
+                ContentUnavailableView {
+                    Label("No drawings here", systemImage: selection.tab == .favorites ? "heart" : "paintbrush")
+                } description: {
+                    Text(emptyMessage)
+                } actions: {
+                    if !selection.query.isEmpty || selection.filter != selection.choices.first {
+                        Button("Reset filters") { shelf.selection.resetSearch() }.frame(minHeight: 48)
+                    } else {
+                        Button("Browse Library") { shelf.selection.select(.library) }.frame(minHeight: 48)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            if selection.tab == .studio && display.count > 0 && !shelf.settingsIssue {
+                Label(shelf.savingSettings ? "Saving…" : "Saved on this device", systemImage: "iphone")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+            }
+        }
     }
 
-    private func printPreview(maxHeight: CGFloat) -> some View {
-        Image(decorative: studio.cover, scale: 1)
-            .resizable().interpolation(.high).scaledToFit()
-            .frame(maxHeight: maxHeight)
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(.black.opacity(0.08)))
-            .shadow(color: .black.opacity(0.15), radius: 13, x: 0, y: 8)
-            .shadow(color: .black.opacity(0.07), radius: 2, x: 0, y: 1)
-            .rotationEffect(.degrees(-2.2))
-    }
-
-    private func details(wide: Bool, compact: Bool) -> some View {
-        VStack(alignment: wide ? .leading : .center, spacing: compact ? 5 : 9) {
-            Text(BakeryNap.collection)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-            Text(BakeryNap.title)
-                .font(.system(wide && !compact ? .largeTitle : .title, design: .serif, weight: .bold))
-            if wide && !compact {
-                Text(BakeryNap.description)
-                    .font(.body).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 4)
-            }
-            HStack(spacing: 10) {
-                Text(studio.started ? "Continue coloring" : "Start coloring")
-                Image(systemName: "arrow.right").fontWeight(.semibold)
-            }
-            .primaryAction()
-            .padding(.top, compact ? 7 : 15)
-            if studio.started && !studio.pageError {
-                Text(studio.saving ? "Saving…" : "Saved on this device")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
+    private var emptyMessage: String {
+        if !shelf.selection.query.isEmpty { return "Try a different subject, collection or title." }
+        if shelf.selection.tab == .favorites && shelf.kit.favorites.isEmpty {
+            return "Use a drawing’s page menu to add it to Favorites."
         }
-        .multilineTextAlignment(wide ? .leading : .center)
-        .foregroundStyle(.primary)
-    }
-
-    private var options: some View {
-        Menu {
-            Picker(
-                "Appearance",
-                selection: Binding(
-                    get: { studio.kit.appearance },
-                    set: { next in
-                        studio.editKit { $0.appearance = next }
-                    })
-            ) {
-                ForEach(Appearance.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
-            }
-            Toggle("Starter colors", isOn: Binding(get: { studio.starter }, set: studio.setStarter))
-            Toggle(
-                "Haptic on hold",
-                isOn: Binding(
-                    get: { studio.kit.haptics },
-                    set: { enabled in
-                        studio.editKit { $0.haptics = enabled }
-                    }))
-            Button {
-                info = true
-            } label: {
-                Label("About this page", systemImage: "info.circle")
-            }
-        } label: {
-            Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 21, weight: .medium))
-                .frame(width: 48, height: 48)
-                .background(Color.primary.opacity(0.065), in: Circle())
-                .foregroundStyle(.primary)
+        switch shelf.selection.filter {
+        case .finished: return "Choose Mark as finished in a drawing’s page menu."
+        case .unstarted: return "You’ve started every favorite."
+        case .inProgress: return "Open a drawing and add a little color to see it here."
+        default: return "Try a different filter."
         }
-        .tint(.primary)
-        .accessibilityLabel("Page settings")
-        .accessibilityIdentifier("settings")
+    }
+}
+
+extension View {
+    func galleryTitle() -> some View {
+        font(.system(.largeTitle, design: .serif, weight: .bold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 4)
+            .accessibilityAddTraits(.isHeader)
     }
 }

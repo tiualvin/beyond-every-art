@@ -4,6 +4,7 @@ import Foundation
 /// contact, a replay and an eraser. Zero is outside, 255 is printed linework.
 struct RegionGuide {
     static let line: UInt8 = 255
+    let artwork: Artwork
     let width: Int
     let height: Int
     let scale: Int
@@ -13,21 +14,25 @@ struct RegionGuide {
     enum Error: Swift.Error { case invalidGuide }
 
     init(bakery data: Data) throws {
-        // Pin the *raster* too. A different guide must never silently change
-        // which part of a saved drawing may receive paint.
-        let bytes = Array(data)
-        guard bytes.count == 139_395,
-            bytes.prefix(4).elementsEqual("DPR1".utf8),
-            data.dappleChecksum == 0xb350e5d8afa88f77
+        try self.init(artwork: .bakeryNap, data: data)
+    }
+
+    init(artwork: Artwork, data: Data) throws {
+        self.artwork = artwork
+        // A mismatched raster must never change the boundary of a saved mark.
+        guard data.count > 42, (data.count - 42).isMultiple(of: 3),
+            data.prefix(4).elementsEqual("DPR1".utf8),
+            data.dappleChecksum == artwork.rasterChecksum
         else { throw Error.invalidGuide }
+        let bytes = Array(data)
         width = Int(bytes[4]) + 256 * Int(bytes[5])
         height = Int(bytes[6]) + 256 * Int(bytes[7])
         scale = Int(bytes[8])
         let sourceCount = Int(bytes[9])
         let source = bytes[10..<42].map { String(format: "%02x", $0) }.joined()
-        guard width == BakeryNap.width, height == BakeryNap.height,
-            scale == BakeryNap.scale, sourceCount == 214,
-            source == BakeryNap.sourceGuideHash
+        guard width == artwork.pixelWidth, height == artwork.pixelHeight,
+            scale == Artwork.scale, sourceCount == artwork.sourceRegions,
+            source == artwork.guideHash
         else { throw Error.invalidGuide }
         var grid: [UInt8] = []
         grid.reserveCapacity(width * height)
@@ -40,6 +45,11 @@ struct RegionGuide {
             grid.append(contentsOf: repeatElement(tag, count: length))
         }
         guard grid.count == width * height else { throw Error.invalidGuide }
+        guard artwork == .bakeryNap else {
+            count = sourceCount
+            labels = grid
+            return
+        }
         // The short break at the top of the right doughnut joins its hole to
         // the icing in source component 170. For this exact raster, take only
         // the interior run between the two ink edges on each enclosed row.
@@ -65,6 +75,7 @@ struct RegionGuide {
     /// A small unprinted page for rendering a brush sample with the real nib.
     init(previewWidth: Int, height: Int, scale: Int) {
         precondition(previewWidth > 0 && height > 0 && scale > 0)
+        artwork = .bakeryNap  // Preview surfaces are never persisted.
         width = previewWidth * scale
         self.height = height * scale
         self.scale = scale

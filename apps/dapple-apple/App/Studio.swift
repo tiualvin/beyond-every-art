@@ -15,37 +15,16 @@ struct OpenBook {
     let painting: Painting
     let gpu: PaperGPU?
 
-    static func load() throws -> OpenBook {
-        let manager = FileManager.default
-        let base = try manager.url(
-            for: .applicationSupportDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: true)
-        var root = base.appendingPathComponent("DappleApple-v1", isDirectory: true)
-        let arguments = ProcessInfo.processInfo.arguments
-        if let i = arguments.firstIndex(of: "-DappleTestBook") {
-            #if DEBUG
-                guard i + 1 < arguments.count, let id = UUID(uuidString: arguments[i + 1]) else {
-                    throw PageStoreError.incompatiblePage
-                }
-                root = base.appendingPathComponent("DappleTestBooks").appendingPathComponent(id.uuidString)
-            #else
-                // A misconfigured automation must never fall through to a real book.
-                throw PageStoreError.incompatiblePage
-            #endif
-        }
-        let (guide, art) = try ArtResources.load()
-        let store = PageStore(root: root, guide: guide)
+    static func load(_ artwork: Artwork, from library: LibraryStorage, kit: BrushKit) throws -> OpenBook {
+        try library.authorize(artwork)
+        let (guide, art) = try ArtResources.load(artwork)
+        let store = PageStore(root: library.root, guide: guide)
         let document = try store.open()
-        let cache = manager.urls(for: .cachesDirectory, in: .userDomainMask).first.map {
-            ReplayCache(
-                url: $0.appendingPathComponent("DappleApple-v1", isDirectory: true)
-                    .appendingPathComponent(root.lastPathComponent + "-bakery-nap.pigment"))
-        }
+        let cache = library.replayCache(artwork)
         let painting = try Painting(
             guide: guide, document: document.drawing,
             replayCache: document.recovery == nil ? cache : nil)
         let cover = try ArtResources.cover(painting, printLayer: art)
-        let kit = store.loadKit()
         return OpenBook(
             store: PageWriter(store), replayCache: cache, recovery: document.recovery, kit: kit,
             art: art, cover: cover, painting: painting, gpu: try? PaperGPU(artwork: art))
@@ -124,15 +103,8 @@ final class Studio {
         writer.changed = { [weak self] state in self?.saveState(state) }
     }
 
+    var artwork: Artwork { painting.surface.guide.artwork }
     var acceptsDrawing: Bool { editing && !busy && !closing && recovery == nil && tools.tray == nil }
-    var appearance: ColorScheme? {
-        switch kit.appearance {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
-        }
-    }
-
     func keepRecoveredCopy() {
         guard recovery != nil, !busy else { return }
         busy = true
@@ -142,6 +114,7 @@ final class Studio {
                 recovery = nil
             } catch { problem = .recovery }
             busy = false
+            if recovery == nil { open() }
         }
     }
 
@@ -149,6 +122,7 @@ final class Studio {
         guard recovery == nil, !busy else { return }
         needsFit = false
         tools = ToolState()
+        if kit.fixed { tools.toggleLock() }
         editing = true
     }
 
@@ -173,7 +147,7 @@ final class Studio {
         guard !state.busy else { return }
         endBackgroundTaskIfReady()
         guard closing, !refreshingCover else { return }
-        if state.pageFailed { closing = false; return }
+        if state.pageFailed || state.settingsFailed { closing = false; return }
         if previewDirty { refreshCover() } else { closing = false; editing = false }
     }
 

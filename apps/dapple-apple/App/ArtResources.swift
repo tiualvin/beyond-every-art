@@ -5,13 +5,18 @@ import ImageIO
 enum ArtResources {
     enum Failure: Error { case assetMissing, decoding }
 
-    static func load(bundle: Bundle = .main) throws -> (RegionGuide, PrintLayer) {
-        guard let regions = bundle.url(forResource: BakeryNap.id, withExtension: "regions"),
-            let url = bundle.url(forResource: BakeryNap.id, withExtension: "jpg")
-        else {
+    static func guide(for artwork: Artwork, bundle: Bundle = .main) throws -> RegionGuide {
+        guard let regions = bundle.url(forResource: artwork.id, withExtension: "regions") else {
             throw Failure.assetMissing
         }
-        let guide = try RegionGuide(bakery: Data(contentsOf: regions))
+        return try RegionGuide(artwork: artwork, data: Data(contentsOf: regions))
+    }
+
+    static func load(_ artwork: Artwork = .bakeryNap, bundle: Bundle = .main) throws -> (RegionGuide, PrintLayer) {
+        let guide = try guide(for: artwork, bundle: bundle)
+        guard let url = bundle.url(forResource: artwork.id, withExtension: artwork.imageExtension) else {
+            throw Failure.assetMissing
+        }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw Failure.decoding }
@@ -28,7 +33,7 @@ enum ArtResources {
             let scale = CGFloat(guide.scale)
             context.scaleBy(x: scale, y: scale)
             context.interpolationQuality = .high
-            context.draw(image, in: BakeryNap.illustration)
+            context.draw(image, in: artwork.illustration)
         }
         return (guide, PrintLayer(pixels: pixels, guide: guide))
     }
@@ -49,7 +54,9 @@ enum ArtResources {
 
     static func cover(_ page: Painting, printLayer: PrintLayer) throws -> CGImage {
         let data = page.surface.composite(with: printLayer, starter: page.document.starter)
-        guard let image = image(data) else { throw Failure.decoding }
+        guard let image = image(data, width: page.surface.guide.width, height: page.surface.guide.height) else {
+            throw Failure.decoding
+        }
         return image
     }
 }
