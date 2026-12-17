@@ -1,4 +1,5 @@
-// Offline asset tool only. Pin the identical path sampler used by #270.
+// Offline asset compiler. The Xcode targets need neither JS nor Skia.
+// Use CanvasKit 0.41.0 to keep the path containment rules of Dapple #270.
 // node Scripts/bake-regions.mjs /path/to/tools/node_modules [--check]
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -7,67 +8,202 @@ import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
 const local = createRequire(resolve(process.argv[2], 'generator.cjs'))
-const init = local('canvaskit-wasm')
-const sk = await init()
-const source = new URL('../App/Resources/bakery-nap.json', import.meta.url)
-const target = new URL('../App/Resources/bakery-nap.regions', import.meta.url)
-const raw = readFileSync(source)
-const paths = JSON.parse(raw)
-assert.equal(paths.length, 214)
-
+const sk = await local('canvaskit-wasm')()
+const pages = JSON.parse(readFileSync(new URL('artwork.json', import.meta.url)))
 const scale = 3
-const width = 360 * scale,
-  height = 535 * scale
-const labels = Buffer.alloc(width * height)
-// #270 renders the inset illustration with a ten-point corner radius.
-for (let y = 0; y < height; ++y) {
-  for (let x = 0; x < width; ++x) {
-    const u = Math.max(0, Math.abs(180 - (x + 0.5) / scale) - 159)
-    const v = Math.max(0, Math.abs(267.5 - (y + 0.5) / scale) - 244.5)
-    if (u * u + v * v <= 100) labels[y * width + x] = 255
-  }
+const width = 360 * scale
+const resource = (name) => new URL('../App/Resources/' + name, import.meta.url)
+function output(target, value) {
+  const bytes = Buffer.from(value)
+  if (process.argv.includes('--check')) {
+    assert(
+      bytes.equals(readFileSync(target)),
+      'Asset differs: ' + target.pathname,
+    )
+  } else writeFileSync(target, bytes)
 }
-for (const [i, [left, top, right, bottom, svg]] of paths.entries()) {
-  const path = sk.Path.MakeFromSVGString(svg)
-  assert(path)
-  for (let y = Math.floor(top * scale); y < Math.ceil(bottom * scale); y++) {
-    for (let x = Math.floor(left * scale); x < Math.ceil(right * scale); x++) {
-      const p = y * width + x
-      if (labels[p] !== 255) continue
-      const u = (x + 0.5) / scale,
-        v = (y + 0.5) / scale
-      if (
-        u >= left &&
-        u <= right &&
-        v >= top &&
-        v <= bottom &&
-        path.contains(u, v)
-      ) {
-        labels[p] = i + 1
+
+// Preserve the two original weights and colors. The transparent printed
+// layer never becomes editable pigment. Region-only gap bridges stay invisible.
+function lineArtwork(page, height) {
+  const surface = sk.MakeSurface(width, height)
+  const canvas = surface.getCanvas()
+  canvas.clear(sk.TRANSPARENT)
+  canvas.scale(scale, scale)
+  const paint = new sk.Paint()
+  paint.setAntiAlias(true)
+  paint.setStyle(sk.PaintStyle.Stroke)
+  paint.setStrokeCap(sk.StrokeCap.Round)
+  paint.setStrokeJoin(sk.StrokeJoin.Round)
+  for (const [paths, weight, rgb] of [
+    [page.outlines, 1.7, [57, 54, 60]],
+    [page.details, 0.95, [87, 83, 91]],
+  ]) {
+    const path = sk.Path.MakeFromSVGString(paths.join(' '))
+    assert(path)
+    paint.setColor(sk.Color(...rgb, 1))
+    paint.setStrokeWidth(weight)
+    canvas.drawPath(path, paint)
+    path.delete()
+  }
+  surface.flush()
+  const image = surface.makeImageSnapshot()
+  const bytes = image.encodeToBytes(sk.ImageFormat.PNG, 100)
+  assert(bytes)
+  output(resource(page.id + '.png'), bytes)
+  image.delete()
+  paint.delete()
+  surface.delete()
+}
+
+function regions(page, height) {
+  const raw = readFileSync(resource(page.id + '.json'))
+  const paths = JSON.parse(raw)
+  assert(paths.length > 0 && paths.length < 255)
+  const labels = Buffer.alloc(width * height, 255)
+  if (!page.outlines) {
+    const radius = page.paperHeight === 420 ? 32 : 10
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = Math.max(
+          0,
+          Math.abs(180 - (x + 0.5) / scale) - (169 - radius),
+        )
+        const v = Math.max(
+          0,
+          Math.abs(page.paperHeight / 2 - (y + 0.5) / scale) -
+            (page.paperHeight / 2 - 13 - radius),
+        )
+        if (u * u + v * v > radius * radius) labels[y * width + x] = 0
       }
     }
   }
-  path.delete()
+  for (const [i, [left, top, right, bottom, svg]] of paths.entries()) {
+    const path = sk.Path.MakeFromSVGString(svg)
+    assert(path)
+    for (
+      let y = Math.max(0, Math.floor(top * scale));
+      y < Math.min(height, Math.ceil(bottom * scale));
+      y++
+    ) {
+      for (
+        let x = Math.max(0, Math.floor(left * scale));
+        x < Math.min(width, Math.ceil(right * scale));
+        x++
+      ) {
+        const p = y * width + x
+        if (labels[p] !== 255) continue
+        const u = (x + 0.5) / scale,
+          v = (y + 0.5) / scale
+        if (
+          u >= left &&
+          u <= right &&
+          v >= top &&
+          v <= bottom &&
+          path.contains(u, v)
+        )
+          labels[p] = i + 1
+      }
+    }
+    path.delete()
+  }
+  const header = Buffer.alloc(42)
+  header.write('DPR1')
+  header.writeUInt16LE(width, 4)
+  header.writeUInt16LE(height, 6)
+  header[8] = scale
+  header[9] = paths.length
+  const sha = createHash('sha256').update(raw).digest()
+  sha.copy(header, 10)
+  const runs = []
+  for (let i = 0; i < labels.length;) {
+    const start = i
+    while (
+      i < labels.length &&
+      labels[i] === labels[start] &&
+      i - start < 65535
+    )
+      i++
+    const count = i - start
+    runs.push(count & 255, count >> 8, labels[start])
+  }
+  const file = Buffer.concat([header, Buffer.from(runs)])
+  assert.equal(file[9], paths.length)
+  output(resource(page.id + '.regions'), file)
+  let checksum = 14695981039346656037n
+  for (const b of file)
+    checksum = BigInt.asUintN(64, (checksum ^ BigInt(b)) * 1099511628211n)
+  console.log(
+    page.id,
+    paths.length,
+    'paths',
+    labels.length,
+    'pixels',
+    file.length,
+    'bytes',
+  )
+  return {
+    sha: sha.toString('hex'),
+    checksum: checksum.toString(16),
+    count: paths.length,
+  }
 }
 
-const header = Buffer.alloc(42)
-header.write('DPR1')
-header.writeUInt16LE(width, 4)
-header.writeUInt16LE(height, 6)
-header[8] = scale
-header[9] = paths.length
-createHash('sha256').update(raw).digest().copy(header, 10)
-const runs = []
-for (let i = 0; i < labels.length;) {
-  const start = i
-  while (i < labels.length && labels[i] === labels[start] && i - start < 65535)
-    i++
-  const count = i - start
-  runs.push(count & 255, count >> 8, labels[start])
+const keys = []
+let swift =
+  '// Generated by Scripts/bake-regions.mjs from the bundled Dapple artwork.\n'
+swift += 'extension Artwork {\n'
+const text = JSON.stringify
+for (const page of pages) {
+  const points = page.paperHeight ?? 440
+  const height = points * scale
+  if (page.outlines) lineArtwork(page, height)
+  const guide = regions(page, height)
+  const key = page.id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())
+  keys.push(key)
+  const kind = page.outlines
+    ? 'drawing'
+    : page.lineArt
+      ? 'lineIllustration'
+      : 'illustration'
+  swift += '    static let ' + key + ' = Artwork(\n'
+  swift +=
+    '        id: ' + text(page.id) + ', title: ' + text(page.title) + ',\n'
+  swift += '        description: ' + text(page.description) + ',\n'
+  swift +=
+    '        collection: ' +
+    (page.collection ? text(page.collection) : 'nil') +
+    ', category: ' +
+    text(page.category) +
+    ', difficulty: .' +
+    page.difficulty.toLowerCase() +
+    ',\n'
+  swift +=
+    '        keywords: [' +
+    page.keywords.map((x) => text(x)).join(', ') +
+    '],\n'
+  swift +=
+    '        kind: .' +
+    kind +
+    ', heightPoints: ' +
+    points +
+    ', sourceRegions: ' +
+    guide.count +
+    ',\n'
+  swift += '        guideHash: "' + guide.sha + '",\n'
+  swift += '        rasterChecksum: 0x' + guide.checksum + ')\n\n'
 }
-const file = Buffer.concat([header, Buffer.from(runs)])
-if (process.argv.includes('--check'))
-  assert.deepEqual(file, readFileSync(target))
-else writeFileSync(target, file)
-console.log(labels.length, 'guide pixels,', file.length, 'encoded bytes')
-console.log('Guide SHA-256', createHash('sha256').update(file).digest('hex'))
+swift += '    static let all: [Artwork] = [\n'
+for (let i = 0; i < keys.length; i += 4)
+  swift +=
+    '        ' +
+    keys
+      .slice(i, i + 4)
+      .map((k) => '.' + k)
+      .join(', ') +
+    ',\n'
+swift += '    ]\n}\n'
+output(
+  new URL('../Sources/DappleCore/Artwork+Pages.swift', import.meta.url),
+  swift,
+)

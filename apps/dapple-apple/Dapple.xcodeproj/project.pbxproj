@@ -19,6 +19,8 @@
 		FA7142188C8D13BA2F46B3BC /* Studio.swift in Sources */ = { isa = PBXBuildFile; fileRef = C56D8ED7DE16361ED9D5E20F /* Studio.swift */; };
 		D91705DA64A8B67538C3A8F7 /* ToolTray.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0DE0CA7F6B8753D78BCE8AA8 /* ToolTray.swift */; };
 		9B633593A7057C279152A1F1 /* Pigment.c in Sources */ = { isa = PBXBuildFile; fileRef = E1900EC3DC0186B1511F358F /* Pigment.c */; };
+		F99702D63B02B5EDF87EC677 /* Artwork+Pages.swift in Sources */ = { isa = PBXBuildFile; fileRef = 8973883E0AC2833497756628 /* Artwork+Pages.swift */; };
+		2FEE77E840FD741C657F464F /* Artwork.swift in Sources */ = { isa = PBXBuildFile; fileRef = C6B0C677FE03C14C2AFC7444 /* Artwork.swift */; };
 		E1D0F2499E9339F7567C5B86 /* CanvasInput.swift in Sources */ = { isa = PBXBuildFile; fileRef = B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */; };
 		FA45DA7C51CDFB0A3FFD56DF /* EditorLayout.swift in Sources */ = { isa = PBXBuildFile; fileRef = AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */; };
 		FAF8628FE7C135CBCDCC40EC /* Ink.swift in Sources */ = { isa = PBXBuildFile; fileRef = 0B84BBB65B9EC8870F9C9A56 /* Ink.swift */; };
@@ -34,6 +36,37 @@
 		14D0514823D98B36614C0ED6 /* Assets.xcassets in Resources */ = { isa = PBXBuildFile; fileRef = 7B5CDB74405226901D380795 /* Assets.xcassets */; };
 		3CD75B6634C72B3185396787 /* bakery-nap.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 21ED3B707791A46B092B34A0 /* bakery-nap.jpg */; };
 		F5558B62B53A88B132EEDA20 /* bakery-nap.regions in Resources */ = { isa = PBXBuildFile; fileRef = 8DE6D19C5FC41B4D5F68EB0D /* bakery-nap.regions */; };
+		AF2ACE57297CEEF3C0345B3A /* bread-day.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 93ADFCD1B816ADDB2DE3BA1A /* bread-day.jpg */; };
+		8BF7AB81374E1F11C155C343 /* bread-day.regions in Resources */ = { isa = PBXBuildFile; fileRef = 63A5809355D60371FAFCBA68 /* bread-day.regions */; };
+		DD6417982BF6AE944BF10DB5 /* coastal-walk.png in Resources */ = { isa = PBXBuildFile; fileRef = 913E7018A1C48066148048B4 /* coastal-walk.png */; };
+		7AC042F3D7C6DFD108307BBA /* coastal-walk.regions in Resources */ = { isa = PBXBuildFile; fileRef = EA731135DECCD43CB5F7A1AC /* coastal-walk.regions */; };
+		86C97AB6790F29D5B9D393EC /* dark-preview.jpg in Resources */ = { isa = PBXBuildFile; fileRef = F1F094E13CD77E44340D042E /* dark-preview.jpg */; };
+		A3909FC7C358E1E87B960AB9 /* favorites.png in Resources */ = { isa = PBXBuildFile; fileRef = 2767DEF83B5159F3363BD441 /* favorites.png */; };
+		F683C043DEC8244A98B96517 /* flower-shop.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 530261AA9F7012C08E64EAB5 /* flower-shop.jpg */; };
+		8CEEB7A7D114C26FE4128F12 /* flower-shop.regions in Resources */ = { isa = PBXBuildFile; fileRef = E2BEAE4CE4AB3C0CD97C0A28 /* flower-shop.regions */; };
+		FB544F9EC9330828148B20EA /* garden-anemones.png in Resources */ = { isa = PBXBuildFile; fileRef = F36723D43B5FE7CC3DB1AD6D /* garden-anemones.png */; };
+		94FF69D5D04455CEC9953279 /* garden-anemones.regions in Resources */ = { isa = PBXBuildFile; fileRef = 6FC1E8158B0F974300D7B30F /* garden-anemones.regions */; };
+		BFE5EF8EE5F2CC55B4549B06 /* hillside-cottages.png in Resources */ = { isa = PBXBuildFile; fileRef = 92B1353C767C8865BEE5B7C0 /* hillside-cottages.png */; };
+		5E9793B87AC12D419F6E9FA3 /* hillside-cottages.regions in Resources */ = { isa = PBXBuildFile; fileRef = 67B6FAC0275314335E96A380 /* hillside-cottages.regions */; };
+		A6A3F03D1474B7C9BC39B7B6 /* library.png in Resources */ = { isa = PBXBuildFile; fileRef = F8238FDAEE00B4D7EDCC0893 /* library.png */; };
+		59915E1B94197336F45B3124 /* light-preview.jpg in Resources */ = { isa = PBXBuildFile; fileRef = C2749BDEFBAA81CD0DD29C80 /* light-preview.jpg */; };
+		67381677C2D2A0B050845190 /* luna-moth.png in Resources */ = { isa = PBXBuildFile; fileRef = 41B3764488C7FDC49EC408FE /* luna-moth.png */; };
+		5F7336B7877F1885ADD9FF1E /* luna-moth.regions in Resources */ = { isa = PBXBuildFile; fileRef = 8A0CAEDEFA3836CBF0F5B70B /* luna-moth.regions */; };
+		19755262C1CD5F20C118827F /* moonlit-story.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 3BF2539DB210E5AF79241DD3 /* moonlit-story.jpg */; };
+		D41400081D7400F98D0C3BC0 /* moonlit-story.regions in Resources */ = { isa = PBXBuildFile; fileRef = 2D836DA259CC542EDCFABDCC /* moonlit-story.regions */; };
+		51BE40618E18B7BBA3D5FC2D /* moonrise-cove.png in Resources */ = { isa = PBXBuildFile; fileRef = 6DA3966C5312131253514FF7 /* moonrise-cove.png */; };
+		865A933AC2CFEF8CECF88290 /* moonrise-cove.regions in Resources */ = { isa = PBXBuildFile; fileRef = A45B4BC151D149727E705AFF /* moonrise-cove.regions */; };
+		7947613F355FD84DA5D1BD44 /* olive-grove.png in Resources */ = { isa = PBXBuildFile; fileRef = 299B6632DCDC43EB907E3397 /* olive-grove.png */; };
+		1C3BD2B895BE0AEDA5B083FD /* olive-grove.regions in Resources */ = { isa = PBXBuildFile; fileRef = A2D633FB1D12ADBF6AD9A5D1 /* olive-grove.regions */; };
+		05CDA9B5DA223FF735F07789 /* pond-pals.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 291D6F4164C20BCD2C8C8223 /* pond-pals.jpg */; };
+		31D81D76ED5FCE8A7DD3E699 /* pond-pals.regions in Resources */ = { isa = PBXBuildFile; fileRef = 206677B0982AA21EEA0AEF2B /* pond-pals.regions */; };
+		CCAD4187215013CAB2DE4CC7 /* settings.png in Resources */ = { isa = PBXBuildFile; fileRef = 35E43CA5E0D35B3FF49257E5 /* settings.png */; };
+		9DDBDB8EBB180F70A5BEC157 /* studio.png in Resources */ = { isa = PBXBuildFile; fileRef = FFFF7C53E08DA9D0109AB24F /* studio.png */; };
+		F6A1AA6877F6E7A49C9B907E /* system-preview.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 1D86714A734058CB35CDB690 /* system-preview.jpg */; };
+		AEB75B509C1E6AE5B2FFAADA /* tea-for-two.png in Resources */ = { isa = PBXBuildFile; fileRef = F66B7959ECDAC62BFB00330B /* tea-for-two.png */; };
+		A2EEE1DE55305680496AFFB3 /* tea-for-two.regions in Resources */ = { isa = PBXBuildFile; fileRef = 772F52CF30CE2BB04C223DC4 /* tea-for-two.regions */; };
+		296E83D971BA4C106A0BEBDA /* window-seat.jpg in Resources */ = { isa = PBXBuildFile; fileRef = AB2B3E7E8C6B91590D3D9E8E /* window-seat.jpg */; };
+		292A6A28C3DA9B55108C82D0 /* window-seat.regions in Resources */ = { isa = PBXBuildFile; fileRef = 59BC5CFE13E2CF02139BCAF1 /* window-seat.regions */; };
 		FEFF565956B1AC650858FC09 /* CacheTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A5237CDAF8B423EB507B8DFD /* CacheTests.swift */; };
 		10EFE4FA030220C235B3D580 /* InteractionTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 5A7A42DE5003B14E3F174992 /* InteractionTests.swift */; };
 		7F90E0149ED91345C388F45E /* MediaTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = 5A321601252324FAD8DE1879 /* MediaTests.swift */; };
@@ -78,11 +111,56 @@
 		21ED3B707791A46B092B34A0 /* bakery-nap.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "bakery-nap.jpg"; sourceTree = "<group>"; };
 		E7378379D6698483DD6645C6 /* bakery-nap.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "bakery-nap.json"; sourceTree = "<group>"; };
 		8DE6D19C5FC41B4D5F68EB0D /* bakery-nap.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "bakery-nap.regions"; sourceTree = "<group>"; };
+		93ADFCD1B816ADDB2DE3BA1A /* bread-day.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "bread-day.jpg"; sourceTree = "<group>"; };
+		9AC722D27B4A9D52370CFCF2 /* bread-day.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "bread-day.json"; sourceTree = "<group>"; };
+		63A5809355D60371FAFCBA68 /* bread-day.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "bread-day.regions"; sourceTree = "<group>"; };
+		9ECF3BD6920BA4EC005661C6 /* coastal-walk.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "coastal-walk.json"; sourceTree = "<group>"; };
+		913E7018A1C48066148048B4 /* coastal-walk.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "coastal-walk.png"; sourceTree = "<group>"; };
+		EA731135DECCD43CB5F7A1AC /* coastal-walk.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "coastal-walk.regions"; sourceTree = "<group>"; };
+		F1F094E13CD77E44340D042E /* dark-preview.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "dark-preview.jpg"; sourceTree = "<group>"; };
+		2767DEF83B5159F3363BD441 /* favorites.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = favorites.png; sourceTree = "<group>"; };
+		530261AA9F7012C08E64EAB5 /* flower-shop.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "flower-shop.jpg"; sourceTree = "<group>"; };
+		19E7A2753CCEAF979D765FAF /* flower-shop.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "flower-shop.json"; sourceTree = "<group>"; };
+		E2BEAE4CE4AB3C0CD97C0A28 /* flower-shop.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "flower-shop.regions"; sourceTree = "<group>"; };
+		C5CB64C5AA733BC8A813A76D /* garden-anemones.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "garden-anemones.json"; sourceTree = "<group>"; };
+		F36723D43B5FE7CC3DB1AD6D /* garden-anemones.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "garden-anemones.png"; sourceTree = "<group>"; };
+		6FC1E8158B0F974300D7B30F /* garden-anemones.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "garden-anemones.regions"; sourceTree = "<group>"; };
+		9A4C8F9CA8BD6D11BAB6D619 /* hillside-cottages.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "hillside-cottages.json"; sourceTree = "<group>"; };
+		92B1353C767C8865BEE5B7C0 /* hillside-cottages.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "hillside-cottages.png"; sourceTree = "<group>"; };
+		67B6FAC0275314335E96A380 /* hillside-cottages.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "hillside-cottages.regions"; sourceTree = "<group>"; };
+		F8238FDAEE00B4D7EDCC0893 /* library.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = library.png; sourceTree = "<group>"; };
+		C2749BDEFBAA81CD0DD29C80 /* light-preview.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "light-preview.jpg"; sourceTree = "<group>"; };
+		1B69C282B6FD92BB58B41E4F /* luna-moth.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "luna-moth.json"; sourceTree = "<group>"; };
+		41B3764488C7FDC49EC408FE /* luna-moth.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "luna-moth.png"; sourceTree = "<group>"; };
+		8A0CAEDEFA3836CBF0F5B70B /* luna-moth.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "luna-moth.regions"; sourceTree = "<group>"; };
+		3BF2539DB210E5AF79241DD3 /* moonlit-story.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "moonlit-story.jpg"; sourceTree = "<group>"; };
+		19DAE8D1DFBEC72710E55A9A /* moonlit-story.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "moonlit-story.json"; sourceTree = "<group>"; };
+		2D836DA259CC542EDCFABDCC /* moonlit-story.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "moonlit-story.regions"; sourceTree = "<group>"; };
+		F3DC2113A33EF2CBFB8F06C2 /* moonrise-cove.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "moonrise-cove.json"; sourceTree = "<group>"; };
+		6DA3966C5312131253514FF7 /* moonrise-cove.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "moonrise-cove.png"; sourceTree = "<group>"; };
+		A45B4BC151D149727E705AFF /* moonrise-cove.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "moonrise-cove.regions"; sourceTree = "<group>"; };
+		A978A83470EFA4EC14C1F4FD /* olive-grove.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "olive-grove.json"; sourceTree = "<group>"; };
+		299B6632DCDC43EB907E3397 /* olive-grove.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "olive-grove.png"; sourceTree = "<group>"; };
+		A2D633FB1D12ADBF6AD9A5D1 /* olive-grove.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "olive-grove.regions"; sourceTree = "<group>"; };
+		291D6F4164C20BCD2C8C8223 /* pond-pals.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "pond-pals.jpg"; sourceTree = "<group>"; };
+		4869F2497107D0A12C1ED599 /* pond-pals.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "pond-pals.json"; sourceTree = "<group>"; };
+		206677B0982AA21EEA0AEF2B /* pond-pals.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "pond-pals.regions"; sourceTree = "<group>"; };
+		35E43CA5E0D35B3FF49257E5 /* settings.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = settings.png; sourceTree = "<group>"; };
+		FFFF7C53E08DA9D0109AB24F /* studio.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = studio.png; sourceTree = "<group>"; };
+		1D86714A734058CB35CDB690 /* system-preview.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "system-preview.jpg"; sourceTree = "<group>"; };
+		7030963E8564E1EB297DD608 /* tea-for-two.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "tea-for-two.json"; sourceTree = "<group>"; };
+		F66B7959ECDAC62BFB00330B /* tea-for-two.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "tea-for-two.png"; sourceTree = "<group>"; };
+		772F52CF30CE2BB04C223DC4 /* tea-for-two.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "tea-for-two.regions"; sourceTree = "<group>"; };
+		AB2B3E7E8C6B91590D3D9E8E /* window-seat.jpg */ = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "window-seat.jpg"; sourceTree = "<group>"; };
+		48C9220DA39BE57C8041FAC3 /* window-seat.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "window-seat.json"; sourceTree = "<group>"; };
+		59BC5CFE13E2CF02139BCAF1 /* window-seat.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "window-seat.regions"; sourceTree = "<group>"; };
 		C56D8ED7DE16361ED9D5E20F /* Studio.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		0DE0CA7F6B8753D78BCE8AA8 /* ToolTray.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolTray.swift; sourceTree = "<group>"; };
 		E1900EC3DC0186B1511F358F /* Pigment.c */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Pigment.c; sourceTree = "<group>"; };
 		3B89AB4F4251225213FA658D /* Pigment.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Pigment.h; sourceTree = "<group>"; };
 		04AACBE18C49E9B991D39B73 /* module.modulemap */ = { isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
+		8973883E0AC2833497756628 /* Artwork+Pages.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Artwork+Pages.swift"; sourceTree = "<group>"; };
+		C6B0C677FE03C14C2AFC7444 /* Artwork.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Artwork.swift; sourceTree = "<group>"; };
 		B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasInput.swift; sourceTree = "<group>"; };
 		AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorLayout.swift; sourceTree = "<group>"; };
 		0B84BBB65B9EC8870F9C9A56 /* Ink.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
@@ -141,6 +219,49 @@
 				21ED3B707791A46B092B34A0 /* bakery-nap.jpg */,
 				E7378379D6698483DD6645C6 /* bakery-nap.json */,
 				8DE6D19C5FC41B4D5F68EB0D /* bakery-nap.regions */,
+				93ADFCD1B816ADDB2DE3BA1A /* bread-day.jpg */,
+				9AC722D27B4A9D52370CFCF2 /* bread-day.json */,
+				63A5809355D60371FAFCBA68 /* bread-day.regions */,
+				9ECF3BD6920BA4EC005661C6 /* coastal-walk.json */,
+				913E7018A1C48066148048B4 /* coastal-walk.png */,
+				EA731135DECCD43CB5F7A1AC /* coastal-walk.regions */,
+				F1F094E13CD77E44340D042E /* dark-preview.jpg */,
+				2767DEF83B5159F3363BD441 /* favorites.png */,
+				530261AA9F7012C08E64EAB5 /* flower-shop.jpg */,
+				19E7A2753CCEAF979D765FAF /* flower-shop.json */,
+				E2BEAE4CE4AB3C0CD97C0A28 /* flower-shop.regions */,
+				C5CB64C5AA733BC8A813A76D /* garden-anemones.json */,
+				F36723D43B5FE7CC3DB1AD6D /* garden-anemones.png */,
+				6FC1E8158B0F974300D7B30F /* garden-anemones.regions */,
+				9A4C8F9CA8BD6D11BAB6D619 /* hillside-cottages.json */,
+				92B1353C767C8865BEE5B7C0 /* hillside-cottages.png */,
+				67B6FAC0275314335E96A380 /* hillside-cottages.regions */,
+				F8238FDAEE00B4D7EDCC0893 /* library.png */,
+				C2749BDEFBAA81CD0DD29C80 /* light-preview.jpg */,
+				1B69C282B6FD92BB58B41E4F /* luna-moth.json */,
+				41B3764488C7FDC49EC408FE /* luna-moth.png */,
+				8A0CAEDEFA3836CBF0F5B70B /* luna-moth.regions */,
+				3BF2539DB210E5AF79241DD3 /* moonlit-story.jpg */,
+				19DAE8D1DFBEC72710E55A9A /* moonlit-story.json */,
+				2D836DA259CC542EDCFABDCC /* moonlit-story.regions */,
+				F3DC2113A33EF2CBFB8F06C2 /* moonrise-cove.json */,
+				6DA3966C5312131253514FF7 /* moonrise-cove.png */,
+				A45B4BC151D149727E705AFF /* moonrise-cove.regions */,
+				A978A83470EFA4EC14C1F4FD /* olive-grove.json */,
+				299B6632DCDC43EB907E3397 /* olive-grove.png */,
+				A2D633FB1D12ADBF6AD9A5D1 /* olive-grove.regions */,
+				291D6F4164C20BCD2C8C8223 /* pond-pals.jpg */,
+				4869F2497107D0A12C1ED599 /* pond-pals.json */,
+				206677B0982AA21EEA0AEF2B /* pond-pals.regions */,
+				35E43CA5E0D35B3FF49257E5 /* settings.png */,
+				FFFF7C53E08DA9D0109AB24F /* studio.png */,
+				1D86714A734058CB35CDB690 /* system-preview.jpg */,
+				7030963E8564E1EB297DD608 /* tea-for-two.json */,
+				F66B7959ECDAC62BFB00330B /* tea-for-two.png */,
+				772F52CF30CE2BB04C223DC4 /* tea-for-two.regions */,
+				AB2B3E7E8C6B91590D3D9E8E /* window-seat.jpg */,
+				48C9220DA39BE57C8041FAC3 /* window-seat.json */,
+				59BC5CFE13E2CF02139BCAF1 /* window-seat.regions */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -188,6 +309,8 @@
 		3AA6CAC0F4041FAE2E25146F /* DappleCore */ = {
 			isa = PBXGroup;
 			children = (
+				8973883E0AC2833497756628 /* Artwork+Pages.swift */,
+				C6B0C677FE03C14C2AFC7444 /* Artwork.swift */,
 				B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */,
 				AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */,
 				0B84BBB65B9EC8870F9C9A56 /* Ink.swift */,
@@ -381,6 +504,37 @@
 				14D0514823D98B36614C0ED6 /* Assets.xcassets in Resources */,
 				3CD75B6634C72B3185396787 /* bakery-nap.jpg in Resources */,
 				F5558B62B53A88B132EEDA20 /* bakery-nap.regions in Resources */,
+				AF2ACE57297CEEF3C0345B3A /* bread-day.jpg in Resources */,
+				8BF7AB81374E1F11C155C343 /* bread-day.regions in Resources */,
+				DD6417982BF6AE944BF10DB5 /* coastal-walk.png in Resources */,
+				7AC042F3D7C6DFD108307BBA /* coastal-walk.regions in Resources */,
+				86C97AB6790F29D5B9D393EC /* dark-preview.jpg in Resources */,
+				A3909FC7C358E1E87B960AB9 /* favorites.png in Resources */,
+				F683C043DEC8244A98B96517 /* flower-shop.jpg in Resources */,
+				8CEEB7A7D114C26FE4128F12 /* flower-shop.regions in Resources */,
+				FB544F9EC9330828148B20EA /* garden-anemones.png in Resources */,
+				94FF69D5D04455CEC9953279 /* garden-anemones.regions in Resources */,
+				BFE5EF8EE5F2CC55B4549B06 /* hillside-cottages.png in Resources */,
+				5E9793B87AC12D419F6E9FA3 /* hillside-cottages.regions in Resources */,
+				A6A3F03D1474B7C9BC39B7B6 /* library.png in Resources */,
+				59915E1B94197336F45B3124 /* light-preview.jpg in Resources */,
+				67381677C2D2A0B050845190 /* luna-moth.png in Resources */,
+				5F7336B7877F1885ADD9FF1E /* luna-moth.regions in Resources */,
+				19755262C1CD5F20C118827F /* moonlit-story.jpg in Resources */,
+				D41400081D7400F98D0C3BC0 /* moonlit-story.regions in Resources */,
+				51BE40618E18B7BBA3D5FC2D /* moonrise-cove.png in Resources */,
+				865A933AC2CFEF8CECF88290 /* moonrise-cove.regions in Resources */,
+				7947613F355FD84DA5D1BD44 /* olive-grove.png in Resources */,
+				1C3BD2B895BE0AEDA5B083FD /* olive-grove.regions in Resources */,
+				05CDA9B5DA223FF735F07789 /* pond-pals.jpg in Resources */,
+				31D81D76ED5FCE8A7DD3E699 /* pond-pals.regions in Resources */,
+				CCAD4187215013CAB2DE4CC7 /* settings.png in Resources */,
+				9DDBDB8EBB180F70A5BEC157 /* studio.png in Resources */,
+				F6A1AA6877F6E7A49C9B907E /* system-preview.jpg in Resources */,
+				AEB75B509C1E6AE5B2FFAADA /* tea-for-two.png in Resources */,
+				A2EEE1DE55305680496AFFB3 /* tea-for-two.regions in Resources */,
+				296E83D971BA4C106A0BEBDA /* window-seat.jpg in Resources */,
+				292A6A28C3DA9B55108C82D0 /* window-seat.regions in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -418,6 +572,8 @@
 				FA7142188C8D13BA2F46B3BC /* Studio.swift in Sources */,
 				D91705DA64A8B67538C3A8F7 /* ToolTray.swift in Sources */,
 				9B633593A7057C279152A1F1 /* Pigment.c in Sources */,
+				F99702D63B02B5EDF87EC677 /* Artwork+Pages.swift in Sources */,
+				2FEE77E840FD741C657F464F /* Artwork.swift in Sources */,
 				E1D0F2499E9339F7567C5B86 /* CanvasInput.swift in Sources */,
 				FA45DA7C51CDFB0A3FFD56DF /* EditorLayout.swift in Sources */,
 				FAF8628FE7C135CBCDCC40EC /* Ink.swift in Sources */,

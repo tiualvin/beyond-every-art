@@ -56,9 +56,20 @@ let inventory = [
     "DappleTests": sources(["Tests", "NativeTests"]),
     "DappleUITests": sources(["UITests"]),
 ]
-let resources: Set<String> = [
-    "App/Assets.xcassets", "App/Resources/bakery-nap.jpg", "App/Resources/bakery-nap.regions",
-]
+let artwork = try manager.contentsOfDirectory(atPath: "App/Resources")
+var resources: Set<String> = ["App/Assets.xcassets"]
+for (kind, count) in [("jpg", 9), ("regions", 13), ("png", 11)] {
+    let assets = artwork.filter { $0.hasSuffix("." + kind) }
+    check(assets.count == count, "Expected \(count) \(kind) resources")
+    for file in assets { resources.insert("App/Resources/" + file) }
+}
+for file in artwork where file.hasSuffix(".regions") {
+    let name = (file as NSString).deletingPathExtension
+    check(artwork.contains(name + ".json"), "Missing source guide for \(name)")
+    check(
+        artwork.contains(name + ".jpg") != artwork.contains(name + ".png"),
+        "Expected one print image for \(name)")
+}
 let targetIDs = root["targets"] as! [String]
 check(targetIDs.count == inventory.count, "Expected one app, a unit target and a UI target")
 func configurations(_ owner: Properties) -> [Properties] {
