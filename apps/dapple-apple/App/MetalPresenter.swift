@@ -211,16 +211,26 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
         }
         let inputTime = host.submittedTouchTime()
         let sample = uploaded ? inputTime : nil
-        drawable.addPresentedHandler { frame in
-            if let sample, frame.presentedTime > sample {
-                let milliseconds = (frame.presentedTime - sample) * 1_000
-                os_signpost(
-                    .event, log: InkTrace.log, name: "Ink presented",
-                    "Oldest input age %{public}.2f ms", milliseconds)
-            } else {
-                os_signpost(.event, log: InkTrace.log, name: "Paper presented")
+        // Simulator can present the drawable but doesn't expose the display
+        // timing callback. Never report GPU completion as a displayed frame.
+        #if targetEnvironment(simulator)
+            if sample != nil {
+                os_signpost(.event, log: InkTrace.log, name: "Ink submitted")
             }
-        }
+        #else
+            drawable.addPresentedHandler { frame in
+                let shown = frame.presentedTime
+                guard shown > 0 else { return }
+                if let sample, shown > sample {
+                    let milliseconds = (shown - sample) * 1_000
+                    os_signpost(
+                        .event, log: InkTrace.log, name: "Ink presented",
+                        "Oldest input age %{public}.2f ms", milliseconds)
+                } else {
+                    os_signpost(.event, log: InkTrace.log, name: "Paper presented")
+                }
+            }
+        #endif
         command.present(drawable)
         os_signpost(.event, log: InkTrace.log, name: "Paper submitted")
         command.commit()

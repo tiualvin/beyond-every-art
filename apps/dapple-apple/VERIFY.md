@@ -4,6 +4,12 @@ The native project was prepared on 16 December 2026 using a Linux cloud computer
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Xcode 27.3 Simulator correction · 17 December 2026
+
+The reviewed project at \`4a1cabd\` failed to build for an iPhone 16e Simulator on the call to \`addPresentedHandler\`. Simulator builds now omit that callback and the read of \`presentedTime\`. Both paths still call \`present\` and \`commit\`. In Simulator, **Ink submitted** identifies a submission containing paint changes from input. Only a device reports **Ink presented** and **Paper presented**. A zero presentation timestamp is ignored.
+
+On Linux, Swift selected the conditional branches for arm64 and x86_64 iOS Simulator and arm64 iOS. A local test of the selected code with a simulated Metal interface reproduced the original missing member and passed with the fix. It checked submission order, pending input and dropped frames. A real Xcode build and launch remain unverified here. To repeat the original check, open the corrected project, select **Dapple → iPhone 16e** in Xcode and press **⌘R**.
+
 ## Checks completed here
 
 | Check                      | Result                                                                                                                                                                                                                             |
