@@ -118,8 +118,27 @@ final class PaperView: UIView {
         render()
     }
 
+    // Keep hardware keyboard history while the SwiftUI buttons are absent.
+    override var canBecomeFirstResponder: Bool { true }
+    override var keyCommands: [UIKeyCommand]? {
+        guard studio.tools.hidden else { return super.keyCommands }
+        return [
+            UIKeyCommand(input: "z", modifierFlags: .command, action: #selector(undoHidden)),
+            UIKeyCommand(input: "z", modifierFlags: [.command, .shift], action: #selector(redoHidden)),
+        ]
+    }
+    @objc private func undoHidden() { if studio.tools.hidden { studio.undo() } }
+    @objc private func redoHidden() { if studio.tools.hidden { studio.redo() } }
+
     private func updateAccessibility(tools: ToolState, needsFit: Bool) {
         guard tools != lastTools || needsFit != lastFit else { return }
+        if lastTools?.hidden != tools.hidden {
+            if tools.hidden {
+                becomeFirstResponder()
+            } else if isFirstResponder {
+                resignFirstResponder()
+            }
+        }
         lastTools = tools
         lastFit = needsFit
         let action: String

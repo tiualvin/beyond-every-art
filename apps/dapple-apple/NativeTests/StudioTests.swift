@@ -80,6 +80,26 @@ final class StudioTests: XCTestCase {
     #endif
 
     @MainActor
+    func testFillRemovesControlsAndFitRestoresThemWithoutLosingHistory() async throws {
+        let studio = try launch()
+        studio.open()
+        let point = Sample(86, 142)
+        XCTAssertTrue(studio.painting.begin(at: point, kit: studio.kit))
+        studio.committed(try XCTUnwrap(studio.painting.end()))
+        studio.paper(.fill)
+        XCTAssertTrue(studio.tools.hidden)
+        XCTAssertNil(studio.tools.tray)
+        XCTAssertTrue(studio.canUndo)
+        studio.undo()
+        XCTAssertTrue(studio.tools.hidden)
+        studio.paper(.fit)
+        XCTAssertFalse(studio.tools.hidden)
+        XCTAssertTrue(studio.canRedo)
+        studio.close()
+        try await settle(studio)
+    }
+
+    @MainActor
     private func settle(_ studio: Studio) async throws {
         for _ in 0..<500 {
             if !studio.closing && !studio.busy { return }

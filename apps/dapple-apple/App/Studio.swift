@@ -376,7 +376,12 @@ final class Studio {
 
     func paper(_ action: PaperCommand) {
         guard !busy, !closing else { return }
-        dismissTray()
+        if action == .fill {
+            hideTools()
+        } else {
+            dismissTray()
+            if action == .fit && tools.hidden { showTools() }
+        }
         canvas?.perform(action)
     }
 }

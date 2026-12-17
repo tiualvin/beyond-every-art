@@ -115,14 +115,13 @@ struct EditorView: View {
                         .placed(in: layout.quickTools)
                         .transition(.opacity)
                 }
+                // A zero-opacity label can still contribute a glass silhouette.
+                // Remove the entire history surface when focusing on the page.
+                history(layout)
+                    .placed(in: layout.history)
+                    .transition(.identity)
+                    .transaction { $0.animation = nil }
             }
-            // Keep the keyboard actions registered in focus mode.
-            history(layout)
-                .placed(in: layout.history)
-                .opacity(studio.tools.hidden ? 0 : 1)
-                .allowsHitTesting(!studio.tools.hidden)
-                .accessibilityHidden(studio.tools.hidden)
-                .transaction { $0.animation = nil }
         }
     }
 
@@ -166,7 +165,7 @@ struct EditorView: View {
         .accessibilityLabel(needsFit ? "Fit paper" : "Fill screen")
         .accessibilityHint(
             needsFit
-                ? "Restore the whole page and keep tools visible." : "Center and zoom the page to cover the window."
+                ? "Restore the whole page and keep tools visible." : "Fill the screen and hide tools. Tap the brush to restore them."
         )
         .accessibilityIdentifier(needsFit ? "fit" : "fill-screen")
         .placed(in: layout.framing)

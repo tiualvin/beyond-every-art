@@ -250,6 +250,12 @@ final class DappleUITests: XCTestCase {
             XCTAssertEqual(frame.maxY, window.maxY, accuracy: 1)
             let whole = try paperPixels()
             tap("fill-screen")
+            XCTAssertTrue(find("show-tools").isHittable)
+            for name in ["undo", "redo", "tool-brush", "hide-tools", "fit"] {
+                XCTAssertFalse(item(name).exists, "Fill left the \(name) control behind")
+            }
+            record(orientation == .portrait ? "15 Filled portrait" : "16 Filled landscape")
+            tap("show-tools")
             XCTAssertTrue(find("fit").isHittable)
             XCTAssertNotEqual(try paperPixels(), whole)
             XCTAssertFalse(find("undo").isEnabled)
@@ -280,6 +286,8 @@ final class DappleUITests: XCTestCase {
             record(orientation == .portrait ? "13 Full portrait" : "14 Full landscape")
             tap("hide-tools")
             XCTAssertTrue(find("show-tools").isHittable)
+            XCTAssertFalse(item("undo").exists)
+            XCTAssertFalse(item("redo").exists)
             XCTAssertEqual(try paperPixels(), filled, "Hiding tools moved the artwork")
             tap("show-tools")
             XCTAssertEqual(try paperPixels(), filled)
