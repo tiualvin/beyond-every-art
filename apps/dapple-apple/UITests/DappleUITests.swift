@@ -1,0 +1,551 @@
+import CoreGraphics
+import UIKit
+import XCTest
+
+/// Each test owns a new book in the Debug app's test directory. Relaunching
+/// with the same UUID exercises the real disk path without opening user work.
+final class DappleUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private let book = UUID().uuidString
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-DappleTestBook", book, "-AppleLanguages", "(en)", "-UIPreferredContentSizeCategoryName",
+            "UICTContentSizeCategoryL",
+        ]
+    }
+
+    override func tearDownWithError() throws {
+        XCUIDevice.shared.orientation = .portrait
+        app?.terminate()
+    }
+
+    private func item(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    @discardableResult
+    private func find(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let element = item(id)
+        XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing \(id)", file: file, line: line)
+        return element
+    }
+
+    private func tap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = find(id, file: file, line: line)
+        XCTAssertTrue(element.isHittable, "Cannot tap \(id)", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(element.frame.width, 43.5, id, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(element.frame.height, 43.5, id, file: file, line: line)
+        element.tap()
+    }
+
+    private func record(_ name: String) {
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    /// A small central patch contains only art. Comparing raw RGBA avoids
+    /// false changes from the clock, controls, file headers or PNG encoding.
+    private func paperPixels() throws -> Data {
+        let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+        let width = screen.width / 5, height = screen.height / 6
+        let rect = CGRect(
+            x: (screen.width - width) / 2, y: screen.height * 2 / 5,
+            width: width, height: height)
+        let image = try XCTUnwrap(screen.cropping(to: rect))
+        var result = Data(count: width * height * 4)
+        try result.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(
+                CGContext(
+                    data: bytes.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return result
+    }
+
+    private func draw(_ y: CGFloat = 0.47) {
+        let paper = find("paper")
+        let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: y))
+        let end = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.57, dy: y + 0.04))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    private func assertSwitch(_ id: String, on: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let actual = find(id).value as? String ?? ""
+        let valid = on ? ["On", "1"] : ["Off", "0"]
+        XCTAssertTrue(valid.contains(actual), "\(id) reported \(actual)", file: file, line: line)
+    }
+
+    private func scrollTo(_ id: String) {
+        let scroller = app.scrollViews.firstMatch
+        XCTAssertTrue(scroller.waitForExistence(timeout: 4))
+        for _ in 0..<4 {
+            let element = item(id)
+            if element.exists && element.isHittable { return }
+            scroller.swipeUp()
+        }
+        XCTAssertTrue(find(id).isHittable)
+    }
+
+    private func waitUntilEnabled(_ id: String) {
+        let enabled = NSPredicate(format: "enabled == true")
+        let ready = XCTNSPredicateExpectation(predicate: enabled, object: find(id))
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
+    }
+
+    func testLibraryPaintHistoryAndColdResume() throws {
+        app.launch()
+        XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
+        record("01 Library")
+        tap("open-bakery")
+        XCTAssertFalse(find("undo").isEnabled)
+        record("02 Bakery Nap")
+        let blank = try paperPixels()
+        draw()
+        XCTAssertTrue(find("undo").isEnabled)
+        let painted = try paperPixels()
+        XCTAssertFalse(painted == blank, "The first contact left no visible pigment")
+        let initialHistory = find("undo").frame
+        tap("tool-brush")
+        for name in ["pencil", "ink", "marker", "pastel", "wash"] {
+            tap("brush-" + name)
+            XCTAssertTrue(find("brush-" + name).isSelected)
+            XCTAssertTrue(find("adjust").exists)
+        }
+        record("03 Brushes")
+        XCTAssertTrue(try paperPixels() == painted, "The paper moved while changing brushes")
+        XCTAssertEqual(find("undo").frame, initialHistory)
+        tap("undo")
+        XCTAssertTrue(find("redo").isEnabled)
+        XCTAssertTrue(try paperPixels() == blank, "Undo left pigment behind")
+        tap("redo")
+        tap("brush-marker")
+        tap("adjust")
+        tap("larger")
+        tap("larger")
+        assertSwitch("pressure", on: true)
+        assertSwitch("stay-inside", on: false)
+        tap("pressure")
+        tap("stay-inside")
+        assertSwitch("pressure", on: false)
+        assertSwitch("stay-inside", on: true)
+        record("04 Adjust")
+        XCTAssertTrue(try paperPixels() == painted, "Adjust moved or covered the paper")
+        XCTAssertEqual(find("undo").frame, initialHistory)
+        tap("brushes")
+        tap("close-tray")
+        tap("color")
+        tap("swatch-7A243D")
+        XCTAssertTrue(find("swatch-7A243D").isSelected)
+        tap("close-tray")
+        XCTAssertEqual(find("color").value as? String, "Berry, #7A243D")
+        tap("undo")
+        tap("close-editor")
+        XCTAssertEqual(find("open-bakery").label, "Continue Bakery Nap")
+        app.terminate()
+        app.launch()
+        tap("open-bakery")
+        XCTAssertFalse(find("undo").isEnabled)
+        XCTAssertTrue(find("redo").isEnabled)
+        tap("redo")
+        waitUntilEnabled("undo")
+        XCTAssertTrue(try paperPixels() == painted, "Cold redo differed from the original drawing")
+        record("05 Reopened")
+        tap("tool-brush")
+        XCTAssertTrue(find("brush-marker").isSelected)
+        tap("adjust")
+        XCTAssertEqual(find("larger").value as? String, "23 points")
+        assertSwitch("pressure", on: false)
+        assertSwitch("stay-inside", on: true)
+        tap("stay-inside")
+        tap("close-tray")
+        XCTAssertEqual(find("color").value as? String, "Berry, #7A243D")
+        tap("tool-erase")
+        draw()
+        XCTAssertFalse(try paperPixels() == painted, "The eraser had no visible effect")
+        tap("undo")
+        XCTAssertTrue(try paperPixels() == painted)
+        tap("redo")
+    }
+
+    /// Infer the printed awning centers from the actual safe-area header and
+    /// expanded tray. The full window and the fitted art have different bounds.
+    func testClippedAwningAndColorAfterEraser() throws {
+        app.launch()
+        tap("open-bakery")
+        tap("tool-brush")
+        tap("adjust")
+        tap("stay-inside")
+        tap("close-tray")
+        tap("tool-erase")
+        tap("color")
+        tap("swatch-7A243D")
+        tap("close-tray")
+        XCTAssertTrue(find("tool-brush").isSelected)
+        let paper = find("paper")
+        let frame = paper.frame
+        XCTAssertGreaterThan(frame.height, frame.width)
+        let top = find("close-editor").frame.maxY
+        tap("tool-brush")
+        let bottom = find("brush-ink").frame.minY
+        tap("close-tray")
+        let height = bottom - top
+        let angle: CGFloat = -.pi / 63
+        let c = cos(angle), s = sin(angle)
+        let pad: CGFloat = min(frame.width, height) >= 500 ? 20 : 8
+        let scale = min((frame.width - 2 * pad) / (360 * c - 535 * s), (height - 2 * pad) / (535 * c - 360 * s))
+        func awning(_ x: CGFloat) -> XCUICoordinate {
+            let dx = x - 180, dy: CGFloat = 36 - 267.5
+            let sx = frame.midX + scale * (dx * c - dy * s)
+            let sy = (top + bottom) / 2 + scale * (dx * s + dy * c)
+            return paper.coordinate(
+                withNormalizedOffset: CGVector(
+                    dx: (sx - frame.minX) / frame.width, dy: (sy - frame.minY) / frame.height))
+        }
+        let first = awning(63), neighbor = awning(106)
+        func sample(_ point: XCUICoordinate) throws -> Data {
+            let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+            let density = CGFloat(screen.width) / app.frame.width
+            let p = point.screenPoint
+            let rect = CGRect(
+                x: (p.x * density).rounded() - 2, y: (p.y * density).rounded() - 2, width: 5, height: 5)
+            let patch = try XCTUnwrap(screen.cropping(to: rect))
+            return try XCTUnwrap(UIImage(cgImage: patch).pngData())
+        }
+        let untouched = try sample(first), original = try sample(neighbor)
+        first.press(forDuration: 0.05, thenDragTo: neighbor)
+        waitUntilEnabled("undo")
+        XCTAssertNotEqual(try sample(first), untouched)
+        XCTAssertEqual(try sample(neighbor), original)
+        tap("undo")
+        XCTAssertEqual(try sample(first), untouched)
+        tap("tool-brush")
+        tap("adjust")
+        tap("stay-inside")
+        tap("close-tray")
+        first.press(forDuration: 0.05, thenDragTo: neighbor)
+        waitUntilEnabled("undo")
+        XCTAssertNotEqual(try sample(neighbor), original)
+    }
+
+    func testFillDrawAboveControlsAndRestoreFit() throws {
+        app.launch()
+        tap("open-bakery")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let paper = find("paper")
+            let frame = paper.frame
+            let window = app.windows.firstMatch.frame
+            XCTAssertEqual(frame.minX, window.minX, accuracy: 1)
+            XCTAssertEqual(frame.minY, window.minY, accuracy: 1)
+            XCTAssertEqual(frame.maxX, window.maxX, accuracy: 1)
+            XCTAssertEqual(frame.maxY, window.maxY, accuracy: 1)
+            let whole = try paperPixels()
+            tap("fill-screen")
+            XCTAssertTrue(find("show-tools").isHittable)
+            for name in ["undo", "redo", "tool-brush", "hide-tools", "fit"] {
+                XCTAssertFalse(item(name).exists, "Fill left the \(name) control behind")
+            }
+            record(orientation == .portrait ? "15 Filled portrait" : "16 Filled landscape")
+            tap("show-tools")
+            XCTAssertTrue(find("fit").isHittable)
+            XCTAssertNotEqual(try paperPixels(), whole)
+            XCTAssertFalse(find("undo").isEnabled)
+
+            let brush = find("tool-brush").frame
+            let swatch = find("color").frame
+            let y = brush.minY - 36
+            func point(_ x: CGFloat) -> XCUICoordinate {
+                paper.coordinate(
+                    withNormalizedOffset: CGVector(
+                        dx: (x - frame.minX) / frame.width, dy: (y - frame.minY) / frame.height))
+            }
+            let start = point(brush.midX), end = point(swatch.midX)
+            func band() throws -> Data {
+                let image = try XCTUnwrap(app.screenshot().image.cgImage)
+                let density = CGFloat(image.width) / app.frame.width
+                let rect = CGRect(
+                    x: (brush.midX - app.frame.minX) * density, y: (y - app.frame.minY - 8) * density,
+                    width: (swatch.midX - brush.midX) * density, height: 16 * density)
+                let strip = try XCTUnwrap(image.cropping(to: rect.integral))
+                return try XCTUnwrap(UIImage(cgImage: strip).pngData())
+            }
+            let blank = try band()
+            start.press(forDuration: 0.08, thenDragTo: end)
+            waitUntilEnabled("undo")
+            XCTAssertNotEqual(try band(), blank, "The former gap did not receive visible ink")
+            let filled = try paperPixels()
+            record(orientation == .portrait ? "13 Full portrait" : "14 Full landscape")
+            tap("hide-tools")
+            XCTAssertTrue(find("show-tools").isHittable)
+            XCTAssertFalse(item("undo").exists)
+            XCTAssertFalse(item("redo").exists)
+            XCTAssertEqual(try paperPixels(), filled, "Hiding tools moved the artwork")
+            tap("show-tools")
+            XCTAssertEqual(try paperPixels(), filled)
+            tap("undo")
+            XCTAssertEqual(try band(), blank)
+            tap("fit")
+            XCTAssertTrue(find("fill-screen").isHittable)
+            XCTAssertEqual(try paperPixels(), whole)
+        }
+    }
+
+    func testMovementFocusRotationAndCleanDismissal() {
+        app.launch()
+        tap("open-bakery")
+        find("tool-brush").press(forDuration: 0.55)
+        XCTAssertTrue(find("adjust").exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.44, dy: 0.42)).tap()
+        XCTAssertFalse(find("undo").isEnabled)
+        tap("tool-move")
+        draw()
+        XCTAssertTrue(find("fit").exists)
+        tap("tool-move")
+        tap("rotate-right")
+        tap("tool-move")
+        tap("zoom-in")
+        tap("hide-tools")
+        XCTAssertTrue(find("show-tools").isHittable)
+        record("06 Show tools")
+        draw()
+        tap("show-tools")
+        XCTAssertTrue(find("tool-move").isSelected)
+        XCTAssertFalse(find("undo").isEnabled)
+        tap("fit")
+        XCTAssertFalse(item("fit").exists)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap("tool-brush")
+        tap("tool-brush")
+        record("07 Landscape brushes")
+        tap("adjust")
+        record("08 Landscape adjust")
+        tap("close-tray")
+        let surface = find("paper")
+        surface.pinch(withScale: 1.6, velocity: 1)
+        XCTAssertTrue(find("fit").exists)
+        XCTAssertFalse(find("undo").isEnabled)
+        tap("fit")
+        tap("paper-locked")
+        XCTAssertFalse(find("tool-move").isEnabled)
+        tap("paper-free")
+        tap("hide-tools")
+        find("paper").twoFingerTap()
+        XCTAssertTrue(find("hide-tools").exists)
+        XCTAssertFalse(find("undo").isEnabled)
+        let left = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.26, dy: 0.48))
+        let right = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.51))
+        left.press(forDuration: 0.05, thenDragTo: right)
+        XCTAssertTrue(find("undo").isEnabled)
+        tap("undo")
+        XCTAssertTrue(find("redo").isEnabled)
+        record("09 Landscape history")
+    }
+
+    func testLargeTypeDarkControls() {
+        app.launchArguments = [
+            "-DappleTestBook", book, "-AppleLanguages", "(en)",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+            "-AppleInterfaceStyle", "Dark",
+        ]
+        app.launch()
+        tap("open-bakery")
+        tap("tool-brush")
+        record("10 Large text brushes")
+        tap("adjust")
+        record("11 Large text adjust")
+        let initial = find("opacity").value as? String
+        scrollTo("pressure")
+        tap("pressure")
+        assertSwitch("pressure", on: false)
+        scrollTo("stay-inside")
+        tap("stay-inside")
+        assertSwitch("stay-inside", on: true)
+        app.scrollViews.firstMatch.swipeDown()
+        XCTAssertEqual(find("opacity").value as? String, initial)
+        tap("close-tray")
+        tap("color")
+        tap("palette-menu")
+        find("mix-mode").tap()
+        let before = find("palette-menu").value as? String
+        scrollTo("brightness")
+        let slider = find("brightness")
+        slider.adjust(toNormalizedSliderPosition: 0.3)
+        XCTAssertNotEqual(find("palette-menu").value as? String, before)
+        record("12 Large text mixer")
+        tap("close-tray")
+        tap("hide-tools")
+        tap("show-tools")
+        XCTAssertFalse(find("undo").isEnabled)
+    }
+
+    private func reveal(_ id: String, in container: String = "gallery-scroll", swipes: Int = 8) {
+        let list = find(container)
+        for _ in 0..<swipes {
+            let element = item(id)
+            if element.exists && element.isHittable { return }
+            list.swipeUp()
+        }
+        XCTAssertTrue(find(id).isHittable, "Couldn’t scroll to \(id)")
+    }
+
+    private func menu(_ id: String, label: String) {
+        let action = item(id)
+        if action.waitForExistence(timeout: 1) {
+            action.tap()
+        } else {
+            let matching = app.buttons[label].firstMatch
+            XCTAssertTrue(matching.waitForExistence(timeout: 4))
+            matching.tap()
+        }
+    }
+
+    private func search(_ query: String) {
+        let field = find("search-drawings")
+        field.tap()
+        field.typeText(query + "\n")
+    }
+
+    func testLibraryLevelsFavoritesAndFinishedDrawing() throws {
+        app.launch()
+        tap("levels")
+        tap("filter-easy")
+        search("vase")
+        XCTAssertFalse(item("open-bakery").exists)
+        tap("options-garden-anemones")
+        menu("favorite-garden-anemones", label: "Add to Favorites")
+        tap("tab-favorites")
+        tap("filter-unstarted")
+        XCTAssertTrue(find("unpin-garden-anemones").isHittable)
+        record("17 Favorites")
+        tap("open-garden-anemones")
+        XCTAssertTrue(find("paper").label.contains("Garden anemones"))
+        draw()
+        waitUntilEnabled("undo")
+        tap("close-editor")
+        tap("tab-studio")
+        tap("options-garden-anemones")
+        menu("finish-garden-anemones", label: "Mark as finished")
+        tap("filter-finished")
+        XCTAssertTrue(find("open-garden-anemones").isHittable)
+        record("18 Finished")
+        tap("open-garden-anemones")
+        tap("undo")
+        tap("close-editor")
+        tap("filter-in-progress")
+        tap("open-garden-anemones")
+        waitUntilEnabled("redo")
+        tap("redo")
+        waitUntilEnabled("undo")
+        tap("close-editor")
+        tap("tab-library")
+        XCTAssertTrue(find("open-garden-anemones").isHittable)
+        app.terminate()
+        app.launch()
+        tap("open-garden-anemones")
+        XCTAssertTrue(find("undo").isEnabled)
+        tap("close-editor")
+        tap("tab-favorites")
+        tap("unpin-garden-anemones")
+        XCTAssertFalse(item("open-garden-anemones").exists)
+    }
+
+    func testSettingsFixedModePaletteAndLandscape() {
+        app.launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap("tab-settings")
+        record("19 Landscape settings")
+        reveal("theme-pastel")
+        tap("theme-pastel")
+        reveal("default-fixed")
+        tap("default-fixed")
+        reveal("gesture-tips")
+        tap("gesture-tips")
+        assertSwitch("gesture-tips", on: false)
+        reveal("haptic-feedback")
+        tap("haptic-feedback")
+        assertSwitch("haptic-feedback", on: false)
+        reveal("starting-palette")
+        tap("starting-palette")
+        tap("starting-palette-1")
+        XCTAssertEqual(find("starting-palette").value as? String, "Flower Market")
+        tap("tab-library")
+        tap("open-bakery")
+        XCTAssertTrue(find("paper-locked").isSelected)
+        XCTAssertFalse(find("tool-move").isEnabled)
+        XCTAssertTrue((find("color").value as? String)?.contains("DA667B") == true)
+        tap("close-editor")
+        app.terminate()
+        app.launch()
+        tap("tab-settings")
+        reveal("theme-pastel")
+        XCTAssertTrue(find("theme-pastel").isSelected)
+        reveal("default-fixed")
+        XCTAssertTrue(find("default-fixed").isSelected)
+    }
+
+    private func outcome(_ id: String) {
+        reveal(id, in: "reward-scroll", swipes: 4)
+        tap(id)
+    }
+
+    func testSimulatedUnlocksSkipFailInterruptCompleteAndRelaunch() {
+        app.launch()
+        tap("tab-settings")
+        reveal("theme-dusk")
+        tap("theme-dusk")
+        outcome("start-ad")
+        outcome("skip-ad")
+        XCTAssertTrue(find("reward-message").label.contains("skipped"))
+        outcome("start-ad")
+        outcome("fail-ad")
+        XCTAssertTrue(find("reward-message").label.contains("failed"))
+        outcome("start-ad")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(find("reward-message").label.contains("interrupted"))
+        find("close-reward").tap()
+        XCTAssertFalse(find("theme-dusk").isSelected)
+        tap("theme-dusk")
+        outcome("start-ad")
+        record("20 Simulated ad")
+        outcome("complete-ad")
+        outcome("use-dusk")
+        XCTAssertTrue(find("theme-dusk").isSelected)
+        tap("theme-dawn")
+        XCTAssertTrue(find("theme-dawn").isSelected)
+        tap("tab-library")
+        search("cove")
+        XCTAssertFalse(item("open-moonrise-cove").exists)
+        tap("clear-search")
+        reveal("offer-moonrise-cove")
+        tap("offer-moonrise-cove")
+        outcome("start-ad")
+        outcome("complete-ad")
+        outcome("open-reward")
+        XCTAssertTrue(find("paper").label.contains("Moonrise Cove"))
+        record("21 Bonus page")
+        draw()
+        waitUntilEnabled("undo")
+        tap("close-editor")
+        XCTAssertTrue(find("tab-library").exists)
+        app.terminate()
+        app.launchArguments.append("-DappleDisableTestAds")
+        app.launch()
+        tap("open-moonrise-cove")
+        XCTAssertTrue(find("undo").isEnabled)
+        tap("close-editor")
+        tap("tab-settings")
+        reveal("theme-dawn")
+        XCTAssertTrue(find("theme-dawn").isSelected)
+        XCTAssertFalse(item("offer-dawn-and-dusk").exists)
+    }
+}
