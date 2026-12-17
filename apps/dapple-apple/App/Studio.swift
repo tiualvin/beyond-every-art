@@ -6,7 +6,7 @@ import os
 /// The app has its own sandbox and a distinct, versioned native save root.
 /// A UI test always uses a disposable, randomly named book across relaunches.
 struct OpenBook {
-    let store: PageStore
+    let store: PageWriter
     let replayCache: ReplayCache?
     let recovery: OpenedPage.Recovery?
     let kit: BrushKit
@@ -45,8 +45,9 @@ struct OpenBook {
             guide: guide, document: document.drawing,
             replayCache: document.recovery == nil ? cache : nil)
         let cover = try ArtResources.cover(painting, printLayer: art)
+        let kit = store.loadKit()
         return OpenBook(
-            store: store, replayCache: cache, recovery: document.recovery, kit: store.loadKit(),
+            store: PageWriter(store), replayCache: cache, recovery: document.recovery, kit: kit,
             art: art, cover: cover, painting: painting, gpu: try? PaperGPU(artwork: art))
     }
 }
@@ -73,7 +74,7 @@ final class Studio {
     @ObservationIgnored let printLayer: PrintLayer
     @ObservationIgnored private(set) var painting: Painting
     @ObservationIgnored weak var canvas: PaperView?
-    @ObservationIgnored private let store: PageStore
+    @ObservationIgnored private let store: PageWriter
     @ObservationIgnored private let replayCache: ReplayCache?
     @ObservationIgnored private let writer: SaveQueue
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
@@ -135,10 +136,9 @@ final class Studio {
     func keepRecoveredCopy() {
         guard recovery != nil, !busy else { return }
         busy = true
-        let disk = store
         Task {
             do {
-                try await Task.detached(priority: .userInitiated) { try disk.keepRecoveredCopy() }.value
+                try await store.keepRecoveredCopy()
                 recovery = nil
             } catch { problem = .recovery }
             busy = false

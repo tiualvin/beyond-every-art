@@ -14,9 +14,10 @@ enum PageStoreError: Error, Equatable {
     case newerFormat, incompatiblePage, unreadable, recoveryRequired, changedOnDisk, invalidMark
 }
 
-/// Confined to one serial I/O queue. A commit writes immutable, individually
-/// checked strokes first, then atomically switches a small index. A prior
-/// generation remains available independently of the current index.
+/// Each store has a single owner. The loading task transfers the open store
+/// to PageWriter. A commit writes immutable, individually checked strokes
+/// first, then atomically switches a small index. A previous generation
+/// remains available independently of the current index.
 final class PageStore {
     private struct Entry: Codable {
         let id: UUID

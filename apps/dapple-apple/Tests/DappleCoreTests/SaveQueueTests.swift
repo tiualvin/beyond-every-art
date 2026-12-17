@@ -6,18 +6,28 @@ import XCTest
     @testable import Dapple
 #endif
 
-private final class ControlledDisk: PageWriting {
-    let first = XCTestExpectation(description: "first immutable snapshot")
-    let release = DispatchSemaphore(value: 0)
+private actor ControlledDisk: PageWriting {
+    nonisolated let first = XCTestExpectation(description: "first immutable snapshot")
+    private var pausedWrite: CheckedContinuation<Void, Never>?
     var writes: [Drawing] = []
     var kits: [BrushKit] = []
-    var reject = false
+    private var reject = false
 
-    func save(_ drawing: Drawing) throws {
+    func setRejection(_ enabled: Bool) { reject = enabled }
+
+    func releaseFirstWrite() {
+        pausedWrite?.resume()
+        pausedWrite = nil
+    }
+
+    func save(_ drawing: Drawing) async throws {
         writes.append(drawing)
         if writes.count == 1 {
-            first.fulfill()
-            if release.wait(timeout: .now() + 5) == .timedOut { throw PageStoreError.unreadable }
+            // Hold a real in-flight request without blocking a worker thread.
+            await withCheckedContinuation { continuation in
+                pausedWrite = continuation
+                first.fulfill()
+            }
         }
         if reject { throw PageStoreError.changedOnDisk }
     }
@@ -31,81 +41,130 @@ private final class ControlledDisk: PageWriting {
 }
 
 final class SaveQueueTests: XCTestCase {
-    @MainActor
+    func testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits() async throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("Dapple-Writer-\(UUID())")
+        try manager.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: root) }
+        let store = PageStore(root: root, guide: Fixture.guide)
+        var drawing = try store.open().drawing
+        drawing.record(Stroke(style: Fixture.style, start: Fixture.sample))
+        try store.save(drawing)
+        let first = drawing
+        drawing.record(Stroke(style: Fixture.style, start: Sample(111, 346)))
+        try store.save(drawing)
+
+        let index = root.appendingPathComponent(BakeryNap.id).appendingPathComponent("page.json")
+        let damaged = Data("{".utf8)
+        try damaged.write(to: index)
+        let opened = try store.open()
+        XCTAssertEqual(opened.drawing, first)
+        XCTAssertNotNil(opened.recovery)
+
+        let writer = PageWriter(store)
+        do {
+            try await writer.save(drawing)
+            XCTFail("Unaccepted recovery must remain read-only")
+        } catch PageStoreError.recoveryRequired {}
+        XCTAssertEqual(try Data(contentsOf: index), damaged)
+        try await writer.keepRecoveredCopy()
+        try await writer.verifySavedPage()
+        XCTAssertEqual(try PageStore(root: root, guide: Fixture.guide).open().drawing, first)
+
+        try await writer.save(drawing)
+        try await writer.verifySavedPage()
+        XCTAssertEqual(try PageStore(root: root, guide: Fixture.guide).open().drawing, drawing)
+    }
+
     func testRapidMarksBoundBacklogAndDrainNewestValueOnClose() async {
         let disk = ControlledDisk()
-        let queue = SaveQueue(store: disk)
+        let queue = await SaveQueue(store: disk)
         let complete = expectation(description: "drained on close")
-        queue.changed = { state in
-            if !state.busy && !state.pageFailed { complete.fulfill() }
+        await MainActor.run {
+            queue.changed = { state in
+                if !state.busy && !state.pageFailed { complete.fulfill() }
+            }
         }
         var page = Drawing()
         var kit = BrushKit()
         page.record(Stroke(style: Fixture.style, start: Fixture.sample))
-        queue.enqueue(page: page)
+        await queue.enqueue(page: page)
         await fulfillment(of: [disk.first], timeout: 5)
         for i in 1...500 {
             page.record(Stroke(style: Fixture.style, start: Sample(Float(i % 100) + 20, 300)))
             kit.color = UInt32(i)
-            queue.enqueue(page: page, kit: kit)
+            await queue.enqueue(page: page, kit: kit)
         }
         page.undo()
-        queue.enqueue(page: page)
-        queue.flush(verify: true)
-        disk.release.signal()
+        await queue.enqueue(page: page)
+        await queue.flush(verify: true)
+        await disk.releaseFirstWrite()
         await fulfillment(of: [complete], timeout: 5)
-        XCTAssertEqual(disk.writes.count, 2)
-        XCTAssertEqual(disk.writes.first?.strokes.count, 1)
-        XCTAssertEqual(disk.writes.last, page)
-        XCTAssertEqual(disk.writes.last?.cursor, 500)
-        XCTAssertEqual(disk.kits, [kit])
-        XCTAssertEqual(disk.verifications, 1)
-        XCTAssertEqual(queue.status, .init())
+        let writes = await disk.writes
+        let kits = await disk.kits
+        let verifications = await disk.verifications
+        XCTAssertEqual(writes.count, 2)
+        XCTAssertEqual(writes.first?.strokes.count, 1)
+        XCTAssertEqual(writes.last, page)
+        XCTAssertEqual(writes.last?.cursor, 500)
+        XCTAssertEqual(kits, [kit])
+        XCTAssertEqual(verifications, 1)
+        let status = await queue.status
+        XCTAssertEqual(status, .init())
     }
 
-    @MainActor
     func testChangedOnDiskDuringCloseRequiresSuccessfulVerification() async {
         let disk = ControlledDisk()
-        let queue = SaveQueue(store: disk)
+        let queue = await SaveQueue(store: disk)
         let blocked = expectation(description: "changed file")
         let clear = expectation(description: "verification succeeded")
-        queue.changed = { state in
-            guard !state.busy else { return }
-            if state.conflict { blocked.fulfill() } else { clear.fulfill() }
+        await MainActor.run {
+            queue.changed = { state in
+                guard !state.busy else { return }
+                if state.conflict { blocked.fulfill() } else { clear.fulfill() }
+            }
         }
-        disk.reject = true
-        queue.flush(verify: true)
+        await disk.setRejection(true)
+        await queue.flush(verify: true)
         await fulfillment(of: [blocked], timeout: 5)
-        XCTAssertTrue(queue.status.pageFailed)
-        XCTAssertTrue(queue.status.conflict)
-        disk.reject = false
-        queue.retry()
+        let failureState = await queue.status
+        XCTAssertTrue(failureState.pageFailed)
+        XCTAssertTrue(failureState.conflict)
+        await disk.setRejection(false)
+        await queue.retry()
         await fulfillment(of: [clear], timeout: 5)
-        XCTAssertEqual(queue.status, .init())
-        XCTAssertEqual(disk.verifications, 2)
-        XCTAssertTrue(disk.writes.isEmpty)
+        let status = await queue.status
+        XCTAssertEqual(status, .init())
+        let verifications = await disk.verifications
+        let writes = await disk.writes
+        XCTAssertEqual(verifications, 2)
+        XCTAssertTrue(writes.isEmpty)
     }
 
-    @MainActor
     func testFailedSaveRemainsRetriableAndCannotReportSaved() async {
         let disk = ControlledDisk()
-        let queue = SaveQueue(store: disk)
+        let queue = await SaveQueue(store: disk)
         let failure = expectation(description: "failed write")
         let recovered = expectation(description: "retried")
-        disk.reject = true
-        queue.changed = { state in
-            if !state.busy && state.pageFailed { failure.fulfill() } else if !state.busy { recovered.fulfill() }
+        await disk.setRejection(true)
+        await MainActor.run {
+            queue.changed = { state in
+                if !state.busy && state.pageFailed { failure.fulfill() } else if !state.busy { recovered.fulfill() }
+            }
         }
         let page = Drawing(starter: false)
-        queue.enqueue(page: page)
+        await queue.enqueue(page: page)
         await fulfillment(of: [disk.first], timeout: 5)
-        disk.release.signal()
+        await disk.releaseFirstWrite()
         await fulfillment(of: [failure], timeout: 5)
-        XCTAssertTrue(queue.status.pageFailed)
-        disk.reject = false
-        queue.retry()
+        let failureState = await queue.status
+        XCTAssertTrue(failureState.pageFailed)
+        await disk.setRejection(false)
+        await queue.retry()
         await fulfillment(of: [recovered], timeout: 5)
-        XCTAssertEqual(disk.writes, [page, page])
-        XCTAssertEqual(queue.status, .init())
+        let writes = await disk.writes
+        XCTAssertEqual(writes, [page, page])
+        let status = await queue.status
+        XCTAssertEqual(status, .init())
     }
 }

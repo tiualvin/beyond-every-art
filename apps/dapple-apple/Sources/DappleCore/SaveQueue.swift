@@ -1,14 +1,26 @@
 import Foundation
 
-protocol PageWriting: AnyObject {
-    func save(_ drawing: Drawing) throws
+protocol PageWriting: Actor {
+    func save(_ drawing: Drawing) async throws
     func saveKit(_ kit: BrushKit) throws
     func verifySavedPage() throws
 }
-extension PageStore: PageWriting {}
+
+/// Opening a book uses synchronous I/O on the loading task. Once opened,
+/// transfer its mutable store to one actor for saves, checks and recovery.
+actor PageWriter: PageWriting {
+    private let store: PageStore
+
+    init(_ store: sending PageStore) { self.store = store }
+
+    func save(_ drawing: Drawing) throws { try store.save(drawing) }
+    func saveKit(_ kit: BrushKit) throws { try store.saveKit(kit) }
+    func verifySavedPage() throws { try store.verifySavedPage() }
+    func keepRecoveredCopy() throws { try store.keepRecoveredCopy() }
+}
 
 /// Bound the I/O backlog to one active write and the newest immutable value.
-/// Commits arrive on the main actor. The private queue performs all disk I/O.
+/// Commits arrive on the main actor. The writer actor performs all disk I/O.
 @MainActor
 final class SaveQueue {
     struct Status: Equatable {
@@ -18,8 +30,7 @@ final class SaveQueue {
         var settingsFailed = false
     }
 
-    private let disk: PageWriting
-    private let queue = DispatchQueue(label: "local.dapple.write", qos: .utility)
+    private let disk: any PageWriting
     private var page: Drawing?
     private var kit: BrushKit?
     private var verificationPending = false
@@ -27,7 +38,7 @@ final class SaveQueue {
     private(set) var status = Status()
     var changed: ((Status) -> Void)?
 
-    init(store: PageWriting) { disk = store }
+    init(store: any PageWriting) { disk = store }
 
     func enqueue(page latest: Drawing? = nil, kit tools: BrushKit? = nil) {
         if let latest {
@@ -63,11 +74,11 @@ final class SaveQueue {
         if kitWrite != nil { kit = nil }
         status.busy = true
         changed?(status)
-        queue.async { [disk, self] in
+        Task(priority: .utility) {
             let badPage: Bool, conflict: Bool
             do {
-                if let pageWrite { try disk.save(pageWrite) }
-                if verifyPage { try disk.verifySavedPage() }
+                if let pageWrite { try await disk.save(pageWrite) }
+                if verifyPage { try await disk.verifySavedPage() }
                 badPage = false
                 conflict = false
             } catch {
@@ -76,26 +87,24 @@ final class SaveQueue {
             }
             let badKit: Bool
             do {
-                if let kitWrite { try disk.saveKit(kitWrite) }
+                if let kitWrite { try await disk.saveKit(kitWrite) }
                 badKit = false
             } catch { badKit = true }
-            DispatchQueue.main.async {
-                // Prefer a more recent value if a write failed during a burst.
-                if badPage {
-                    if verifyPage { self.verificationPending = true }
-                    if self.page == nil || conflict {
-                        if self.page == nil { self.page = pageWrite }
-                        self.status.pageFailed = true
-                        self.status.conflict = conflict
-                    }
+            // Prefer a more recent value if a write failed during a burst.
+            if badPage {
+                if verifyPage { self.verificationPending = true }
+                if self.page == nil || conflict {
+                    if self.page == nil { self.page = pageWrite }
+                    self.status.pageFailed = true
+                    self.status.conflict = conflict
                 }
-                if badKit && self.kit == nil {
-                    self.kit = kitWrite
-                    self.status.settingsFailed = true
-                }
-                self.status.busy = false
-                self.flush()
             }
+            if badKit && self.kit == nil {
+                self.kit = kitWrite
+                self.status.settingsFailed = true
+            }
+            self.status.busy = false
+            self.flush()
         }
     }
 
