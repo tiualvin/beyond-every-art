@@ -25,6 +25,10 @@ final class StoreTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        // Linux XCTest can retain the test instance until process exit. Drop
+        // the loaded save indexes as soon as this test releases its files.
+        store = nil
+        defer { directory = nil }
         try FileManager.default.removeItem(at: directory)
     }
 
