@@ -6,11 +6,22 @@ An offline coloring study from Beyond Every Art. This first build follows one pa
 
 1. Unzip the entire folder and double-click **Dapple.xcodeproj** in Finder.
 2. Choose **Dapple** and an installed **iPhone or iPad Simulator** running iOS 17 or later. The project targets Xcode 16.2 or newer.
-3. Press **⌘R**. Tap **Start coloring** in the Library.
+3. Press **⌘R**. Tap **Start coloring** or **Continue coloring** in the Library.
+4. Tap **Fill** to cover the window. The diagonal arrows hide the controls. Tap the brush bubble to bring them back, then **Fit** to see the entire sheet.
+
+Use Xcode 26 or newer and an iOS or iPadOS 26 or newer destination to see native Liquid Glass. Older systems and builds made with Xcode 16 use the frosted material. Reduce Transparency and Increase Contrast request solid surfaces. The minimum system version remains 17.
 
 The source includes the project, scheme, artwork, native code and shader. No package install, server or Apple account is needed for the Simulator. Leave signing and the development team unset. This ZIP contains source code. It cannot install an app directly on an iPhone.
 
 **Validation status.** The engine and project checks passed on Linux. Xcode compilation, Simulator launch and device feel still need a Mac. See the [ten-reviewer report](REVIEW.md) and [verification record](VERIFY.md) for fixes, measurements and optional Mac checks. If Xcode reports a missing Metal compiler, check Settings → Components → Metal Toolchain.
+
+## Drawing edge to edge
+
+The editor draws across the app window on iPhone and iPad. It asks the system to hide the status bar and persistent overlays while editing. The operating system can retain window controls, the home indicator or gesture areas. The editor respects the available iPad window and does not force an app out of multitasking.
+
+- **Fit** shows the whole tilted page with room for the largest tray. Opening Brushes or Adjust keeps the paper still.
+- **Fill** centers and straightens the drawing, then zooms until it covers the window. Parts of the page extend outside the view. Pan to reach them or use Fit. This framing changes no saved artwork.
+- Zoomed paper extends under the controls. A stroke can start in the space above the closed toolbar. The controls and a tap to dismiss an open tray cannot start a mark. Hiding or showing controls leaves the current zoom and position alone.
 
 ## Try it
 

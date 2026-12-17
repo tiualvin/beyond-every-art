@@ -1,5 +1,7 @@
 # Dapple Apple review
 
+This record describes the earlier review at `4a1cabd`. The [current verification record](VERIFY.md) covers the later Simulator fix and full-window editor. The original shared clipping rectangle in item 6 now applies only to Fit.
+
 16 December 2026 · Bakery Nap · iPhone and iPad
 
 Ten reviewers independently inspected native revision `798e8daf82b193df6926eee554d69109eac638dd`. The changes stay under `apps/dapple-apple` on the local branch `codex/dapple-apple-offline`. The React Native baseline remains at `c649472ebe9d15ceacfa9dddd2831807242cb22e`.

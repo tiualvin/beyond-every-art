@@ -4,6 +4,15 @@ The native project was prepared on 16 December 2026 using a Linux cloud computer
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Full-window editor and Liquid Glass · 17 December 2026
+
+This update follows the Simulator fix at `4c62f71`. The Library, illustration, save format, signing configuration and minimum OS remain unchanged. The editor uses the full window for rendering and input. Fit alone uses the smaller rectangle that protects a visible sheet from an open tray. The Metal parameters now occupy four aligned vectors (64 bytes) on both the Swift and shader sides.
+
+- **Portable checks.** The interaction suite covers all four filled corners, safe control placement, a real stroke with Stay inside the lines in the former gap, an open tray blocking contacts, visible and hidden tool hit targets, rotation, resizing and return to Fit. A separate Linux geometry sweep exercised 5,580 combinations of window dimensions, synthetic insets and text size. It checked 22,320 filled corners. These are layout calculations.
+- **Materials.** `App/Chrome.swift` gates Liquid Glass on a Swift 6.2 or newer compiler and iOS 26 or newer. A Linux harness tested the material selection logic against stand-ins for modern, older-runtime and older-compiler paths. This did not link SwiftUI or validate the optical result.
+- **Apple checks to run.** From the Library, open Bakery Nap and tap Fill. Draw 36 points above the brush button in portrait and landscape. Hide and restore the tools, undo and tap Fit. Repeat on iPhone and iPad, including Split View. Try the default appearance, Reduce Motion, Reduce Transparency and Increase Contrast. Check an iOS 17 or 18 destination for the fallback and an iOS 26 or newer destination for native glass. Confirm that controls remain readable over both ink and blank paper.
+- **New native tests.** The UI test compares the paper frame against the app window, samples visible ink in the former gap and verifies that hiding the controls preserves the drawing. The Metal test samples the edges and toolbar band at 2x and 3x. The software test compares visible and hidden chrome with the same filled pose. Running these tests requires Xcode.
+
 ## Xcode 27.3 Simulator correction · 17 December 2026
 
 The reviewed project at `4a1cabd` failed to build for an iPhone 16e Simulator on the call to `addPresentedHandler`. Simulator builds now omit that callback and the read of `presentedTime`. Both paths still call `present` and `commit`. In Simulator, **Ink submitted** identifies a submission containing paint changes from input. Only a device reports **Ink presented** and **Paper presented**. A zero presentation timestamp is ignored.
@@ -17,7 +26,7 @@ The same build warned about capturing a non-Sendable disk writer. A Swift actor 
 | Check                      | Result                                                                                                                                                                                                                             |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Original source            | 35 of 35 Node tests passed in an isolated export of the pinned `apps/dapple`.                                                                                                                                                      |
-| Apple engine               | 61 of 61 portable XCTest cases passed in Debug, Release and AddressSanitizer builds. Swift process leak reporting was disabled for that sanitizer run.                                                                                      |
+| Apple engine               | 63 of 63 portable XCTest cases passed in Debug, Release and AddressSanitizer builds. Swift process leak reporting was disabled for that sanitizer run.                                                                                      |
 | Controller                 | Four additional editor tests passed in a temporary Linux harness using the actual Studio controller, guide, paint engine and disk writer. Apple artwork decoding, display, haptic and lifecycle services used test doubles.         |
 | C engine                   | Strict C17 compilation passed. A 3,000-stroke comparison of scalar and vector builds passed AddressSanitizer and UndefinedBehaviorSanitizer.                                                                                          |
 | Artwork                    | JPEG, JSON paths and icon matched the original hashes. Sampling all 1,733,400 pixels with CanvasKit 0.41.0 reproduced the packaged mask exactly.                                                                                   |
@@ -55,7 +64,7 @@ The exact 12 private Library IDs were requested. Library supplied extracted text
 
 ## First check in Xcode
 
-Open **Dapple.xcodeproj**, choose **Dapple** and an iPhone Simulator, then press **⌘R**. Use **⌘U** to run unit and UI tests. Repeat with an iPad Simulator. The UI tests start at the Library and use unique Debug-only test books. Hosted tests check decoded art, compare rendered pixels with the CPU compositor, and verify tilted, clipped and zoomed renders with a high-frequency texture at 2× and 3×. A missing Metal device skips the GPU tests and leaves validation incomplete.
+Open **Dapple.xcodeproj**, choose **Dapple** and an iPhone Simulator, then press **⌘R**. Use **⌘U** to run unit and UI tests. Repeat with an iPad Simulator. The UI tests start at the Library and use unique Debug-only test books. Hosted tests check decoded art, compare rendered pixels with the CPU compositor, and verify tilted, filled and zoomed renders with a high-frequency texture at 2× and 3×. A missing Metal device skips the GPU tests and leaves validation incomplete.
 
 An optional command runs a Release Simulator build and Debug tests on installed iPhone and iPad Simulators. It prefers a compact phone and an 11-inch tablet. The script flags missing suite results or skipped GPU tests. It prints the location of logs and `.xcresult` reports, including the UI screenshots. No personal team or physical-device destination is used.
 
