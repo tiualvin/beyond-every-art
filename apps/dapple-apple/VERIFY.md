@@ -26,9 +26,9 @@ The same build warned about capturing a non-Sendable disk writer. A Swift actor 
 | Check                      | Result                                                                                                                                                                                                                             |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Original source            | 35 of 35 Node tests passed in an isolated export of the pinned `apps/dapple`.                                                                                                                                                      |
-| Apple engine               | 63 of 63 portable XCTest cases passed in Debug, Release and AddressSanitizer builds. Swift process leak reporting was disabled for that sanitizer run.                                                                                      |
-| Controller                 | Four additional editor tests passed in a temporary Linux harness using the actual Studio controller, guide, paint engine and disk writer. Apple artwork decoding, display, haptic and lifecycle services used test doubles.         |
-| C engine                   | Strict C17 compilation passed. A 3,000-stroke comparison of scalar and vector builds passed AddressSanitizer and UndefinedBehaviorSanitizer.                                                                                          |
+| Apple engine               | 63 of 63 portable XCTest cases passed in Debug, Release and AddressSanitizer builds. Swift process leak reporting was disabled for that sanitizer run.                                                                             |
+| Controller                 | Four additional editor tests passed in a temporary Linux harness using the actual Studio controller, guide, paint engine and disk writer. Apple artwork decoding, display, haptic and lifecycle services used test doubles.        |
+| C engine                   | Strict C17 compilation passed. A 3,000-stroke comparison of scalar and vector builds passed AddressSanitizer and UndefinedBehaviorSanitizer.                                                                                       |
 | Artwork                    | JPEG, JSON paths and icon matched the original hashes. Sampling all 1,733,400 pixels with CanvasKit 0.41.0 reproduced the packaged mask exactly.                                                                                   |
 | Native clipping adjustment | A separate test on the right doughnut checks ink, a broad wash, erasing and replay. The Apple adjustment changes 598 region labels in memory. See [Credits](CREDITS.md).                                                           |
 | Layout and input           | The portable tests cover 14 viewport and safe-area combinations at standard and larger type, a zero-size transition, synthetic fingers and Pencil force, cancellation, pinch, turn, Fit, lock, tool options and two-finger reveal. |
@@ -40,21 +40,21 @@ See the [review report](REVIEW.md) for the ten investigations. One permission te
 
 The CPU probe ran three times on a four-vCPU Debian 13 x86-64 instance with a Xeon Platinum 8573C, Swift 6.1.2 using `-O`, and Clang 17 using `-O3`. Each run simulated 200 strokes apiece in safe areas of 375 × 647 and 1194 × 790 points. Each stroke had 32 moves grouped into eight batches. Full and cached replays both matched the original pigment pixels exactly in every run.
 
-| Work measured | Range across six trials |
-| --- | --- |
-| Four moves with default brushes, 95th percentile | 0.95–1.06 ms |
-| Four moves with a 56 pt finger Wash, 95th percentile | 1.99–2.81 ms |
-| Read 200 saved strokes | 19.62–26.21 ms |
-| Rebuild all 200 strokes after reading | 682–775 ms |
-| Verify a cache and replay the final 16 strokes | 78–115 ms |
+| Work measured                                        | Range across six trials |
+| ---------------------------------------------------- | ----------------------- |
+| Four moves with default brushes, 95th percentile     | 0.95–1.06 ms            |
+| Four moves with a 56 pt finger Wash, 95th percentile | 1.99–2.81 ms            |
+| Read 200 saved strokes                               | 19.62–26.21 ms          |
+| Rebuild all 200 strokes after reading                | 682–775 ms              |
+| Verify a cache and replay the final 16 strokes       | 78–115 ms               |
 
 A separate 56 pt Wash trial across the same awning compared finger and simulated Pencil input. Each of three runs used 128 four-move batches per condition.
 
-| Simulated input | Freehand, 95th percentile | Stay inside the lines, 95th percentile |
-| --- | --- | --- |
-| Finger | 2.11–2.67 ms | 1.02–1.07 ms |
-| Pencil at 0.50 force | 2.29–2.45 ms | 1.06–1.15 ms |
-| Pencil at 1.00 force | 5.08–5.47 ms | 1.28–1.33 ms |
+| Simulated input      | Freehand, 95th percentile | Stay inside the lines, 95th percentile |
+| -------------------- | ------------------------- | -------------------------------------- |
+| Finger               | 2.11–2.67 ms              | 1.02–1.07 ms                           |
+| Pencil at 0.50 force | 2.29–2.45 ms              | 1.06–1.15 ms                           |
+| Pencil at 1.00 force | 5.08–5.47 ms              | 1.28–1.33 ms                           |
 
 The slowest wall-clock batches reached 5.49 ms with default sizes and 34.94 ms with the largest Wash. The cause of the outliers is unresolved. These figures cover CPU work in a shared Linux environment. They exclude UIKit, GPU upload, display presentation and the platform’s scheduling of real contacts. They cannot establish the experience on a phone or tablet.
 
