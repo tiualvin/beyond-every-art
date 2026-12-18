@@ -49,6 +49,7 @@ import { validateLocalizedContentSlug } from '../seo/reserved-slugs'
 import { isWellFormedSlug, slugFormatError } from '../seo/slug-format'
 import { absoluteUrl, getSiteUrl, localePostPath, postPath } from '../seo/site'
 import { restoreAnchors } from './anchors'
+import { imagesIn, reviewBody } from './body-review'
 import { indexBlocks, restoreBlocks, type BlockRef } from './blocks'
 import { markdownToLexical, type EditorState } from './markdown'
 import { mayPublishThrough } from './publish-guard'
@@ -333,39 +334,12 @@ export function untranslatedBlocks(
   })
 }
 
-/** Every media id an article shows: its cover, body images, module images. */
-export function imagesIn(
-  content: unknown,
-  featuredImage: unknown,
-): Array<number | string> {
-  const found = new Set<number | string>()
-  const add = (value: unknown) => {
-    const id =
-      value && typeof value === 'object' && 'id' in value
-        ? (value as { id: unknown }).id
-        : value
-    if (typeof id === 'number' || (typeof id === 'string' && id)) found.add(id)
-  }
-  add(featuredImage)
-  const walk = (value: unknown, key?: string) => {
-    if (Array.isArray(value)) return value.forEach((item) => walk(item))
-    if (!value || typeof value !== 'object') return
-    const node = value as Row
-    if (node.type === 'upload' && node.relationTo === 'media') add(node.value)
-    for (const [k, v] of Object.entries(node)) {
-      if (k === 'image' && key !== 'image') add(v)
-      walk(v, k)
-    }
-  }
-  walk(content)
-  return [...found]
-}
-
 /** Images the article shows that have no alt text in `locale`. */
 async function imagesMissingAlt(
   req: PayloadRequest,
   ids: Array<number | string>,
   locale: Locale,
+  proposedAlt?: ReadonlyMap<string, string>,
 ): Promise<Array<number | string>> {
   if (ids.length === 0) return []
   const { docs } = await req.payload.find({
@@ -383,7 +357,11 @@ async function imagesMissingAlt(
   })
   const withAlt = new Set(
     (docs as unknown as Row[])
-      .filter((doc) => typeof doc.alt === 'string' && doc.alt.trim())
+      .filter((doc) => {
+        // Only count a proposed label for a media record this caller can read.
+        const alt = proposedAlt?.get(String(doc.id)) ?? doc.alt
+        return typeof alt === 'string' && alt.trim()
+      })
       .map((doc) => String(doc.id)),
   )
   return ids.filter((id) => !withAlt.has(String(id)))
@@ -454,7 +432,7 @@ function englishFingerprint(doc: Row): string {
 // --- saveTranslation --------------------------------------------------------
 
 const translatedLocale = z
-  .string()
+  .enum(PREFIXED_LOCALES)
   .describe(
     `The language of the translation: ${PREFIXED_LOCALES.join(', ')}. Not en — ` +
       'English is written with draftArticle and updateArticleMarkdown.',
@@ -481,6 +459,7 @@ export const saveTranslationTool: McpTool = {
     'Write the translation of an existing article into one language, as a ' +
     'draft in that language only. Never changes the English article, and ' +
     'never publishes — publish with `publishArticle` and the same `locale`. ' +
+    'Pass dryRun: true to check the draft and proposed shared media edits without writing. ' +
     'Name the article by `id` or `englishSlug`. `markdown` is the translated ' +
     'body; keep the block markers (`<!-- block:faq:<key> -->`) from ' +
     '`readArticleMarkdown` where the modules go: each is carried over — from ' +
@@ -494,6 +473,7 @@ export const saveTranslationTool: McpTool = {
     'version the translation was made from. Saving again replaces the draft.',
   handler: async (args: Record<string, unknown>, req: PayloadRequest) => {
     const {
+      dryRun = false,
       englishSlug,
       excerpt,
       id: givenId,
@@ -505,6 +485,7 @@ export const saveTranslationTool: McpTool = {
       slug,
       title,
     } = args as {
+      dryRun?: boolean
       englishSlug?: string
       excerpt?: string
       id?: string
@@ -568,7 +549,11 @@ export const saveTranslationTool: McpTool = {
         ],
       },
     } as unknown as EditorState
-    const { state: content, kept } = restoreBlocks(
+    const {
+      state: content,
+      kept,
+      removed,
+    } = restoreBlocks(
       restoreAnchors(markdownToLexical(req.payload, COLLECTION, markdown)),
       pool,
     )
@@ -586,6 +571,58 @@ export const saveTranslationTool: McpTool = {
       }
     }
 
+    const copied = kept.filter(({ key }) => !translatedKeys.has(key))
+    const stillEnglish = untranslatedBlocks(
+      content,
+      english.content as EditorState,
+    )
+    if (dryRun) {
+      // Review the parsed body and pending alt edits before starting a write
+      // transaction. No save hooks, version creation or media updates run.
+      const proposedAlt = new Map(
+        imageAlt.map((entry) => [String(entry.mediaId), entry.alt]),
+      )
+      const missingAlt = await imagesMissingAlt(
+        req,
+        [...shown],
+        locale,
+        proposedAlt,
+      )
+      const site = await translationOnSite(req, id, locale)
+      return text({
+        dryRun: true,
+        id,
+        locale,
+        readers: site.readers,
+        englishPublished: site.englishPublished,
+        changedMetadata: Object.entries({
+          title,
+          slug,
+          excerpt,
+          metaTitle,
+          metaDescription,
+        })
+          .filter(
+            ([key, value]) => value !== undefined && value !== current[key],
+          )
+          .map(([key]) => key),
+        ...reviewBody(current, content),
+        blocks: {
+          kept,
+          copiedFromEnglish: copied,
+          removed: removed.filter(({ key }) => translatedKeys.has(key)),
+          omittedFromEnglish: removed.filter(
+            ({ key }) => !translatedKeys.has(key),
+          ),
+        },
+        untranslatedBlocks: stillEnglish,
+        sharedMediaUpdates: imageAlt.map(({ mediaId, caption }) => ({
+          mediaId,
+          fields: caption === undefined ? ['alt'] : ['alt', 'caption'],
+        })),
+        imagesMissingAlt: missingAlt,
+      })
+    }
     const source = await englishSource(req, id)
     const status =
       current.translationStatus === 'published' ? 'published' : 'draft'
@@ -644,11 +681,6 @@ export const saveTranslationTool: McpTool = {
         )
       }
 
-      const copied = kept.filter(({ key }) => !translatedKeys.has(key))
-      const stillEnglish = untranslatedBlocks(
-        content,
-        english.content as EditorState,
-      )
       const missingAlt = await imagesMissingAlt(req, [...shown], locale)
 
       const result = text({
@@ -695,6 +727,12 @@ export const saveTranslationTool: McpTool = {
   },
   name: 'saveTranslation',
   parameters: {
+    dryRun: z
+      .boolean()
+      .optional()
+      .describe(
+        'Check the proposed translation and shared media text without saving. Defaults to false.',
+      ),
     id: z
       .string()
       .optional()
