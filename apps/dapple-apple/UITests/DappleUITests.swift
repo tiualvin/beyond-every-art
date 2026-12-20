@@ -414,6 +414,62 @@ final class DappleUITests: XCTestCase {
         field.typeText(query + "\n")
     }
 
+    private func checkDock(_ selected: String) {
+        let names = ["Library", "Favorites", "Studio", "Settings"]
+        let buttons = names.map { find("tab-" + $0.lowercased()) }
+        let first = buttons[0].frame
+        let row = buttons.reduce(CGRect.null) { $0.union($1.frame) }
+        let window = app.windows.firstMatch.frame
+        XCTAssertEqual(row.midX, window.midX, accuracy: 1)
+        XCTAssertLessThanOrEqual(row.width, 435)
+        XCTAssertLessThanOrEqual(window.maxY - row.maxY, 44)
+        for (name, button) in zip(names, buttons) {
+            XCTAssertTrue(button.isHittable, name)
+            XCTAssertEqual(button.label, name)
+            XCTAssertEqual(button.isSelected, name == selected, name)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44, name)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, name)
+            XCTAssertEqual(button.frame.width, first.width, accuracy: 1, name)
+            XCTAssertEqual(button.frame.midY, first.midY, accuracy: 1, name)
+        }
+    }
+
+    func testGalleryDockSelectionAndReselection() {
+        app.launch()
+        checkDock("Library")
+        XCTAssertLessThanOrEqual(find("tab-library").frame.height, 51)
+        tap("levels")
+        tap("filter-easy")
+        search("vase")
+        tap("tab-library")
+        XCTAssertTrue(find("filter-easy").isSelected)
+        XCTAssertEqual(find("search-drawings").value as? String, "vase")
+
+        tap("tab-favorites")
+        checkDock("Favorites")
+        XCTAssertTrue(find("filter-all-pages").isSelected)
+        XCTAssertFalse(item("clear-search").exists)
+        tap("tab-settings")
+        tap("theme-light")
+        checkDock("Settings")
+        record("Light dock in portrait")
+        tap("theme-dark")
+        reveal("about-dapple")
+        let y = find("about-dapple").frame.midY
+        tap("tab-settings")
+        XCTAssertEqual(find("about-dapple").frame.midY, y, accuracy: 1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap("tab-studio")
+        checkDock("Studio")
+        XCTAssertTrue(find("filter-in-progress").isSelected)
+        record("Dark Studio dock in landscape")
+        tap("tab-library")
+        checkDock("Library")
+        XCTAssertTrue(find("levels").isHittable)
+        XCTAssertTrue(find("filter-all").isSelected)
+    }
+
     func testLibraryLevelsFavoritesAndFinishedDrawing() throws {
         app.launch()
         tap("levels")

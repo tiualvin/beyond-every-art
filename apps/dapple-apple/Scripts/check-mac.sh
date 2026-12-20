@@ -40,7 +40,8 @@ while IFS=$'\t' read -r kind identifier version name; do
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
-        testSettingsFixedModePaletteAndLandscape testSimulatedUnlocksSkipFailInterruptCompleteAndRelaunch; do
+        testGalleryDockSelectionAndReselection testSettingsFixedModePaletteAndLandscape \
+        testSimulatedUnlocksSkipFailInterruptCompleteAndRelaunch; do
         if ! grep -Ei "$test.*passed" "$work/$kind.log" >/dev/null; then
             echo "$kind has no recorded pass for $test. Inspect its .xcresult report." >&2
             failed=1

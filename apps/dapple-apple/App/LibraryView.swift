@@ -3,7 +3,6 @@ import SwiftUI
 struct LibraryView: View {
     @Bindable var shelf: Bookshelf
     @Environment(\.dynamicTypeSize) private var type
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { window in
@@ -34,27 +33,37 @@ struct LibraryView: View {
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityIdentifier("gallery-scroll")
             .id(shelf.selection.tab)
+            .transition(.identity)
+        }
+        // Reset the scroll view immediately, even inside an animated parent.
+        // The dock lives outside this transaction.
+        .transaction(value: shelf.selection.tab) { transaction in
+            transaction.animation = nil
+            transaction.disablesAnimations = true
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             GalleryTabs(selected: shelf.selection.tab) { tab in
                 guard shelf.selection.tab != tab else { return }
                 shelf.selection.select(tab)
             }
-            .padding(.horizontal, 12).padding(.vertical, 6)
+            .padding(.horizontal, 16)
+            .padding(.top, 4).padding(.bottom, 2)
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: shelf.selection.tab)
     }
 }
 
 private struct GalleryTabs: View {
     let selected: GalleryTab
     let select: (GalleryTab) -> Void
-    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dappleTheme) private var theme
     @Environment(\.verticalSizeClass) private var vertical
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
-        let compact = vertical == .compact || type.isAccessibilitySize
+        let compact = vertical == .compact
+        let icon: CGFloat = compact ? 22 : 28
         HStack(spacing: 0) {
             ForEach(GalleryTab.allCases) { tab in
                 let active = selected == tab
@@ -63,17 +72,18 @@ private struct GalleryTabs: View {
                 } label: {
                     VStack(spacing: 1) {
                         Image(tab.rawValue.lowercased()).renderingMode(.original)
-                            .resizable().scaledToFit().frame(width: 32, height: 32)
-                        if !compact {
-                            Text(tab.rawValue)
-                                .font(.caption.weight(active ? .bold : .medium))
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                        }
+                            .resizable().scaledToFit().frame(width: icon, height: icon)
+                        Text(tab.rawValue)
+                            .font(.caption.weight(active ? .bold : .medium))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .lineLimit(1).minimumScaleFactor(0.65)
+                            .padding(.horizontal, 8)
                     }
                     .foregroundStyle(active ? theme.accent : Color.primary)
-                    .frame(maxWidth: .infinity, minHeight: compact ? 48 : 58)
-                    .background(active ? theme.accent.opacity(0.12) : Color.clear, in: Capsule())
-                    .contentShape(Capsule())
+                    // Keep the caption clear of the curved edge in narrow windows.
+                    .padding(.top, 1).padding(.bottom, 5)
+                    .frame(minWidth: 44, maxWidth: .infinity, minHeight: compact ? 44 : 50)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityLabel(tab.rawValue)
                 .accessibilityIdentifier("tab-" + tab.rawValue.lowercased())
@@ -81,9 +91,28 @@ private struct GalleryTabs: View {
                 .accessibilityShowsLargeContentViewer { Text(tab.rawValue) }
             }
         }
-        .buttonStyle(PressFeedback())
-        .padding(4)
-        .frame(maxWidth: 500)
+        .buttonStyle(.plain)
+        .background {
+            GeometryReader { track in
+                let tabs = GalleryTab.allCases
+                let width = track.size.width / CGFloat(tabs.count)
+                let index = tabs.firstIndex(of: selected) ?? 0
+                Capsule()
+                    .fill(theme.accent.opacity(0.12))
+                    .overlay {
+                        if contrast == .increased || differentiate {
+                            Capsule().strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.5)
+                        }
+                    }
+                    .frame(width: width, height: track.size.height)
+                    .position(x: (CGFloat(index) + 0.5) * width, y: track.size.height / 2)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: selected)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .padding(3)
+        .frame(maxWidth: 440)
         .controlSurface(Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sections")
