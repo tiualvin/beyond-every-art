@@ -133,7 +133,7 @@ private struct OpenPage: View {
             if let recovery = studio.recovery {
                 RecoveryView(studio: studio, issue: recovery, cancel: shelf.cancelRecovery)
             } else {
-                EditorView(studio: studio)
+                EditorView(studio: studio, origin: shelf.selection.tab)
             }
         }
         .disabled(studio.busy || studio.closing || shelf.busy)

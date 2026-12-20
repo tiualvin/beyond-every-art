@@ -35,10 +35,34 @@ final class GalleryTests: XCTestCase {
         XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap])
         gallery.resetSearch()
         XCTAssertTrue(gallery.isHome)
+    }
+
+    func testStarterColorsAreNotPersonalProgressAndUndoKeepsResume() {
+        var shelf = GalleryCatalog()
+        var gallery = GallerySelection()
         gallery.select(.studio)
-        XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap, .breadDay, .pondPals, .flowerShop])
+        XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
+        gallery.filter = .collections
+        XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
+        gallery.select(.favorites)
+        gallery.filter = .inProgress
+        XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
+
+        // An explicit Finish from an older book still belongs in Finished.
+        shelf[.pondPals].finished = true
+        shelf[.bakeryNap].history = 1
+        shelf[.bakeryNap].marks = 0
+        XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap])
+        gallery.select(.studio)
+        XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap])
+        gallery.filter = .finished
+        XCTAssertEqual(gallery.pages(from: shelf), [.pondPals])
         gallery.filter = .collections
         XCTAssertEqual(gallery.sections(gallery.pages(from: shelf)).first?.pages, [.bakeryNap, .pondPals])
+        shelf[.bakeryNap].starter = false
+        XCTAssertEqual(shelf.feature, .bakeryNap)
+        shelf[.pondPals].finished = false
+        XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap])
     }
 
     func testPinOrderFiltersCompletionAndLastUnfinished() {
@@ -47,9 +71,9 @@ final class GalleryTests: XCTestCase {
         gallery.select(.favorites)
         XCTAssertEqual(gallery.pages(from: shelf).map(\.id), shelf.kit.favorites)
         gallery.filter = .unstarted
-        XCTAssertEqual(gallery.pages(from: shelf), [.moonlitStory, .windowSeat])
+        XCTAssertEqual(gallery.pages(from: shelf), [.moonlitStory, .bakeryNap, .flowerShop, .windowSeat])
         gallery.sort = .oldest
-        XCTAssertEqual(gallery.pages(from: shelf), [.windowSeat, .moonlitStory])
+        XCTAssertEqual(gallery.pages(from: shelf), [.windowSeat, .flowerShop, .bakeryNap, .moonlitStory])
         shelf.kit.toggleFavorite(.gardenAnemones)
         shelf[.gardenAnemones].history = 1
         shelf[.gardenAnemones].updatedAt = 90

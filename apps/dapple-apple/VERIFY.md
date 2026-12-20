@@ -1,8 +1,25 @@
 # Verification record
 
-The native project was prepared on 16–17 December 2026 using a Linux cloud computer. The source baseline was [merged PR #270](https://github.com/tiualvin/beyond-every-art/pull/270) at `c649472ebe9d15ceacfa9dddd2831807242cb22e`. All changes are under `apps/dapple-apple` on the isolated local branch `codex/dapple-apple-offline`.
+The native project began on 16–17 December 2026 using a Linux cloud computer. The source baseline was [merged PR #270](https://github.com/tiualvin/beyond-every-art/pull/270) at `c649472ebe9d15ceacfa9dddd2831807242cb22e`.
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
+
+## Gallery and editor fixes · 20 December 2026
+
+This pass starts at `6db1f54b1d3a` on `codex/dapple-gallery-dock`. Earlier results below describe their respective revisions. The starter filtering change intentionally supersedes the earlier gallery comparison. Page files and their history format are unchanged.
+
+Swift 6.1.2 on Linux passed 87 portable tests in Debug, Release and AddressSanitizer builds. The sanitizer run disabled leak detection. All 48 artwork checksums matched. The scalar and vector ink probes matched over 3,200 strokes. Ten additional controller tests passed with substitutes for Apple framework services. A local harness exercised tab routing, reselect, motion settings and selected bounds with simulated UI components. These checks cover logic only.
+
+With a tray open, the app waits for 2 pt of Pencil travel or 4 pt of finger travel before starting a stroke from the saved touch. Ordinary drawing starts immediately. Synthetic contacts through the touch handlers covered 180 drags, 180 taps and 180 cancellations, including moves delivered on lift. The thresholds still need a comfort check with real hands and Pencil.
+
+### Check in Xcode
+
+Run **⌘U** on the Dapple scheme. With iPhone and iPad Simulators installed, `bash Scripts/check-mac.sh` runs both and includes an iOS 17–18 phone when available. The script reports missing runtime coverage. UI tests use a disposable book and attach screenshots to the test results.
+
+1. On iPhone with iOS 26 or later, tap and drag between tabs and reverse direction. Record a switch. The destination should replace the page immediately on selection, without a fade or slide. Check the system indicator, press feedback and home indicator clearance. Repeat with Reduce Motion on. On iPad and older iPhones, check the floating dock in both orientations, including Split View on iPad. Only its selection highlight should animate, and it should snap with Reduce Motion.
+2. Try the largest text size, Increase Contrast and both appearances. Check for four readable labels, a minimum 44 × 44 pt target, a highlight aligned to the selected control and the system large content viewer. In Settings, Light should remain light and Dark should remain dark under either appearance. System should show both.
+3. In a fresh book, check that Studio and Favorites → In progress are empty. Open Bakery Nap from Favorites → Unstarted. With VoiceOver, confirm the editor announces **Back to Favorites**. Repeat from Library and Studio after making an edit. Undo all marks, close and relaunch. The page should remain resumable with Redo available.
+4. Open Brushes, Adjust or Colors. Tap exposed paper to dismiss without adding a mark. Reopen and drag immediately with a finger, then on hardware with Pencil. Check the first contact, pressure and clipping across an outline at Fit and after zooming or rotating. The sheet should stay put. Confirm one Undo removes the entire stroke, two fingers move the paper without painting, and Fill still leaves only Show Tools.
 
 ## Expanded native book · 17 December 2026
 

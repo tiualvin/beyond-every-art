@@ -20,11 +20,17 @@ xcodebuild "${common[@]}" -configuration Release -sdk iphonesimulator \
     -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build \
     2>&1 | tee "$work/release.log"
 
-count=0
+phone=0
+legacy=0
+pad=0
 failed=0
 while IFS=$'\t' read -r kind identifier version name; do
     echo "Testing $name, $version"
-    count=$((count + 1))
+    case "$kind" in
+        phone) phone=1 ;;
+        legacy-phone) legacy=1 ;;
+        pad) pad=1 ;;
+    esac
     if ! xcodebuild "${common[@]}" -configuration Debug -sdk iphonesimulator \
         -destination "platform=iOS Simulator,id=$identifier" \
         -parallel-testing-enabled NO -resultBundlePath "$work/$kind.xcresult" \
@@ -41,6 +47,10 @@ while IFS=$'\t' read -r kind identifier version name; do
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
         testGalleryDockSelectionAndReselection testSettingsFixedModePaletteAndLandscape \
+        testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
+        testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \
+        testFirstStrokeThroughTrayKeepsOriginalContactPressureRegionAndPose \
+        testStarterColorsAreNotPersonalProgressAndUndoKeepsResume \
         testSimulatedUnlocksSkipFailInterruptCompleteAndRelaunch; do
         if ! grep -Ei "$test.*passed" "$work/$kind.log" >/dev/null; then
             echo "$kind has no recorded pass for $test. Inspect its .xcresult report." >&2
@@ -59,7 +69,9 @@ while IFS=$'\t' read -r kind identifier version name; do
     done
 done < "$work/targets.tsv"
 echo "Review the .xcresult reports in $work"
-if [ "$count" -lt 2 ]; then
+if [ "$phone" = 0 ]; then echo "iOS 26+ iPhone system tab bar check outstanding." >&2; fi
+if [ "$legacy" = 0 ]; then echo "iOS 17–18 iPhone fallback check outstanding." >&2; fi
+if [ "$pad" = 0 ] || [ $((phone + legacy)) = 0 ]; then
     echo "The full check needs an available iPhone and iPad Simulator running iOS 17 or later." >&2
     exit 2
 fi

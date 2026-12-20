@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct LibraryView: View {
     @Bindable var shelf: Bookshelf
@@ -42,17 +43,94 @@ struct LibraryView: View {
             transaction.disablesAnimations = true
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            GalleryTabs(selected: shelf.selection.tab) { tab in
-                guard shelf.selection.tab != tab else { return }
-                shelf.selection.select(tab)
+            if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .phone {
+                PhoneTabBar(selected: shelf.selection.tab, select: select)
+                    .frame(maxWidth: .infinity)
+            } else {
+                GalleryTabs(selected: shelf.selection.tab, select: select)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4).padding(.bottom, 2)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 4).padding(.bottom, 2)
         }
+    }
+
+    private func select(_ tab: GalleryTab) {
+        guard shelf.selection.tab != tab else { return }
+        shelf.selection.select(tab)
+    }
+}
+
+/// UIKit owns touch tracking, selection feedback and Reduce Motion. A standalone
+/// bar lets the gallery replace its content without a controller transition.
+private struct PhoneTabBar: UIViewRepresentable {
+    let selected: GalleryTab
+    let select: (GalleryTab) -> Void
+
+    @MainActor final class Coordinator: NSObject, UITabBarDelegate {
+        var select: (GalleryTab) -> Void
+
+        init(select: @escaping (GalleryTab) -> Void) { self.select = select }
+
+        func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+            let tabs = GalleryTab.allCases
+            guard tabs.indices.contains(item.tag) else { return }
+            select(tabs[item.tag])
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+
+    func makeUIView(context: Context) -> UITabBar {
+        let bar = UITabBar(frame: .zero)
+        let items = GalleryTab.allCases.enumerated().map { index, tab in
+            let name = tab.rawValue.lowercased()
+            let art = UIImage(named: name)
+            let icon = art?.cgImage.map { bitmap in
+                UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 26, orientation: .up)
+                    .withRenderingMode(.alwaysOriginal)
+            }
+            let item = UITabBarItem(title: tab.rawValue, image: icon, tag: index)
+            item.largeContentSizeImage = art?.withRenderingMode(.alwaysOriginal)
+            item.accessibilityIdentifier = "tab-" + name
+            return item
+        }
+        bar.setItems(items, animated: false)
+        bar.delegate = context.coordinator
+        return bar
+    }
+
+    func updateUIView(_ bar: UITabBar, context: Context) {
+        context.coordinator.select = select
+        bar.isUserInteractionEnabled = context.environment.isEnabled
+        // Sync initial selection and routes such as Browse Library. Reassigning
+        // the current item during a tap would interrupt the system indicator.
+        guard let index = GalleryTab.allCases.firstIndex(of: selected),
+            let item = bar.items?[index], bar.selectedItem !== item
+        else { return }
+        if context.environment.accessibilityReduceMotion {
+            UIView.performWithoutAnimation { bar.selectedItem = item }
+        } else {
+            bar.selectedItem = item
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITabBar, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        let size = uiView.sizeThatFits(CGSize(width: width, height: 0))
+        return CGSize(width: width, height: max(44, size.height))
     }
 }
 
 private struct GalleryTabs: View {
+    // At accessibility sizes one row can wrap while the other stays on one
+    // line. Align the indicator to the selected button's actual bounds.
+    private struct SelectedBounds: PreferenceKey {
+        static var defaultValue: Anchor<CGRect>? { nil }
+        static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+            if let next = nextValue() { value = next }
+        }
+    }
+
     let selected: GalleryTab
     let select: (GalleryTab) -> Void
     @Environment(\.dappleTheme) private var theme
@@ -60,11 +138,28 @@ private struct GalleryTabs: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    @ScaledMetric(relativeTo: .caption) private var slotWidth: CGFloat = 68
 
     var body: some View {
+        // Keep a bottom dock in iPad Split View and on iOS 17–18. Reflow
+        // before a larger caption can collide with its neighbor.
+        ViewThatFits(in: .horizontal) {
+            grid(columns: 4)
+                .frame(minWidth: 4 * slotWidth + 6)
+                .controlSurface(Capsule())
+            grid(columns: 2)
+                .controlSurface(RoundedRectangle(cornerRadius: 26))
+        }
+        .frame(maxWidth: 440)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sections")
+    }
+
+    private func grid(columns: Int) -> some View {
         let compact = vertical == .compact
         let icon: CGFloat = compact ? 22 : 28
-        HStack(spacing: 0) {
+        let column = GridItem(.flexible(minimum: 44), spacing: 0)
+        return LazyVGrid(columns: Array(repeating: column, count: columns), spacing: 0) {
             ForEach(GalleryTab.allCases) { tab in
                 let active = selected == tab
                 Button {
@@ -75,9 +170,8 @@ private struct GalleryTabs: View {
                             .resizable().scaledToFit().frame(width: icon, height: icon)
                         Text(tab.rawValue)
                             .font(.caption.weight(active ? .bold : .medium))
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .lineLimit(1).minimumScaleFactor(0.65)
-                            .padding(.horizontal, 8)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 4)
                     }
                     .foregroundStyle(active ? theme.accent : Color.primary)
                     // Keep the caption clear of the curved edge in narrow windows.
@@ -89,33 +183,30 @@ private struct GalleryTabs: View {
                 .accessibilityIdentifier("tab-" + tab.rawValue.lowercased())
                 .accessibilityAddTraits(active ? .isSelected : [])
                 .accessibilityShowsLargeContentViewer { Text(tab.rawValue) }
+                .anchorPreference(key: SelectedBounds.self, value: .bounds) { active ? $0 : nil }
             }
         }
         .buttonStyle(.plain)
-        .background {
-            GeometryReader { track in
-                let tabs = GalleryTab.allCases
-                let width = track.size.width / CGFloat(tabs.count)
-                let index = tabs.firstIndex(of: selected) ?? 0
-                Capsule()
-                    .fill(theme.accent.opacity(0.12))
-                    .overlay {
-                        if contrast == .increased || differentiate {
-                            Capsule().strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.5)
+        .backgroundPreferenceValue(SelectedBounds.self) { selection in
+            if let selection {
+                GeometryReader { track in
+                    let bounds = track[selection]
+                    Capsule()
+                        .fill(theme.accent.opacity(0.12))
+                        .overlay {
+                            if contrast == .increased || differentiate {
+                                Capsule().strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.5)
+                            }
                         }
-                    }
-                    .frame(width: width, height: track.size.height)
-                    .position(x: (CGFloat(index) + 0.5) * width, y: track.size.height / 2)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: selected)
+                        .frame(width: bounds.width, height: bounds.height)
+                        .position(x: bounds.midX, y: bounds.midY)
+                        .animation(reduceMotion ? nil : .smooth, value: selected)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
         .padding(3)
-        .frame(maxWidth: 440)
-        .controlSurface(Capsule())
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Sections")
     }
 }
 
@@ -196,6 +287,7 @@ private struct GalleryView: View {
         case .finished: return "Choose Mark as finished in a drawing’s page menu."
         case .unstarted: return "You’ve started every favorite."
         case .inProgress: return "Open a drawing and add a little color to see it here."
+        case .collections: return "Your drawings will appear here by collection as you color."
         default: return "Try a different filter."
         }
     }
