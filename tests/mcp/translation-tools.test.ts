@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { imagesIn } from '../../lib/mcp/body-review'
 import { LOCALIZED_TOOLS, mcpTools } from '../../lib/mcp/tools'
 import {
-  imagesIn,
   localeState,
   localized,
   untranslatedBlocks,
@@ -167,6 +167,70 @@ const embed = (id: string) => ({
 })
 const body = (...children: unknown[]) =>
   ({ root: { type: 'root', children } }) as never
+
+describe('reviewing translation writes', () => {
+  it('distinguishes dropped translated modules from unused English modules without starting a transaction', async () => {
+    const { req, payload } = await mcpRequest({ id: 7 })
+    const english = {
+      id: 7,
+      content: body(faq('a', 'First?'), faq('b', 'Second?')),
+      featuredImage: 12,
+    }
+    const translated = { id: 7, content: body(faq('c', 'Troisième ?')) }
+    payload.findByID
+      .mockResolvedValueOnce(english)
+      .mockResolvedValueOnce(translated)
+    const beginTransaction = vi.fn()
+    Object.assign(payload, {
+      db: { beginTransaction, findOne: vi.fn(async () => null) },
+    })
+    const result = (await tool('saveTranslation').handler(
+      {
+        id: '7',
+        locale: 'fr',
+        title: 'Essai',
+        markdown: '<!-- block:faq:a -->',
+        dryRun: true,
+      },
+      req,
+      undefined,
+    )) as { content: Array<{ text: string }> }
+    expect(JSON.parse(result.content[0].text)).toMatchObject({
+      dryRun: true,
+      locale: 'fr',
+      readers: 'unpublished',
+      changedMetadata: ['title'],
+      blocks: {
+        copiedFromEnglish: [{ key: 'a' }],
+        removed: [{ key: 'c' }],
+        omittedFromEnglish: [{ key: 'b' }],
+      },
+      untranslatedBlocks: [{ key: 'a' }],
+      imagesMissingAlt: ['12'],
+    })
+    expect(beginTransaction).not.toHaveBeenCalled()
+    expect(payload.update).not.toHaveBeenCalled()
+  })
+
+  it('rejects unrelated image edits during review', async () => {
+    const { req, payload } = await mcpRequest({ id: 7, featuredImage: 12 })
+    await expect(
+      tool('saveTranslation').handler(
+        {
+          id: '7',
+          locale: 'fr',
+          title: 'Essai',
+          markdown: 'Un texte.',
+          dryRun: true,
+          imageAlt: [{ mediaId: 99, alt: 'Autre image' }],
+        },
+        req,
+        undefined,
+      ),
+    ).rejects.toThrow(/not an image in this article/)
+    expect(payload.update).not.toHaveBeenCalled()
+  })
+})
 
 describe('what a translation may not go live with', () => {
   it('finds modules still holding the English they were copied with', () => {

@@ -21,7 +21,7 @@ import type { PayloadRequest, TypedUser, Where } from 'payload'
 import { z } from 'zod'
 
 import { FAQ_BLOCK, KEY_FACTS_MAX_ITEMS } from '../../blocks/schema'
-import { toArticleBody } from '../content/body'
+import { rendersFromLegacyHTML, reviewBody } from './body-review'
 import {
   findTranslationWork,
   findUnpublishedWork,
@@ -226,28 +226,6 @@ async function findArticle(
 }
 
 /**
- * Whether the page renders this article from its migrated Ghost HTML.
- *
- * Asked of the renderer rather than decided here. `legacyHTML` being set is not
- * the question: the rich-text body wins whenever it holds anything, so a
- * migrated article that has since been rewritten in the editor renders from
- * `content` — and a check on `legacyHTML` alone told the agent its edits would
- * not reach the page when they were the only thing that would.
- */
-function rendersFromLegacyHTML(doc: Record<string, unknown>): boolean {
-  return (
-    toArticleBody(
-      {
-        content: doc.content,
-        legacyHTML: doc.legacyHTML as string | null | undefined,
-        title: doc.title as string | null | undefined,
-      },
-      { preview: true },
-    ).kind === 'html'
-  )
-}
-
-/**
  * Refuses to give a body to an article that renders from its Ghost HTML.
  *
  * The rich-text body wins over the HTML whenever it holds anything, so a body
@@ -323,6 +301,15 @@ async function refuseUnlessWritable(
         'someone who may not write it. Ask an editor to make the change.',
     )
   }
+}
+
+// Keep every post edit on the same edition when opening its preview.
+function articlePreview(req: PayloadRequest, slug: unknown) {
+  return buildPreviewUrl({
+    collection: COLLECTION,
+    slug,
+    locale: requestLocale(req),
+  })
 }
 
 const targetShape = {
@@ -772,7 +759,9 @@ const articleTools: McpTool[] = [
     description:
       'Create a new article as a draft, with its body written in Markdown. ' +
       'The body is converted to the editor format server-side. Never publishes: ' +
-      'the result is always a draft for a person to review and publish.',
+      'the result is always a draft for a person to review and publish. ' +
+      'To translate an existing post, use `saveTranslation` with its id. ' +
+      'This tool always creates a separate post.',
     handler: async (args: Record<string, unknown>, req: PayloadRequest) => {
       const {
         authorSlugs,
@@ -1241,10 +1230,7 @@ const articleTools: McpTool[] = [
           differs(current[field], updated[field]),
         ),
         dryRun: false,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug as string,
-        }),
+        preview: articlePreview(req, updated.slug),
         status: 'draft',
         undo: replaced ? String(replaced.id) : null,
         ...(await whatReadersSee(req, id)),
@@ -1274,6 +1260,7 @@ const articleTools: McpTool[] = [
   {
     description:
       'Replace the body of an existing article with Markdown, saved as a draft. ' +
+      'Pass dryRun: true first to review block, anchor and media changes without saving. ' +
       'Does not publish, and does not touch the published version of the document. ' +
       'Keep each `<!-- block:... -->` line from readArticleMarkdown where its ' +
       'module should sit, on a line of its own: the module is put back exactly ' +
@@ -1282,7 +1269,12 @@ const articleTools: McpTool[] = [
       'of its heading line, even when rewording the heading: it is the ' +
       "section's address. The response lists any anchor removed.",
     handler: async (args: Record<string, unknown>, req: PayloadRequest) => {
-      const { markdown, ...target } = args as {
+      const {
+        dryRun = false,
+        markdown,
+        ...target
+      } = args as {
+        dryRun?: boolean
         id?: string
         markdown: string
         slug?: string
@@ -1302,6 +1294,26 @@ const articleTools: McpTool[] = [
       )
       const { kept, removed } = restored
       const state = restoreAnchors(restored.state)
+      if (dryRun) {
+        const review = reviewBody(
+          doc as unknown as Record<string, unknown>,
+          state,
+        )
+        return text({
+          dryRun: true,
+          id: doc.id,
+          locale: requestLocale(req),
+          readers: (await whatReadersSee(req, doc.id)).readers,
+          blocks: { kept, removed },
+          ...review,
+          ...(review.rendersFromLegacyHTML
+            ? {
+                warning:
+                  'A Markdown replacement can displace the entire legacy HTML body. Use editLegacyHtml for exact edits.',
+              }
+            : {}),
+        })
+      }
       const anchors = compareAnchors(current, state)
 
       const updated = await req.payload.update({
@@ -1338,10 +1350,7 @@ const articleTools: McpTool[] = [
           : {}),
         blocks: { kept, removed },
         id: updated.id,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug,
-        }),
+        preview: articlePreview(req, updated.slug),
         slug: updated.slug,
         status: 'draft',
         ...(await whatReadersSee(req, updated.id)),
@@ -1349,6 +1358,12 @@ const articleTools: McpTool[] = [
     },
     name: 'updateArticleMarkdown',
     parameters: {
+      dryRun: z
+        .boolean()
+        .optional()
+        .describe(
+          'Review the replacement without saving a draft. Defaults to false.',
+        ),
       markdown: z.string().describe('The replacement body, in Markdown.'),
       ...targetShape,
     },
@@ -1442,10 +1457,7 @@ const articleTools: McpTool[] = [
       return text({
         ...described,
         dryRun: false,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug as string,
-        }),
+        preview: articlePreview(req, updated.slug),
         status: 'draft',
         ...(await whatReadersSee(req, id)),
       })
@@ -1567,10 +1579,7 @@ const articleTools: McpTool[] = [
       return text({
         ...report,
         dryRun: false,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug as string,
-        }),
+        preview: articlePreview(req, updated.slug),
         status: 'draft',
         undo: replacedVersion,
         rollback:
@@ -1647,10 +1656,7 @@ const articleTools: McpTool[] = [
           marker: result.marker,
         },
         placement: result.placement,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug,
-        }),
+        preview: articlePreview(req, updated.slug),
         removedTable: result.removedTable,
         slug: updated.slug,
         status: 'draft',
@@ -1776,10 +1782,7 @@ const articleTools: McpTool[] = [
         },
         id: updated.id,
         placement: result.placement,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug,
-        }),
+        preview: articlePreview(req, updated.slug),
         replacedSection: result.replacedSection,
         slug: updated.slug,
         status: 'draft',
@@ -1912,10 +1915,7 @@ const articleTools: McpTool[] = [
         afterHeading: result.afterHeading,
         id: updated.id,
         placement: result.placement,
-        preview: buildPreviewUrl({
-          collection: COLLECTION,
-          slug: updated.slug,
-        }),
+        preview: articlePreview(req, updated.slug),
         removedTable: result.removedTable,
         slug: updated.slug,
         status: 'draft',
