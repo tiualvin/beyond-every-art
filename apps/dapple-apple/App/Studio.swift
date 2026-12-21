@@ -104,7 +104,14 @@ final class Studio {
     }
 
     var artwork: Artwork { painting.surface.guide.artwork }
-    var acceptsDrawing: Bool { editing && !busy && !closing && recovery == nil && tools.tray == nil }
+    var acceptsDrawing: Bool { editing && !busy && !closing && recovery == nil }
+
+    func beginContact(_ contact: Contact, in input: CanvasInput) {
+        guard acceptsDrawing else { return }
+        input.begin(contact, tools: tools, kit: kit)
+        if tools.tray != nil && input.tracks(contact.id) { dismissTray() }
+    }
+
     func keepRecoveredCopy() {
         guard recovery != nil, !busy else { return }
         busy = true

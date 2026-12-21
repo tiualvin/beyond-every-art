@@ -71,12 +71,13 @@ private struct PageActions: View {
                 systemImage: favorite ? "heart.slash" : "heart")
         }
         .accessibilityIdentifier("favorite-" + page.id)
-        if status.started && !status.needsReview {
+        if (status.personal || status.starter) && !status.needsReview {
+            let reopen = status.personal ? "Move to In progress" : "Mark as unfinished"
             Button {
                 shelf.change(page, .finished(!status.finished))
             } label: {
                 Label(
-                    status.finished ? "Move to In progress" : "Mark as finished",
+                    status.finished ? reopen : "Mark as finished",
                     systemImage: status.finished ? "arrow.uturn.backward" : "checkmark.circle")
             }
             .accessibilityIdentifier("finish-" + page.id)

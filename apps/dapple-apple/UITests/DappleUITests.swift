@@ -23,8 +23,16 @@ final class DappleUITests: XCTestCase {
         app?.terminate()
     }
 
+    private var systemDock: Bool {
+        if #available(iOS 26, *) { return UIDevice.current.userInterfaceIdiom == .phone }
+        return false
+    }
+
     private func item(_ id: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: id).firstMatch
+        if systemDock && id.hasPrefix("tab-") {
+            return app.tabBars.buttons[String(id.dropFirst(4)).capitalized].firstMatch
+        }
+        return app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
     @discardableResult
@@ -106,6 +114,7 @@ final class DappleUITests: XCTestCase {
         XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
         record("01 Library")
         tap("open-bakery")
+        XCTAssertEqual(find("close-editor").label, "Back to Library")
         XCTAssertFalse(find("undo").isEnabled)
         record("02 Bakery Nap")
         let blank = try paperPixels()
@@ -196,7 +205,6 @@ final class DappleUITests: XCTestCase {
         let top = find("close-editor").frame.maxY
         tap("tool-brush")
         let bottom = find("brush-ink").frame.minY
-        tap("close-tray")
         let height = bottom - top
         let angle: CGFloat = -.pi / 63
         let c = cos(angle), s = sin(angle)
@@ -206,9 +214,11 @@ final class DappleUITests: XCTestCase {
             let dx = x - 180, dy: CGFloat = 36 - 267.5
             let sx = frame.midX + scale * (dx * c - dy * s)
             let sy = (top + bottom) / 2 + scale * (dx * s + dy * c)
-            return paper.coordinate(
+            // The open tray takes accessibility focus. Touch the exposed
+            // paper through the app window without closing the tray first.
+            return app.coordinate(
                 withNormalizedOffset: CGVector(
-                    dx: (sx - frame.minX) / frame.width, dy: (sy - frame.minY) / frame.height))
+                    dx: (sx - app.frame.minX) / app.frame.width, dy: (sy - app.frame.minY) / app.frame.height))
         }
         let first = awning(63), neighbor = awning(106)
         func sample(_ point: XCUICoordinate) throws -> Data {
@@ -223,6 +233,7 @@ final class DappleUITests: XCTestCase {
         let untouched = try sample(first), original = try sample(neighbor)
         first.press(forDuration: 0.05, thenDragTo: neighbor)
         waitUntilEnabled("undo")
+        XCTAssertFalse(item("close-tray").exists)
         XCTAssertNotEqual(try sample(first), untouched)
         XCTAssertEqual(try sample(neighbor), original)
         tap("undo")
@@ -299,12 +310,45 @@ final class DappleUITests: XCTestCase {
         }
     }
 
+    func testDragFromAdjustAndColorDismissesAndDrawsOnce() throws {
+        app.launch()
+        tap("open-bakery")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let portrait = orientation == .portrait
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: portrait ? 0.41 : 0.26, dy: 0.47))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: portrait ? 0.57 : 0.32, dy: 0.51))
+            XCTAssertTrue(find("fill-screen").isHittable)
+            let blank = try paperPixels()
+            if portrait {
+                tap("tool-brush")
+                tap("adjust")
+            } else {
+                tap("tool-erase")
+                tap("color")
+                tap("swatch-7A243D")
+            }
+            XCTAssertTrue(find("close-tray").exists)
+            start.press(forDuration: 0.05, thenDragTo: end)
+            waitUntilEnabled("undo")
+            XCTAssertTrue(find("tool-brush").isSelected)
+            XCTAssertFalse(item("close-tray").exists)
+            XCTAssertFalse(item("fit").exists)
+            if portrait { XCTAssertNotEqual(try paperPixels(), blank) }
+            tap("undo")
+            XCTAssertFalse(find("undo").isEnabled)
+            XCTAssertTrue(find("redo").isEnabled)
+            XCTAssertEqual(try paperPixels(), blank)
+        }
+    }
+
     func testMovementFocusRotationAndCleanDismissal() {
         app.launch()
         tap("open-bakery")
         find("tool-brush").press(forDuration: 0.55)
         XCTAssertTrue(find("adjust").exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.44, dy: 0.42)).tap()
+        XCTAssertFalse(item("close-tray").exists)
         XCTAssertFalse(find("undo").isEnabled)
         tap("tool-move")
         draw()
@@ -414,8 +458,98 @@ final class DappleUITests: XCTestCase {
         field.typeText(query + "\n")
     }
 
+    private func checkDock(_ selected: String, largeText: Bool = false) {
+        let names = ["Library", "Favorites", "Studio", "Settings"]
+        let buttons = names.map { find("tab-" + $0.lowercased()) }
+        let first = buttons[0].frame
+        let row = buttons.reduce(CGRect.null) { $0.union($1.frame) }
+        let window = app.windows.firstMatch.frame
+        XCTAssertEqual(app.tabBars.firstMatch.exists, systemDock)
+        XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(row))
+        if !systemDock {
+            XCTAssertEqual(row.midX, window.midX, accuracy: 1)
+            XCTAssertLessThanOrEqual(row.width, 435)
+            XCTAssertLessThanOrEqual(window.maxY - row.maxY, 44)
+        }
+        for (name, button) in zip(names, buttons) {
+            XCTAssertTrue(button.isHittable, name)
+            XCTAssertEqual(button.label, name)
+            XCTAssertEqual(button.isSelected, name == selected, name)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44, name)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, name)
+            if !systemDock && !largeText {
+                XCTAssertEqual(button.frame.width, first.width, accuracy: 1, name)
+                XCTAssertEqual(button.frame.midY, first.midY, accuracy: 1, name)
+            }
+            for other in buttons where other.label != name {
+                XCTAssertFalse(button.frame.insetBy(dx: 1, dy: 1).intersects(other.frame), name)
+            }
+        }
+    }
+
+    func testGalleryDockSelectionAndReselection() {
+        app.launch()
+        checkDock("Library")
+        if !systemDock { XCTAssertLessThanOrEqual(find("tab-library").frame.height, 51) }
+        tap("levels")
+        tap("filter-easy")
+        search("vase")
+        tap("tab-library")
+        XCTAssertTrue(find("filter-easy").isSelected)
+        XCTAssertEqual(find("search-drawings").value as? String, "vase")
+
+        tap("tab-favorites")
+        checkDock("Favorites")
+        XCTAssertTrue(find("filter-all-pages").isSelected)
+        XCTAssertFalse(item("clear-search").exists)
+        tap("tab-settings")
+        tap("theme-light")
+        checkDock("Settings")
+        record("Light dock in portrait")
+        tap("theme-dark")
+        reveal("about-dapple")
+        let y = find("about-dapple").frame.midY
+        tap("tab-settings")
+        XCTAssertEqual(find("about-dapple").frame.midY, y, accuracy: 1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap("tab-studio")
+        checkDock("Studio")
+        XCTAssertTrue(find("filter-in-progress").isSelected)
+        record("Dark Studio dock in landscape")
+        tap("tab-library")
+        checkDock("Library")
+        XCTAssertTrue(find("levels").isHittable)
+        XCTAssertTrue(find("filter-all").isSelected)
+    }
+
+    func testLargestTextDockAndFreshStudio() {
+        app.launchArguments[app.launchArguments.count - 1] = "UICTContentSizeCategoryAccessibilityXXXL"
+        app.launch()
+        checkDock("Library", largeText: true)
+        tap("tab-studio")
+        checkDock("Studio", largeText: true)
+        XCTAssertFalse(item("open-bakery").exists)
+        record("Largest text Studio")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap("tab-favorites")
+        checkDock("Favorites", largeText: true)
+        record("Largest text Favorites landscape")
+        tap("tab-settings")
+        checkDock("Settings", largeText: true)
+    }
+
     func testLibraryLevelsFavoritesAndFinishedDrawing() throws {
         app.launch()
+        tap("tab-studio")
+        XCTAssertTrue(find("filter-in-progress").isSelected)
+        XCTAssertFalse(item("open-bakery").exists)
+        tap("tab-favorites")
+        tap("filter-in-progress")
+        XCTAssertFalse(item("open-bakery").exists)
+        tap("filter-unstarted")
+        XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
+        tap("tab-library")
         tap("levels")
         tap("filter-easy")
         search("vase")
@@ -428,6 +562,7 @@ final class DappleUITests: XCTestCase {
         record("17 Favorites")
         tap("open-garden-anemones")
         XCTAssertTrue(find("paper").label.contains("Garden anemones"))
+        XCTAssertEqual(find("close-editor").label, "Back to Favorites")
         draw()
         waitUntilEnabled("undo")
         tap("close-editor")
@@ -438,6 +573,7 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("open-garden-anemones").isHittable)
         record("18 Finished")
         tap("open-garden-anemones")
+        XCTAssertEqual(find("close-editor").label, "Back to Studio")
         tap("undo")
         tap("close-editor")
         tap("filter-in-progress")
@@ -456,6 +592,41 @@ final class DappleUITests: XCTestCase {
         tap("tab-favorites")
         tap("unpin-garden-anemones")
         XCTAssertFalse(item("open-garden-anemones").exists)
+    }
+
+    func testAppearancePreviewColorsAcrossSchemes() throws {
+        app.launch()
+        tap("tab-settings")
+        for appearance in ["light", "dark"] {
+            tap("theme-" + appearance)
+            XCTAssertTrue(find("theme-" + appearance).isSelected)
+            let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(screen.width) / app.frame.width
+            // Sample the neutral margin between the tile border and its
+            // miniature search field. The artwork may still be loading.
+            func brightness(_ name: String, at x: CGFloat) throws -> Double {
+                let box = find("theme-" + name).frame
+                let rect = CGRect(
+                    x: (box.minX + box.width * x - app.frame.minX) * scale,
+                    y: (box.minY + 5 - app.frame.minY) * scale, width: 1, height: 1)
+                let patch = try XCTUnwrap(screen.cropping(to: rect.integral))
+                var rgba = [UInt8](repeating: 0, count: 4)
+                try rgba.withUnsafeMutableBytes { data in
+                    let context = try XCTUnwrap(
+                        CGContext(
+                            data: data.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                    context.draw(patch, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                }
+                return rgba.prefix(3).reduce(0.0) { $0 + Double($1) } / (3 * 255)
+            }
+            XCTAssertGreaterThan(try brightness("light", at: 0.5), 0.85)
+            XCTAssertLessThan(try brightness("dark", at: 0.5), 0.15)
+            XCTAssertGreaterThan(try brightness("system", at: 0.25), 0.85)
+            XCTAssertLessThan(try brightness("system", at: 0.75), 0.15)
+            record("Appearance previews in " + appearance)
+        }
     }
 
     func testSettingsFixedModePaletteAndLandscape() {

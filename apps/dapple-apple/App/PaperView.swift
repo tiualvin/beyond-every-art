@@ -408,7 +408,7 @@ final class PaperView: UIView {
         for touch in touches where touch.type == .direct || touch.type == .pencil {
             let before = surface.inkRevision
             let hadInk = input.drawing && surface.hasNewInk
-            input.begin(contact(touch, id: key(touch)), tools: studio.tools, kit: studio.kit)
+            studio.beginContact(contact(touch, id: key(touch)), in: input)
             if hadInk && (!input.drawing || touch.type == .pencil) {
                 firstPendingTouch = nil
                 redraw = true
@@ -422,8 +422,9 @@ final class PaperView: UIView {
 
     private func consume(_ touch: UITouch, id: Int) {
         let revision = input.painting.surface.inkRevision
+        let time = input.pendingStartTime ?? touch.timestamp
         input.move(contact(touch, id: id))
-        recordChange(from: revision, time: touch.timestamp)
+        recordChange(from: revision, time: time)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -453,7 +454,7 @@ final class PaperView: UIView {
         var final: [Contact] = []
         for touch in tracked {
             let id = key(touch)
-            if input.drawing, let samples = event?.coalescedTouches(for: touch) {
+            if input.drawing || input.pendingStartTime != nil, let samples = event?.coalescedTouches(for: touch) {
                 // UIKit includes the terminal sample. Process the lift once
                 // below so its zero force cannot flatten or widen the tip.
                 for sample in samples where sample.timestamp < touch.timestamp {
@@ -463,8 +464,9 @@ final class PaperView: UIView {
             final.append(contact(touch, id: id))
         }
         let revision = input.painting.surface.inkRevision
+        let time = input.pendingStartTime ?? final.first?.time
         let result = input.end(final)
-        if let first = final.first { recordChange(from: revision, time: first.time) }
+        if let time { recordChange(from: revision, time: time) }
         switch result {
         case .committed(let stroke): studio.committed(stroke)
         case .revealTools: studio.showTools()

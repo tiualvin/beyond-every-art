@@ -9,10 +9,10 @@ struct PageSummary: Equatable, Sendable {
     var revision: UInt64
     var needsReview: Bool
 
-    // A sample with no marks belongs in the starter collection. Only
-    // personal work (including saved Redo) is labelled "Continue".
-    var started: Bool { history > 0 || starter }
+    // History includes saved Redo even when the cursor is back at zero.
+    // Starter colors alone are examples. Honor an explicit Finish on older books.
     var personal: Bool { history > 0 }
+    var inStudio: Bool { personal || finished }
 }
 
 extension PageSummary {
@@ -51,10 +51,10 @@ enum PageFilter: String, Hashable {
         case .animals: return page.category == "Animals" || page.keywords.contains("animals")
         case .places: return page.category == "Places" || page.category == "Botanicals"
         case .easy, .medium, .hard: return page.difficulty.rawValue == rawValue
-        case .unstarted: return !status.started
-        case .inProgress: return status.started && !status.finished
-        case .finished: return status.started && status.finished
-        case .collections: return status.started
+        case .unstarted: return !status.inStudio
+        case .inProgress: return status.personal && !status.finished
+        case .finished: return status.finished
+        case .collections: return status.inStudio
         }
     }
 }
@@ -147,9 +147,9 @@ struct GalleryCatalog: Sendable {
 
     var feature: Artwork? {
         let candidates = available.filter { !self[$0].finished && !self[$0].needsReview }
-        let inProgress = candidates.filter { self[$0].started }
-        let personal = inProgress.filter { self[$0].personal }
-        return (personal.isEmpty ? inProgress : personal).max { self[$0].updatedAt < self[$1].updatedAt }
+        let personal = candidates.filter { self[$0].personal }
+        let covers = personal.isEmpty ? candidates.filter { self[$0].starter } : personal
+        return covers.max { self[$0].updatedAt < self[$1].updatedAt }
             ?? candidates.first
     }
 
