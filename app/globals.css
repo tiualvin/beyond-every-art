@@ -167,7 +167,7 @@ a:hover {
 
   /* The entrance `FadeIn` renders: rise and fade, once, on first paint.
 
-     It wraps the hero of every template, which is the LCP element, so it must
+     It wraps the hero of several templates, which is the LCP element, so it must
      not wait for script — this used to be framer-motion, which server-rendered
      the hero at `opacity: 0` and revealed it on hydration. The hidden state now
      exists only as this `from` frame, inside the motion query, so nothing can
@@ -320,6 +320,12 @@ img {
   transform: translateY(-100%);
 }
 
+.site-header--hidden:has(:focus-visible),
+.site-header--hidden:has(.lang-switch--header details[open]) {
+  /* Keep the trigger in view while its options are open. */
+  transform: none;
+}
+
 .site-header__spacer {
   visibility: hidden;
 }
@@ -391,6 +397,86 @@ img {
   align-items: center;
   gap: 1.1rem;
   flex-shrink: 0;
+}
+
+.lang-switch--header {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+}
+
+.lang-switch--header summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2rem;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  list-style: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lang-switch--header summary::-webkit-details-marker {
+  display: none;
+}
+
+.lang-switch--header summary::after {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-0.12rem) rotate(45deg);
+  content: '';
+}
+
+.lang-switch--header details[open] summary::after {
+  transform: translateY(0.12rem) rotate(225deg);
+}
+
+.lang-switch--header summary:hover,
+.lang-switch--header details[open] summary {
+  border-color: var(--color-muted);
+}
+
+.lang-switch--header ul {
+  position: absolute;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  min-width: 100%;
+  width: max-content;
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.lang-switch--header li > * {
+  display: block;
+  padding: 0.5rem 0.7rem;
+}
+
+.lang-switch--header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lang-switch--header a:hover,
+.lang-switch--header [aria-current] {
+  background: color-mix(
+    in srgb,
+    var(--color-burgundy) 7%,
+    var(--color-surface)
+  );
+}
+
+.lang-switch--header [aria-current] {
+  font-weight: 600;
 }
 
 .icon-button {
@@ -2080,53 +2166,119 @@ img {
   margin: 0.75rem 0 1.25rem;
 }
 
-.article__byline {
-  font-size: 0.85rem;
-  color: var(--color-muted);
-  padding-top: 1rem;
-  border-top: 1px solid var(--color-line);
+/* The headline and opening text are visible from first paint. */
+.article__hero .article__header {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-/* Share row — sits under the byline, above the piece itself, where a reader
-   decides whether to send it on. */
+.article__hero h1 {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .article__hero .article__figure-frame img {
+    animation: article-image 180ms ease-out;
+  }
+}
+
+@keyframes article-image {
+  from {
+    opacity: 0.75;
+  }
+}
+
+.article__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 0.4rem;
+}
+
+.article__byline {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+  margin: 0;
+}
 
 .share {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  color: var(--color-burgundy);
+  font-size: 0.875rem;
+}
+
+.share summary,
+.share button,
+.share__link {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin: 1.25rem 0 2rem;
+  font-weight: 600;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.share summary::-webkit-details-marker {
+  display: none;
+}
+
+.share__panel {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  right: 0;
+  width: min(14rem, 100vw - 3rem);
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  box-shadow: 0 0.5rem 1rem rgb(27 23 20 / 9%);
+  padding: 0.25rem 1rem;
 }
 
 .share button,
 .share__link {
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  font-weight: 600;
-  color: var(--color-muted);
+  font: inherit;
+  color: var(--color-ink);
   background: none;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius);
-  padding: 0.4rem 0.7rem;
-  cursor: pointer;
-  text-decoration: none;
+  border: 0;
+  padding: 0;
+  width: 100%;
 }
 
-.share button:hover,
-.share__link:hover {
-  color: var(--color-ink);
-  border-color: var(--color-ink);
-  text-decoration: none;
+.share :is(summary, button, a):hover,
+.share[open] summary {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .share__said {
   margin: 0;
-  font-size: 0.72rem;
-  color: var(--color-burgundy);
-  /* Reserves its line so confirming a copy does not shift the article down. */
-  min-height: 1.2em;
+  font-size: 0.8rem;
+}
+
+.share__said:not(:empty) {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--color-line);
+}
+
+@media (max-width: 79.99rem) {
+  .article:has(.article__hero) {
+    padding-top: 1.5rem;
+  }
+
+  .article__hero .article__header,
+  .article__hero .article__figure {
+    margin-bottom: 1.25rem;
+  }
+
+  .article__hero .article__dek {
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    margin-bottom: 1rem;
+  }
 }
 
 .article__figure {
@@ -2236,7 +2388,135 @@ img {
   color: var(--color-muted);
 }
 
-/* Rendered body (preserved legacy HTML). */
+/* Only the body owns the pinned control. It leaves with the last paragraph,
+   before the author card, related stories and newsletter. */
+.article__text:has(.sections:not([hidden]), .sections[data-reserve]) {
+  --sections-h: 3rem;
+}
+
+.sections {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  margin-bottom: 1rem;
+  background: var(--color-paper);
+  color: var(--color-burgundy);
+}
+
+body:has(
+    .site-header--fixed:not(.site-header--hidden),
+    .site-header--hidden :focus-visible,
+    .site-header--hidden .lang-switch--header details[open]
+  )
+  .sections {
+  top: var(--masthead-h);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sections {
+    transition: top 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+}
+
+.sections[hidden][data-reserve] {
+  display: block;
+  height: var(--sections-h);
+  visibility: hidden;
+}
+
+.sections details {
+  scroll-margin-top: var(--masthead-h);
+}
+
+.sections summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.7rem;
+  height: var(--sections-h);
+  border-block: 1px solid var(--color-rule);
+  cursor: pointer;
+}
+
+.sections summary::-webkit-details-marker {
+  display: none;
+}
+
+.sections summary::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: 0 0.3rem 0.2rem 0;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(45deg);
+}
+
+.sections details[open] summary::after {
+  transform: rotate(225deg);
+  margin-bottom: -0.2rem;
+}
+
+.sections__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+
+.sections__count,
+.sections a span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.sections ol {
+  position: absolute;
+  inset: 100% 0 auto;
+  margin: 0;
+  padding: 0 1rem;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 50vh;
+  max-height: min(
+    55dvh,
+    25rem,
+    100dvh - var(--masthead-h) - var(--sections-h) - 1rem
+  );
+  background: var(--color-surface);
+  box-shadow: 0 0.65rem 1.25rem rgb(27 23 20 / 12%);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.sections li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.sections a {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  padding: 0.75rem 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+  outline-offset: -2px;
+}
+
+.sections a[aria-current] {
+  font-weight: 700;
+  color: var(--color-burgundy);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.article__text .prose :is(a, summary, button, [tabindex]) {
+  scroll-margin-top: calc(var(--masthead-h) + var(--sections-h, 0px) + 0.5rem);
+}
+
 .prose {
   font-size: 1.1rem;
   line-height: 1.75;
@@ -2273,9 +2553,9 @@ img {
    be the target of a deep link — from a shared URL or a search result's "jump
    to section". Without this the browser scrolls the heading to y=0, which is
    underneath the fixed masthead, and the reader arrives at a section whose
-   title they cannot see. Same 5.25rem clearance `.group__label` uses. */
+   title they cannot see. Allow a small gap below the measured bar. */
 .prose :is(h2, h3, h4, h5, h6) {
-  scroll-margin-top: 5.25rem;
+  scroll-margin-top: calc(var(--masthead-h) + var(--sections-h, 0px) + 0.5rem);
 }
 
 .prose h2 {
@@ -3366,6 +3646,300 @@ ol.feature-list__items .feature-list__title::before {
   border-bottom: 2px solid var(--color-line);
 }
 
+/* At phone widths the gaps needed to justify a line are wider than the
+   spaces between words. Leave the right edge free and wrap long terms. */
+.article__text :is(h2, h3, h4, h5, h6, figcaption, .faq__answer),
+.article__hero figcaption {
+  overflow-wrap: anywhere;
+}
+
+.article__text .faq__summary {
+  min-height: 2.75rem;
+}
+
+.article__text .faq__question {
+  min-width: 0;
+}
+
+/* Imported tables have no comparison wrapper. Keep the overflow inside
+   the reading measure, including when their cells declare fixed widths. */
+.article__text .prose table:not(.comparison__table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.article__text .comparison__scroll {
+  overscroll-behavior-x: contain;
+}
+
+.article__text .comparison__table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 14rem;
+}
+
+@media (max-width: 39.99rem) {
+  .article__text .prose > p {
+    text-align: start;
+    hyphens: manual;
+    overflow-wrap: anywhere;
+  }
+
+  .article__text .prose > p + p {
+    margin-top: 1.1rem;
+  }
+
+  .article__text .prose > h2 {
+    font-size: 1.5rem;
+    line-height: 1.22;
+    margin-top: 2rem;
+  }
+
+  .article__text .prose > h3 {
+    font-size: 1.2rem;
+    line-height: 1.3;
+  }
+
+  /* Never let a long translated row label pin the whole table in place. */
+  .article__text .comparison__table :is(th, td) {
+    padding: 0.65rem;
+    max-width: 12rem;
+  }
+
+  .article__text .comparison__table tr > :first-child {
+    min-width: min(7rem, 34vw);
+    max-width: 34vw;
+  }
+}
+
+/* Color studies are figures, so neither the contents list nor its section
+   count changes. Keep the color planes unfiltered and the controls native. */
+.study {
+  margin: 2rem 0;
+  padding: 1.3rem 0 1rem;
+  border-block: 1px solid var(--color-rule);
+  line-height: 1.45;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  print-color-adjust: exact;
+}
+.study__title {
+  font: 600 clamp(1.25rem, 3vw, 1.6rem)/1.25 var(--font-serif);
+  letter-spacing: -0.02em;
+  margin-bottom: 1.2rem;
+}
+.study__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.4rem, 1.5vw, 0.9rem);
+  text-align: center;
+  font-weight: 600;
+}
+.study__disks {
+  width: 100%;
+  display: block;
+  isolation: isolate;
+  margin-bottom: 0.55rem;
+  box-shadow: 0 0 0 1px var(--color-line);
+}
+.study__surround {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.25;
+  background-color: #d53232;
+}
+.study__surround + .study__surround {
+  background-color: #16834f;
+}
+.study__gray {
+  width: 32%;
+  aspect-ratio: 1;
+  background-color: #808080;
+}
+.study__reference {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: ui-monospace, monospace;
+  margin: 1rem 0 0;
+}
+.study__reference .study__gray {
+  width: 1.65rem;
+}
+.study__row + .study__row {
+  margin-top: 1rem;
+}
+.study__row > span {
+  font-weight: 600;
+}
+.study__ramp {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  height: clamp(2.8rem, 7vw, 4.5rem);
+  gap: 3px;
+  margin-top: 0.4rem;
+}
+.study__switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  cursor: pointer;
+  font-weight: 600;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  color: var(--color-burgundy);
+  background-color: var(--color-surface);
+}
+.study__switch input {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  accent-color: var(--color-burgundy);
+  margin: 0;
+  scroll-margin-top: calc(var(--masthead-h) + var(--sections-h, 0px) + 1rem);
+}
+.study__switch:focus-within {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: 3px;
+}
+.study:has(.study__switch input:checked) .study__surround {
+  background-color: transparent;
+}
+.study:has(.study__switch input:checked) circle:last-child {
+  opacity: 0;
+}
+@supports not selector(:has(*)) {
+  .study__switch {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study__surround {
+    transition: background-color 160ms ease;
+  }
+  .study__disks circle:last-child {
+    transition: opacity 160ms ease;
+  }
+}
+.study > figcaption {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin-top: 0.9rem;
+}
+.study__original summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding-block: 0.7rem;
+  color: var(--color-burgundy);
+  cursor: pointer;
+}
+@media (forced-colors: active) {
+  .study [role='img'],
+  .palette-name__chip {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+}
+@media print {
+  .study__switch {
+    display: none;
+  }
+}
+
+/* Palette rows keep the source columns, scoped headers and table scrolling.
+   The color and its exact value fit together on a narrow screen. */
+.article__text .comparison__table[data-palette] :is(th, td) {
+  vertical-align: middle;
+  padding: 0.75rem 0.55rem;
+}
+
+.palette-name {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+}
+.palette-name__chip {
+  flex: none;
+  width: 2.25rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px rgb(27 23 20 / 0.18);
+  print-color-adjust: exact;
+}
+.palette-code {
+  display: grid;
+  justify-items: start;
+  font-variant-numeric: tabular-nums;
+}
+.palette-code code {
+  font-size: 0.9rem;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.palette-code__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  color: var(--color-burgundy);
+  font: 600 0.79rem/1.3 var(--font-sans);
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 2.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+.palette-code__copy svg {
+  flex: none;
+}
+.palette-code__copy:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.palette-code__copy:disabled {
+  visibility: hidden;
+}
+.palette-code__manual {
+  font-size: 0.8rem;
+  max-width: 10rem;
+}
+.comparison__scroll:has(> [data-palette]) {
+  container-type: inline-size;
+}
+@media (max-width: 39.99rem) {
+  .palette-name {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+  .article__text .comparison__table[data-palette] :is(th, td) {
+    padding-inline: 0.4rem;
+  }
+}
+/* At large text sizes a pinned name can cover part of the code even after
+   scrolling. Allow each column to come fully into view in that case. */
+@container (width < 15rem) {
+  .article__text .comparison__table[data-palette] :is(th, td) {
+    min-width: min(7rem, 90cqi);
+    max-width: 90cqi;
+  }
+  .article__text .comparison__table[data-palette] tr > :first-child {
+    position: static;
+  }
+}
+@media print {
+  .palette-code__copy {
+    display: none;
+  }
+}
+
 /* --- Pull quote source ---------------------------------------------------- */
 
 .pull-quote__source {
@@ -3773,6 +4347,16 @@ ol.feature-list__items .feature-list__title::before {
     display: block;
   }
 
+  /* The rail already supplies the opening contents list. The compact
+     control can take over on scroll without moving the first paragraph. */
+  .article__shell:has(.rail__toc) .sections {
+    margin-bottom: calc(-1 * var(--sections-h));
+  }
+
+  .article__shell:has(.rail__toc) .sections:not([data-past-start]) {
+    visibility: hidden;
+  }
+
   /* The split hero spans both tracks, so the rail starts level with the body
      rather than with the title — which is also where docs/ADVERTISING.md wants
      the first rail slot to begin, below the hero and clear of the LCP element.
@@ -3793,7 +4377,7 @@ ol.feature-list__items .feature-list__title::before {
        Aligned to the top, the image and its credit both sit clear above that
        rule and the two columns start together. */
     align-items: start;
-    margin-bottom: 3rem;
+    margin-bottom: 2rem;
   }
 
   .article__hero .article__header {
@@ -3863,7 +4447,7 @@ ol.feature-list__items .feature-list__title::before {
 
    `min-height` is no longer a reservation for an empty box; it is the defence
    against a *mid-view* collapse. Google marks an unsold impression
-   `data-adsbygoogle-status="unfilled"` and hides the `<ins>`, and a slot that
+   `data-ad-status="unfilled"` and may hide the `<ins>`, and a slot that
    vanished under the reader's cursor would drag the whole sticky group up by
    the 250px it was holding. §8 is explicit that an unfilled slot may collapse only on a
    subsequent navigation, never mid-view, and this is what holds it.
@@ -3890,6 +4474,7 @@ ol.feature-list__items .feature-list__title::before {
    fills this one, whatever has or has not been done to the unit. */
 .rail__slot > .ad-slot {
   flex-grow: 1;
+  min-height: calc(250px + 0.98rem);
 }
 
 /* Google's snippet styles the unit `display: inline-block`, which puts it on a
@@ -3914,7 +4499,12 @@ ol.feature-list__items .feature-list__title::before {
    site that trade is accepted, and it is accepted because the alternative is
    a fixed unit that earns less. docs/ADVERTISING.md §8 records it. */
 .ad-slot[data-placement^='article-inline'] {
-  /* Keep the creative floor and the cap if the provider hides the ins. */
+  /* AdSense can reset this parent's min-height to zero with an inline
+     !important style. Keep the label and a separate creative track even
+     when the ins is hidden. Taller paid creatives can still grow the row. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(280px, auto);
   min-height: calc(280px + 0.58rem + 0.4rem);
   margin: 2.5rem 0;
   /* The same rhythm a `.module` gets, because that is what this is from the
@@ -3926,18 +4516,29 @@ ol.feature-list__items .feature-list__title::before {
   min-height: 280px;
 }
 
-/* The three billboards — `article-end`, `archive-inline`, `home-mid`. A
-   responsive unit serves 970x250 on a desktop and 300x250 on a phone from the
-   one id, so this reserves the phone's 250px and lets the desktop creative be
-   wider than the reservation is tall. §8's "reserve the maximum" is a floor
-   here for the same reason it is for the fluid units, and the mobile height is
-   the one to hold: a unit taller than its box drags the page down under the
-   reader, which is the shift every reservation exists to stop. */
-.ad-slot[data-placement='article-end'],
-.ad-slot[data-placement='archive-inline'],
-.ad-slot[data-placement='home-mid'] {
-  min-height: 250px;
+/* The provider can reset the slot's inline min-height to zero on no fill.
+   A separate grid track reserves the 280px creative plus the label. Its
+   sibling recommendation can grow the row for large type or long titles. */
+.billboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(calc(280px + 0.98rem), auto);
   margin: 2.5rem 0;
+}
+
+.billboard > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.billboard__promo {
+  display: none;
+}
+
+.billboard > [data-inline-house] + .billboard__promo {
+  /* Match the positioned slot so the visible story receives the tap. */
+  position: relative;
+  display: grid;
 }
 
 /* The billboards' house content, when no ad is served. The same idea as the
@@ -3963,6 +4564,15 @@ ol.feature-list__items .feature-list__title::before {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.75rem;
+}
+
+.house-band__list:has(> :only-child) {
+  grid-template-columns: minmax(0, 36rem);
+}
+
+.house-band__list:has(> :only-child) .house-band__title {
+  font-size: clamp(1.25rem, 2vw, 1.65rem);
+  overflow-wrap: anywhere;
 }
 
 .house-band__item,
@@ -4051,60 +4661,32 @@ ol.feature-list__items .feature-list__title::before {
   display: none;
 }
 
-/* The fallback is laid over the slot rather than swapped into it, and that is
-   the whole trick. Google's snippet puts `display: inline-block` in the `<ins>`
-   element's own `style` attribute, which beats any rule here — so hiding the
-   empty unit takes `!important`, and a stylesheet arguing with a third party's
-   inline styles is a fight that gets lost the next time they change it. The
-   first version of this did exactly that, silently failed to hide anything, and
-   made the group 893px against an 800px cap: the newsletter button scrolled out
-   of reach, which is the one thing the ladder above exists to prevent.
+/* Google's explicit no-fill may still be a full-size blank iframe.
+   Only suppress that state, and only when we have a replacement.
+   See https://support.google.com/adsense/answer/10762946. The outer
+   reservation keeps its height. A status change restores Google immediately. */
+.ad-slot[data-has-fallback='true']
+  > ins.adsbygoogle[data-ad-status='unfilled'] {
+  display: none !important;
+}
 
-   Absolutely positioned over the unit instead, the box is the same height in
-   both states, so nothing moves whether an ad arrives or not. There is nothing
-   underneath to obscure: an unfilled `<ins>` renders nothing at all. */
-.ad-slot[data-inline-house] .ad-slot__fallback,
-.ad-slot[data-fill='unfilled'] .ad-slot__fallback {
+.ad-slot[data-inline-house] > .ad-slot__fallback {
   display: flex;
   position: absolute;
   inset: 0;
 }
 
-/* `visibility`, not `display`. "Advertisement" over the house promo would be a
-   claim about our own content that is not true, and the sort of thing an ad
-   network is entitled to take a dim view of — but removing the label from the
-   flow would shorten the box by 22px at the moment the fallback appears, which
-   is a layout shift under the reader for the sake of a word.
-
-   Gated on `data-has-fallback`, because the label goes only where house
-   content replaced it. A slot with nothing to show keeps its cap: an empty box
-   that says it is an advertisement is the honest minimum, and the alternative
-   is an unlabelled blank. `AdUnit` observes every slot for coverage now, so
-   `data-fill` can be `unfilled` on one with no children. */
-.ad-slot[data-inline-house][data-has-fallback='true'] .ad-slot__label,
-.ad-slot[data-fill='unfilled'][data-has-fallback='true'] .ad-slot__label {
+.ad-slot[data-inline-house][data-has-fallback='true'] > .ad-slot__label {
   visibility: hidden;
 }
 
-/* Inline presentation follows the live provider DOM. Coverage can already
-   have settled while a late iframe or an AdSense optimization is arriving. */
-.ad-slot[data-placement^='article-inline']:not([data-inline-house])
-  .ad-slot__fallback {
+/* Guard the paint in which a late answer arrives, even before the
+   mutation observer clears the empty presentation. */
+.ad-slot:has(> ins[data-ad-status]:not([data-ad-status='unfilled']))
+  > .ad-slot__fallback,
+.ad-slot:has(> ins[data-ad-status]:not([data-ad-status='unfilled']))
+  + .billboard__promo {
   display: none;
-}
-
-.ad-slot[data-placement^='article-inline']:not([data-inline-house])
-  .ad-slot__label {
-  visibility: visible;
-}
-
-.ad-slot[data-placement^='article-inline']
-  > .adsbygoogle:is(
-    [data-ad-status='filled'],
-    [data-ad-status='unfill-optimized']
-  )
-  + .ad-slot__fallback {
-  visibility: hidden;
 }
 
 /* Quieter than the newsletter card directly beneath it, on purpose: that one
@@ -4300,6 +4882,45 @@ ol.feature-list__items .feature-list__title::before {
   width: 100%;
 }
 
+.inline-promo__copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inline-promo__image {
+  display: block;
+  position: relative;
+  height: 5.25rem;
+  margin-bottom: 0.65rem;
+  overflow: hidden;
+}
+
+.inline-promo__image img {
+  margin: 0;
+}
+
+@media (min-width: 36.01rem) {
+  .inline-promo__item:has(.inline-promo__image) {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .inline-promo__image {
+    height: 10rem;
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 36rem) {
+  .inline-promo__image + .inline-promo__copy .inline-promo__excerpt {
+    display: none;
+  }
+}
+
 /* `.prose a` underlines every link in a body and paints it burgundy. On a
    promo that lands under the headline and the standfirst alike and reads as
    damage, the same way it did on `.bookmark`. */
@@ -4349,6 +4970,9 @@ ol.feature-list__items .feature-list__title::before {
 }
 
 .inline-promo__meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-top: 0.7rem;
   font-size: 0.78rem;
   line-height: 1.35;
@@ -4638,6 +5262,15 @@ ol.feature-list__items .feature-list__title::before {
   letter-spacing: -0.02em;
 }
 
+.read-next__item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.read-next__item:first-child h3 {
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+}
+
 .read-next__item:hover h3 {
   color: var(--color-burgundy);
 }
@@ -4654,13 +5287,45 @@ ol.feature-list__items .feature-list__title::before {
   font-variant-numeric: tabular-nums;
 }
 
+@media (min-width: 64.01rem) {
+  .read-next__grid {
+    grid-template-columns: 1.35fr 1fr 1fr;
+  }
+
+  .read-next__item:first-child .read-next__plate {
+    aspect-ratio: 1.8;
+  }
+}
+
 @media (max-width: 64rem) {
   .read-next__grid {
     grid-template-columns: 1fr 1fr;
   }
 }
 
+@media (min-width: 46.01rem) and (max-width: 64rem) {
+  .read-next__item:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 1.5rem;
+  }
+
+  .read-next__item:first-child .read-next__plate {
+    aspect-ratio: 2;
+  }
+}
+
 @media (max-width: 46rem) {
+  .read-next__item:not(:first-child) .read-next__plate {
+    float: left;
+    width: 30%;
+    margin: 0 1rem 0.4rem 0;
+    aspect-ratio: 1;
+  }
+
+  .read-next__item:not(:first-child) h3 + p {
+    display: none;
+  }
+
   .read-next__grid {
     grid-template-columns: 1fr;
     row-gap: 2rem;

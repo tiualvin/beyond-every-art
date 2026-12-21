@@ -126,6 +126,11 @@ export const es: Dictionary = {
     moreFromJournal: 'Más de la revista',
   },
   blocks: {
+    hex: {
+      copy: 'Copiar hex',
+      copied: 'Copiado',
+      manual: 'Selecciona el código y cópialo manualmente.',
+    },
     faqHeading: 'Preguntas frecuentes',
     comparisonTable: 'Tabla comparativa',
     keyTakeaways: 'Ideas clave',

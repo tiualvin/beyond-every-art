@@ -37,6 +37,7 @@ import coverMobileLarge from './_assets/ultramarine-800.webp'
 import coverWide from './_assets/ultramarine-1080.webp'
 import coverWideLarge from './_assets/ultramarine-1536.webp'
 import { HomepageNewsletter } from './components/homepage-newsletter'
+import { cardPath, navigationPick, uniquePicks } from '@/lib/content/promos'
 import { HouseBand } from './components/house-band'
 import { Opening } from './components/opening'
 import { Pairing } from './components/pairing'
@@ -75,6 +76,13 @@ export default async function HomePage() {
     recent,
     exclude: opening.map((post) => post.id),
   })
+
+  const listed = [...opening, ...picks, ...(homepage.pairing?.posts ?? [])]
+  const homePick =
+    uniquePicks(settings.railFallback, new Set(listed.map(cardPath))) ??
+    (settings.railFallback
+      ? navigationPick('Browse the journal', JOURNAL_PATH)
+      : null)
 
   // Ghost served a WebSite node here and this page served none, which the
   // 18 Sep crawl comparison caught. Schema.org uses the editorial site
@@ -215,9 +223,7 @@ export default async function HomePage() {
       {adClient && (
         <div className="container">
           <AdUnit placement="home-mid" client={adClient}>
-            {settings.railFallback ? (
-              <HouseBand fallback={settings.railFallback} />
-            ) : undefined}
+            {homePick ? <HouseBand fallback={homePick} /> : undefined}
           </AdUnit>
         </div>
       )}

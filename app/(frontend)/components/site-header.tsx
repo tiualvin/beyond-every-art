@@ -81,6 +81,7 @@ export function SiteHeader({
                   alternates={alternates}
                   current={locale}
                   className="lang-switch lang-switch--header"
+                  dropdown
                 />,
                 chrome,
               ]

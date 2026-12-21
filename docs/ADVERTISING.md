@@ -556,12 +556,23 @@ which at the measure is 27,000px of scrolling. One unit in thirty screens is
 not a placement, it is a token — and the reader who stays for a 30-minute piece
 is the one worth the most, which a fixed count cannot express.
 
-So `lib/ads/inline.ts` plans the breaks from a running word count: **the first
-unit at 400 words, one every 800 after it, at most six.** The numbers are
-measured rather than picked.
+On articles of **600 words or more**, the default plan in
+`lib/ads/inline.ts` looks for a completed answer before an H2 between words
+180 and 400, after at least two nonempty paragraphs. Otherwise it looks
+for a paragraph break from word 240. After each placement it waits at
+least 800 words and prefers an H2 within the next 260 words. Each break
+follows a paragraph and precedes a new section or another paragraph.
+The final 150 words are reserved for reading. Working backwards first
+prevents a preference for a later heading from crowding out a subsequent
+slot. The original count is a ceiling. Fewer slots can render when the
+text has no safe breaks.
 
-- **400 words** is about a screen and a half, so the first unit is below the
-  fold and never shares the opening screen with the hero and the rail unit.
+Shorter pieces retain the original control rule of 400 words before the first
+eligible break. Keep the opening image and title clear on every device.
+The goal is more first units seen by real readers. Compare Active View,
+matched requests, impressions, page RPM and completion by device and
+country over comparable periods after release.
+
 - **800 words** is the two-units rule below, converted. Body copy at the 704px
   measure runs about 3.3px per word, so a 900px desktop screen holds ~270 words
   and an 844px phone screen ~128. 800 words is therefore ~3 desktop screens and
@@ -571,10 +582,6 @@ measured rather than picked.
   this archive is long enough to reach it. The returns past six are thinner
   than the arithmetic suggests — most readers never get there, so unit six
   earns a fraction of unit one while costing the same in how the page reads.
-
-What that yields, on the real corpus: 3 units on the shortest article, 6 on the
-mean, 6 on the longest. Verified against three migrated bodies, where the
-splitter is also lossless — the chunks rejoin to the original byte for byte.
 
 The px-per-word figure is the one that can go stale, because it is a fact about
 the type rather than about the writing.
@@ -614,9 +621,7 @@ first-slot viewability goal is 70% from the 42.6% baseline, with 80% as a
 stretch. Track viewable first-slot impressions per 1,000 eligible mobile
 article views, mobile page RPM, provider coverage, and the available
 reading-depth, mobile LCP and CLS measures. Use the ad provider's viewable
-impressions and matched requests for those calculations. The current
-coverage event can infer a fill at timeout and cannot confirm what the
-provider served.
+impressions and matched requests for those calculations. Browser timeouts are recorded as unknown. Use AdSense for paid outcomes.
 
 Report eligible article views, fill and viewability sample sizes with the
 rates. If reporting cannot join the guide URLs, mobile traffic and unit
@@ -666,28 +671,23 @@ one is given its own picture instead, at 2:1 rather than the newsletter card's
 3:2 so two stacked frames do not read as a repeat, and its standfirst where it
 has no picture. `pnpm measure:rail --unfilled --promo <1-3>` renders each.
 
-Three things about it are load-bearing:
+The rail tag mounts only at its desktop breakpoint. The request waits
+for a measurable container and an idle callback with a 750 ms deadline,
+or a 250 ms delay on browsers without idle callbacks. Each placement is
+requested once. There is no refresh or retry loop.
 
-- **The label goes.** "Advertisement" over our own promotion is a claim that is
-  not true, and not one to be making to an ad network. It is hidden with
-  `visibility` rather than `display`, so the box does not change height as it
-  goes.
-- **The fallback is laid over the unit, not swapped into it.** Google's snippet
-  puts `display: inline-block` in the `<ins>` element's own `style` attribute,
-  which beats any stylesheet rule — so "hide the empty unit and show something
-  else" silently hides nothing and stacks the two. It shipped that way for
-  about ten minutes and made the sticky group 893px against an 800px cap, which
-  scrolls the newsletter button out of reach. Absolutely positioned over the
-  empty unit, the box is the same height either way.
-- **Google's word always wins.** The slot guesses `unfilled` after three
-  seconds of silence, because a blocked loader never sets `data-ad-status` at
-  all and that is the commonest reason of all for an empty box. The guess is
-  not latched: a tag that was merely slow can still answer, and the fallback
-  gets out of the way when it does. In the article body, a visible ad iframe
-  also takes precedence while AdSense is still settling. AdSense's
-  `unfill-optimized` state can hold Google's own recommendations, so it keeps
-  control of that space. The house band can still appear for an explicit
-  `unfilled` status with a hidden or zero-size iframe.
+- **Preserve the box.** The reservation holds the label and the creative
+  height even if the provider collapses its element. Hide the label while
+  a house link is visible.
+- **Honor the provider answer.** The
+  [documented no-fill selector](https://support.google.com/adsense/answer/10762946)
+  hides only an explicitly `unfilled` unit with a replacement. Google can
+  leave a full-size blank frame in this state. A filled unit or Google's
+  `unfill-optimized` content takes priority immediately.
+- **Handle silence.** After three seconds without an answer, or a failed
+  push, reveal house content only if the slot has no visible frame. Watch
+  for late replies and frame resizing. An unknown result and an editorial
+  recommendation each provide zero evidence of a paid impression.
 
 The general point, for the three units still to come: a placement is not
 finished when the unit renders. Decide what the space says when the network
@@ -716,8 +716,9 @@ pool was the same tags newest first, so on most pages the boxes advertised the
 week's newest posts. It is ranked by relevance now —
 [`../lib/content/related-rank.ts`](../lib/content/related-rank.ts) — and
 `pnpm audit:related` reports what the boxes and "Read next" link to across the
-site. The slot takes stories that share a subject tag or a title or slug term
-with the article. When those run out, the band links to the Journal in English
+site. The query takes up to 15 candidates to allow for links already in the body.
+After Read next takes three, choose up to six sharing a subject tag or title
+or slug term. An available thumbnail loads lazily with the recommendation. When those run out, the band links to the Journal in English
 or the current edition's homepage in a translation. A draft preview can
 precede a public edition, so it uses the existing newsletter control when
 there is no related story.
@@ -730,9 +731,7 @@ that is not about layout shift in the abstract. The slot deliberately does not
 latch its guess, so a tag that was merely slow can still answer — and a box that
 collapsed at three seconds and re-expanded at four would shift twice instead of
 never, the second time certainly under a reader. Holding the height is what
-makes the non-latching guess safe to make. The first unit also lands at 400
-words, about a screen and a half, so it is plausibly in view when the guess
-fires.
+makes the non-latching guess safe to make.
 
 The outer inline slot reserves the full 280px creative floor and the
 advertising label's height, even if the provider collapses its own element.
@@ -960,3 +959,28 @@ None of which wastes a design pass on the banner, because the banner was never
 the expensive part. What placement, density, reserved slot heights, and the
 behaviour on refusal look like is ours whatever renders the box — and per §8
 that is the half that decides both revenue and Core Web Vitals.
+
+## Optional article experiments
+
+Keep `BEA_INLINE_TEST` empty for the default section-aware layout above.
+An enabled experiment uses the original 400/800 control for compatibility.
+The life-size sculpture pilot remains separate. Select just one of the
+following with the [consented assignment and reporting setup](ANALYTICS.md#article-experiments).
+
+| Test       | Treatment                                                                                             | Unchanged                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `short`    | Suppress in-body units below 600 words                                                                | End unit and desktop rail                    |
+| `sections` | At 600+ words wait for a nonempty paragraph followed by a top-level H2 and leave 150 words at the end | Minimum 400 then 800 words, six-unit ceiling |
+| `cap`      | Stop after four units                                                                                 | Position and ID of every retained unit       |
+
+Both HTML and Lexical use the same placement counter. It counts body text
+that the splitter can see, so the reading-time estimate including modules
+can differ. A section test page without a safe break has no inline units.
+The ad component never moves an existing unit or requests a replacement.
+
+Recommendations are independent of the test. Exclude the current article and
+body links before dividing the ranked pool, then exclude those stories from
+editor picks. Reserve the first remaining pick for the end on all screens.
+In a listing, spend a pick once, skipping stories already on the page, then
+offer other topics or list navigation. Keep every paid placement and its
+reserved space. A deliberately disabled editor fallback stays disabled.

@@ -1,10 +1,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { createElement } from 'react'
 
 import { adClientFor } from '@/lib/ads/eligibility'
+import type { InlinePlan } from '@/lib/ads/inline'
 import { attributionHref } from '@/lib/content/attribution'
 import { thumbnailSrc, type MediaImage } from '@/lib/content/media'
+import { bodyToPlainText } from '@/lib/content/plain-text'
 import type {
   AuthorSummary,
   PostCard,
@@ -12,8 +13,7 @@ import type {
   RailFallback,
 } from '@/lib/content/queries'
 import { extractHeadings } from '@/lib/content/toc'
-import { formatDate } from '@/lib/format'
-import type { Alternates } from '@/lib/i18n/alternates'
+import { formatDate, readingTimeMinutes } from '@/lib/format'
 import { dictionaryFor } from '@/lib/i18n/dictionaries'
 import {
   DEFAULT_LOCALE,
@@ -24,10 +24,10 @@ import {
 import { localeAuthorPath, localeTagPath } from '@/lib/seo/site'
 
 import { ArticleRail } from './article-rail'
+import { ArticleSections } from './article-sections'
+import { ArticleEnd } from './article-tracking'
 import { ArticleBody } from './body'
-import { LanguageSwitcher } from './language-switcher'
 import { MembershipGate } from './membership-gate'
-import { FadeIn } from './motion/fade-in'
 import { ShareRow } from './share-row'
 import { Reveal } from './motion/reveal'
 import { StaggerChildren, StaggerItem } from './motion/stagger'
@@ -63,8 +63,8 @@ export function Article({
   railFallback = null,
   inlinePromos = [],
   earlierFirstInline = false,
+  inlinePlan = 'control',
   preview = false,
-  alternates = null,
 }: {
   post: PostDetail
   /** The rail's signup picture, from `SiteSettings`. */
@@ -81,20 +81,21 @@ export function Article({
    */
   inlinePromos?: PostCard[]
   earlierFirstInline?: boolean
+  inlinePlan?: InlinePlan
   preview?: boolean
-  /**
-   * The languages this article is published in, for the switcher at the top
-   * of it. Null — every untranslated article — renders nothing.
-   */
-  alternates?: Alternates | null
 }) {
   const locale: Locale = post.locale ?? DEFAULT_LOCALE
   const t = dictionaryFor(locale)
   const primaryTag = post.tags[0]
   const author = post.authors[0]
+  // A restricted body only contains the teaser. Don't time it as a full read.
+  const words = post.restricted
+    ? 0
+    : bodyToPlainText(post.body).match(/\S+/g)?.length
   const byline = [
     post.authors.map((a) => a.name).join(', '),
     formatDate(post.publishedAt, localeConfig(locale).dateLocale),
+    words ? t.common.minRead(readingTimeMinutes(words)) : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -102,91 +103,73 @@ export function Article({
   // Derived here rather than in the route: it is a pure function of the body
   // this component already holds, and no other caller needs it.
   const headings = extractHeadings(post.body)
+  // Reserve the toolbar even when an early block keeps the server from
+  // computing the remaining anchor suffixes. Only the DOM supplies those IDs.
+  const reserveSections =
+    post.body.kind === 'lexical' &&
+    (post.body.content.root?.children ?? []).filter(
+      (node) => node.type === 'heading' && node.tag === 'h2',
+    ).length >= 3
 
   // One answer, used by the body and the rail, so the two can never disagree
   // about whether this page carries ads. A restricted teaser carries none —
   // docs/ADVERTISING.md §4.
   const adClient = adClientFor({ restricted: post.restricted })
 
-  // The header's children exactly as they were written before translations:
-  // the same values, in the same order, absent ones included. Spread into
-  // `createElement` as separate children, so they need no keys — and must not
-  // have any: a key is serialized into the RSC payload, which would change the
-  // bytes of every untranslated page.
-  /* eslint-disable react/jsx-key */
-  const headerChildren = [
-    primaryTag && (
-      <FadeIn delay={0}>
-        <Link href={localeTagPath(primaryTag.slug, locale)} className="eyebrow">
-          {primaryTag.name}
-        </Link>
-      </FadeIn>
-    ),
-    <FadeIn delay={0.08}>
-      <h1>{post.title}</h1>
-    </FadeIn>,
-    post.excerpt && (
-      <FadeIn delay={0.15}>
-        <p className="article__dek">{post.excerpt}</p>
-      </FadeIn>
-    ),
-    byline && (
-      <FadeIn delay={0.2}>
-        <p className="article__byline">{byline}</p>
-      </FadeIn>
-    ),
-    <FadeIn delay={0.26}>
-      <ShareRow title={post.title} {...localeProp(locale)} />
-    </FadeIn>,
-  ]
-  /* eslint-enable react/jsx-key */
-
   return (
     <main>
       <article className="article">
         <div className="article__shell">
           <div className="article__hero">
-            {/* `createElement` with spread children, so an article in one
-                language has exactly the header children it always had: a
-                switcher slot that rendered nothing would still leave a `null`
-                in the RSC payload, changing every untranslated page's bytes. */}
-            {createElement(
-              'header',
-              { className: 'article__header' },
-              ...(alternates
-                ? [
-                    <LanguageSwitcher
-                      key="languages"
-                      alternates={alternates}
-                      current={locale}
-                    />,
-                    ...headerChildren,
-                  ]
-                : headerChildren),
-            )}
+            <header className="article__header">
+              {primaryTag && (
+                <Link
+                  href={localeTagPath(primaryTag.slug, locale)}
+                  className="eyebrow"
+                >
+                  {primaryTag.name}
+                </Link>
+              )}
+              <h1>{post.title}</h1>
+              {post.excerpt && <p className="article__dek">{post.excerpt}</p>}
+              <div className="article__meta">
+                {byline && <p className="article__byline">{byline}</p>}
+                <ShareRow title={post.title} {...localeProp(locale)} />
+              </div>
+            </header>
 
-            {/* The class is on the wrapper because that is what the grid
-                sees: `FadeIn` renders a div around the figure, and a width
-                cap on the figure itself would be applied to a box already
-                held at the measure by its parent. */}
             {post.image && (
-              <FadeIn delay={0.25} className="article__figure-frame">
+              <div className="article__figure-frame">
                 <FeaturedFigure image={post.image} />
-              </FadeIn>
+              </div>
             )}
           </div>
 
           <div className="article__reading">
-            <ArticleBody
-              body={post.body}
-              className={post.restricted ? 'prose prose--teaser' : 'prose'}
-              preview={preview}
-              adClient={adClient}
-              inlinePromos={inlinePromos}
-              earlierFirstInline={earlierFirstInline}
-              locale={locale}
-              emptyMessage={post.restricted ? undefined : t.article.emptyBody}
-            />
+            <div className="article__text">
+              {!post.restricted && (
+                <ArticleSections
+                  initial={headings}
+                  reserve={reserveSections}
+                  label={t.article.inThisPiece}
+                />
+              )}
+              <ArticleBody
+                body={post.body}
+                allowStudies={!post.restricted && !preview}
+                className={post.restricted ? 'prose prose--teaser' : 'prose'}
+                preview={preview}
+                adClient={adClient}
+                inlinePromos={inlinePromos}
+                earlierFirstInline={earlierFirstInline}
+                inlinePlan={inlinePlan}
+                locale={locale}
+                emptyMessage={post.restricted ? undefined : t.article.emptyBody}
+              />
+              {!post.restricted && !preview && post.body.kind !== 'empty' && (
+                <ArticleEnd />
+              )}
+            </div>
 
             {post.restricted && (
               <MembershipGate

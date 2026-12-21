@@ -173,21 +173,26 @@ addition alongside a `frame-src` entry.
 
 ## Ad-slot coverage, as a custom event
 
-The ad layer's own number is coverage: of the slots a page asks Google to fill,
-how many come back with an ad. [`../lib/analytics/events.ts`](../lib/analytics/events.ts)
-sends one GA4 event per slot when it settles.
+Use AdSense matched requests, coverage, Active View, estimated earnings and
+page RPM for commercial reporting. Compare by ad unit, country and device.
+The site sends browser diagnostics through
+[`../lib/analytics/events.ts`](../lib/analytics/events.ts). A house story,
+an optimized replacement and a timeout are never counted as confirmed fills.
 
-| Parameter   | Values                                                                        |
-| ----------- | ----------------------------------------------------------------------------- |
-| `placement` | `rail-1`, `article-inline-1/2/3`, `article-end`, `archive-inline`, `home-mid` |
-| `fill`      | `filled` or `unfilled`                                                        |
+| Parameter         | Values                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `placement`       | `rail-1`, `article-inline-1/2/3`, `article-end`, `archive-inline`, `home-mid`      |
+| `fill`            | `filled`, `unfilled`, `optimized` (Google replacement), `unknown`                  |
+| `fill_source`     | `provider`, `timeout` (no answer in three seconds), `error` (push threw)           |
+| `inline_position` | One-based body position, including separate ordinals for slots sharing the last ID |
 
-`AdUnit` already resolves both states for the fallback (`data-fill`); the event
-is that state, reported once per slot. Country, page and session come from GA4
-itself, so a report splitting `ad_slot` by `fill` and `placement`, broken down by
-country, is coverage by placement _and_ country — the two things AdSense reports
-separately and never together. GA4 shows neither parameter in a report until
-each is registered as an event-scoped custom dimension.
+Count `ad_slot` once per attempted slot. An unknown result that later receives
+an explicit provider answer can also send one `ad_slot_resolution`. Use the
+latter to break down late replies. Never add resolutions to request totals.
+For a comparable cohort, provider replies equal initial provider replies
+plus resolutions. Keep timeout and error rates separate. Tag Manager needs
+a trigger and GA4 event mapping for each event and parameter. Register the
+relevant reporting dimensions in GA4 before comparing cohorts.
 
 Three things to know before trusting it:
 
@@ -202,7 +207,7 @@ Three things to know before trusting it:
   as `data-analytics-tag`, and that decides the shape. GA4 loaded directly makes
   it a `gtag` event. Under a Tag Manager container it is a `dataLayer` push of
   `{ event: 'ad_slot', placement, fill }`, and the container needs a Custom
-  Event trigger on `ad_slot`, two Data Layer Variables, and a GA4 event tag that
+  Event trigger on `ad_slot`, matching Data Layer Variables, and a GA4 event tag that
   sends them; without that tag the push is recorded and fires nothing. The
   window is not asked which tag is present, because the consent bootstrap
   defines `gtag` on every page with a Google tag, a container included.
@@ -247,3 +252,77 @@ The honest summary: a container and a strict CSP both want to be the thing that
 decides what runs on the page. Keeping the policy in report-only while you build
 out the container, then enforcing once the origin list has stopped growing, is
 the order that works.
+
+## Article experiments
+
+Ship with assignment off. Before testing, verify that HTML and RSC responses
+are private per request, the CMP communicates grant and revocation, the
+events below reach the test property, and publisher revenue can be attributed
+to eligible sessions. Keep production on baseline if any prerequisite fails.
+
+For one test at a time, set the server runtime variable `BEA_INLINE_TEST`
+to the chosen [placement rule](ADVERTISING.md#optional-article-experiments).
+The application reads only a matching session arm. It never writes a cookie.
+Use this assignment in a first-party tag on explicit consent for analytics
+and ad storage, including repeat page loads with consent. Run the clearing
+branch separately on withdrawal. Do not infer consent from tag presence.
+The following example selects the short-article test.
+
+```js
+function assignInlineTest(granted) {
+  const name = '__Host-bea-inline='
+  const flags = '; Path=/; SameSite=Lax; Secure'
+  if (!granted) {
+    document.cookie = name + flags + '; Max-Age=0'
+    return
+  }
+  const test = 'short'
+  const existing = document.cookie
+    .split('; ')
+    .find((part) => part.startsWith(name))
+  if ([name + test + '.control', name + test + '.variant'].includes(existing))
+    return
+  const arm =
+    crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? 'variant' : 'control'
+  document.cookie = name + test + '.' + arm + flags
+}
+```
+
+Call with a boolean from the CMP. This is a browser-session split, with no
+unique identifier. The first request before assignment stays baseline, as
+do prefetched pages without the cookie. Count only subsequent eligible
+exposures. Browser sessions can span multiple analytics sessions. Exclude
+mixed-arm sessions and investigate imbalances. Check both arms with separate
+browser contexts before rollout. To stop, clear the server variable, stop the
+assignment tag and clear its cookie. No CMS or ad-unit changes are required.
+
+### Events and readout
+
+The same GA4 or GTM route as `ad_slot` carries these signals. In GTM, add
+Custom Event triggers and map only each event's own keys to GA4 to avoid
+stale data-layer values. Use the existing consent settings. Page dimensions
+are `edition`, `length_band` (under 600, 600–1999, 2000+), `inline_test`,
+`test_arm` and `inline_count`. A page with identical placements in both
+arms stays baseline. Exclude previews, gated teasers, baseline and sculpture
+traffic from comparisons. No text, URL or visitor ID is added by these events.
+
+| Signal               | Meaning                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| `article_exposure`   | First visible article view                                                                       |
+| `article_complete`   | End of body reached in a visible tab, once per view. A jump can also reach it.                   |
+| `article_next_click` | Next-story activation with one-based `next_position`                                             |
+| `ad_slot`            | First outcome with `fill_source` and one-based `inline_position` for body slots                  |
+| `ad_slot_resolution` | First provider reply after an unknown result, at most once per slot                              |
+| `ad_slot_visible`    | A filled slot at least half in view for one continuous second in a visible tab. Diagnostic only. |
+
+Compare arms over the same dates, split by device, country, edition and length.
+Use linked publisher earnings from the first qualifying exposure onwards per
+1,000 distinct exposed analytics sessions, including sessions earning zero.
+Use observed completions divided by exposures, views with a next click divided
+by exposures, and provider fills divided by explicit provider responses.
+Inspect timeout share separately. Verify viewability with AdSense Active View
+on measurable impressions. Where the provider lacks an arm breakdown, report
+that limitation and keep aggregate provider metrics separate. Browser
+visibility cannot establish billable impressions or revenue. Predefine the
+sample window, minimum detectable effect and tolerable completion and layout
+shift regressions before switching any default.

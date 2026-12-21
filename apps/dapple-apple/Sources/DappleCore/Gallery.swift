@@ -1,0 +1,176 @@
+import Foundation
+
+struct PageSummary: Equatable, Sendable {
+    var starter: Bool
+    var marks: Int
+    var history: Int
+    var finished: Bool
+    var updatedAt: TimeInterval
+    var revision: UInt64
+    var needsReview: Bool
+
+    // A sample with no marks belongs in the starter collection. Only
+    // personal work (including saved Redo) is labelled "Continue".
+    var started: Bool { history > 0 || starter }
+    var personal: Bool { history > 0 }
+}
+
+extension PageSummary {
+    init(_ page: Artwork) {
+        self.init(
+            starter: page.initiallyColored, marks: 0, history: 0, finished: false,
+            updatedAt: TimeInterval(page.starterOrder), revision: 0, needsReview: false)
+    }
+}
+
+enum GalleryTab: String, CaseIterable, Identifiable {
+    case library = "Library", favorites = "Favorites", studio = "Studio", settings = "Settings"
+    var id: String { rawValue }
+    var filters: [PageFilter] {
+        switch self {
+        case .library: return [.all, .cozy, .animals, .places]
+        case .favorites: return [.allPages, .unstarted, .inProgress]
+        case .studio: return [.inProgress, .finished, .collections]
+        case .settings: return []
+        }
+    }
+}
+
+enum PageFilter: String, Hashable {
+    case all = "All", cozy = "Cozy", animals = "Animals", places = "Places"
+    case allLevels = "All levels", easy = "Easy", medium = "Medium", hard = "Hard"
+    case allPages = "All pages", unstarted = "Unstarted", inProgress = "In progress"
+    case finished = "Finished", collections = "Collections"
+    static let levels: [PageFilter] = [.allLevels, .easy, .medium, .hard]
+
+    func includes(_ page: Artwork, status: PageSummary) -> Bool {
+        switch self {
+        case .all, .allPages, .allLevels: return true
+        case .cozy:
+            return page.category == "Cozy" || page.category == "Still life" || page.keywords.contains("cozy")
+        case .animals: return page.category == "Animals" || page.keywords.contains("animals")
+        case .places: return page.category == "Places" || page.category == "Botanicals"
+        case .easy, .medium, .hard: return page.difficulty.rawValue == rawValue
+        case .unstarted: return !status.started
+        case .inProgress: return status.started && !status.finished
+        case .finished: return status.started && status.finished
+        case .collections: return status.started
+        }
+    }
+}
+
+enum GallerySort: String, CaseIterable { case recent = "Recent", oldest = "Oldest", title = "A–Z" }
+
+struct GallerySelection: Equatable {
+    var tab: GalleryTab = .library
+    var filter: PageFilter = .all
+    var sort: GallerySort = .recent
+    var query = ""
+    var byLevel: Bool { PageFilter.levels.contains(filter) }
+    var choices: [PageFilter] { byLevel ? PageFilter.levels : tab.filters }
+    var isHome: Bool { tab == .library && filter == .all && terms.isEmpty }
+
+    mutating func select(_ next: GalleryTab) {
+        self = GallerySelection(tab: next, filter: next.filters.first ?? .all)
+    }
+
+    mutating func resetSearch() {
+        query = ""
+        filter = choices.first ?? .all
+    }
+
+    private func normalize(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
+            .replacingOccurrences(of: "’", with: "").replacingOccurrences(of: "'", with: "")
+    }
+
+    private var terms: [String] { normalize(query).split(whereSeparator: \.isWhitespace).map(String.init) }
+
+    func pages(from catalog: GalleryCatalog) -> [Artwork] {
+        guard tab != .settings else { return [] }
+        let terms = terms
+        let pins = catalog.kit.favorites
+        let pages = catalog.available.filter { page in
+            guard tab != .favorites || pins.contains(page.id),
+                filter.includes(page, status: catalog[page])
+            else { return false }
+            guard !terms.isEmpty else { return true }
+            let fields = [page.title, page.groupName, page.category, page.description, page.difficulty.rawValue]
+            let words = normalize((fields + page.keywords).joined(separator: " "))
+            return terms.allSatisfy { words.contains($0) }
+        }
+        if tab == .library {
+            return byLevel ? pages.sorted { $0.difficulty.order < $1.difficulty.order } : pages
+        }
+        func order(_ page: Artwork) -> Double {
+            if tab == .favorites { return -Double(pins.firstIndex(of: page.id) ?? pins.count) }
+            return catalog[page].updatedAt
+        }
+        return pages.sorted {
+            switch sort {
+            case .title: return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+            case .recent: return order($0) > order($1)
+            case .oldest: return order($0) < order($1)
+            }
+        }
+    }
+
+    func sections(_ pages: [Artwork]) -> [GallerySection] {
+        var groups: [GallerySection] = []
+        for page in pages {
+            let key = byLevel ? page.difficulty.rawValue : (filter == .collections ? page.groupName : "")
+            if let existing = groups.firstIndex(where: { $0.id == key }) {
+                groups[existing].pages.append(page)
+            } else {
+                groups.append(GallerySection(id: key, pages: [page]))
+            }
+        }
+        return groups
+    }
+}
+
+struct GallerySection: Identifiable, Equatable {
+    let id: String
+    var pages: [Artwork]
+}
+
+struct GalleryCatalog: Sendable {
+    var kit = BrushKit()
+    var status: [String: PageSummary] = [:]
+    var unlocked = Set<Reward>()
+    var available: [Artwork] { unlocked.contains(.moonriseCove) ? Artwork.all : Artwork.free }
+
+    subscript(page: Artwork) -> PageSummary {
+        get { status[page.id] ?? PageSummary(page) }
+        set { status[page.id] = newValue }
+    }
+
+    var feature: Artwork? {
+        let candidates = available.filter { !self[$0].finished && !self[$0].needsReview }
+        let inProgress = candidates.filter { self[$0].started }
+        let personal = inProgress.filter { self[$0].personal }
+        return (personal.isEmpty ? inProgress : personal).max { self[$0].updatedAt < self[$1].updatedAt }
+            ?? candidates.first
+    }
+
+    func permits(_ page: Artwork) -> Bool { !page.isBonus || unlocked.contains(.moonriseCove) }
+    func permits(_ theme: Appearance) -> Bool { !theme.needsUnlock || unlocked.contains(.dawnAndDusk) }
+}
+
+enum DailyPage {
+    static let rotation: [Artwork] = [
+        .gardenAnemones, .hillsideCottages, .oliveGrove, .teaForTwo, .lunaMoth, .coastalWalk,
+    ]
+    static func page(on date: Date, zone: TimeZone = .current) -> Artwork {
+        // Use the local civil day. Daylight-saving transitions cannot skip
+        // or repeat a page. This never creates a second copy of the drawing.
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        let parts = local.dateComponents([.year, .month, .day], from: date)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0) ?? zone
+        let day = Int(floor((utc.date(from: parts) ?? date).timeIntervalSince1970 / 86_400))
+        let count = rotation.count
+        return rotation[((day % count) + count) % count]
+    }
+}

@@ -156,6 +156,7 @@ const renderers: BlockRenderers = {
     <ComparisonTable
       data={fields as ComparisonTableData}
       fallbackLabel={t.comparisonTable}
+      hexLabels={t.hex}
       id={
         typeof fields.id === 'string' && /^[A-Za-z0-9_-]+$/.test(fields.id)
           ? `comparison-${fields.id}`

@@ -1,0 +1,56 @@
+import Foundation
+
+/// Keep the search field and the call to action apart on small landscape
+/// windows. Split View uses window width, not the hardware screen size.
+struct GalleryLayout {
+    static let gap: CGFloat = 12
+    let width: CGFloat
+    let columns: Int
+    let tileHeight: CGFloat
+    let featureHeight: CGFloat
+    let overlaySearch: Bool
+
+    init(viewport: CGSize, tab: GalleryTab, accessibility: Bool, largeType: Bool) {
+        let margin: CGFloat = viewport.width >= 700 ? 30 : 16
+        width = max(1, min(900, viewport.width - margin * 2))
+        if accessibility {
+            columns = width < 540 ? 1 : 2
+        } else if largeType && width < 365 {
+            columns = 1
+        } else {
+            columns = width >= 700 ? 4 : width >= 540 ? 3 : 2
+        }
+        let tile = (width - CGFloat(columns - 1) * Self.gap) / CGFloat(columns)
+        let ratio: CGFloat = tab == .library ? 0.91 : tab == .favorites ? 1.22 : 1.17
+        tileHeight = max(90, min(440, tile * ratio))
+        featureHeight = max(156, min(330, width * 0.684, viewport.height - 72))
+        overlaySearch = !largeType && !accessibility && width >= 280 && featureHeight >= 165
+    }
+}
+
+/// A free daily drawing always points to its one existing document. At
+/// home each page has exactly one place, even after a bonus becomes the
+/// most recent drawing. Filtering and search include all available pages.
+struct GalleryPresentation {
+    let featured: Artwork?
+    let daily: Artwork?
+    let bonus: Bool
+    let sections: [GallerySection]
+    let count: Int
+
+    init(_ selection: GallerySelection, catalog: GalleryCatalog, today: Artwork, offersTestAds: Bool) {
+        let pages = selection.pages(from: catalog)
+        count = pages.count
+        let home = selection.isHome
+        let cover = home ? catalog.feature : nil
+        let currentDay = home && today != cover ? today : nil
+        let offersBonus = home && cover != .moonriseCove && (offersTestAds || catalog.permits(.moonriseCove))
+        featured = cover
+        daily = currentDay
+        bonus = offersBonus
+        sections = selection.sections(
+            pages.filter {
+                $0 != cover && $0 != currentDay && !(offersBonus && $0.isBonus)
+            })
+    }
+}

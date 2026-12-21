@@ -29,6 +29,10 @@ export const fixtures = {
     subscribePage:
       'https://manage.kmail-lists.com/subscriptions/subscribe?a=TEST01&g=YkdPSk',
   },
+  readingGuide: {
+    slug: 'e2e-reading-guide',
+    title: 'Comparing colors across backgrounds',
+  },
   inlineAds: {
     rich: { slug: 'lacquer-oxidation', title: 'Lacquer Oxidation' },
     legacy: { slug: 'e2e-legacy-ad-article', title: 'E2E Legacy Ad Article' },

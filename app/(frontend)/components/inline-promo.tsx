@@ -1,5 +1,7 @@
+import Image from 'next/image'
 import Link from 'next/link'
 
+import { thumbnailSrc } from '@/lib/content/media'
 import type { PostCard } from '@/lib/content/queries'
 import { visibilityLabel } from '@/lib/membership'
 import { dictionaryFor } from '@/lib/i18n/dictionaries'
@@ -89,13 +91,27 @@ export function InlinePromo({
           href={post ? localePostPath(post.slug, locale) : hub}
           className="inline-promo__item"
         >
-          <span className="inline-promo__title">
-            {post?.title ?? t.promos.moreFromJournal}
-          </span>
-          {post?.excerpt && (
-            <span className="inline-promo__excerpt">{post.excerpt}</span>
+          {post?.image && (
+            <span className="inline-promo__image">
+              <Image
+                src={thumbnailSrc(post.image)}
+                alt=""
+                fill
+                loading="lazy"
+                sizes="(max-width: 36rem) 100vw, 11rem"
+                style={{ objectFit: 'cover' }}
+              />
+            </span>
           )}
-          {meta && <span className="inline-promo__meta">{meta}</span>}
+          <span className="inline-promo__copy">
+            <span className="inline-promo__title">
+              {post?.title ?? t.promos.moreFromJournal}
+            </span>
+            {post?.excerpt && (
+              <span className="inline-promo__excerpt">{post.excerpt}</span>
+            )}
+            {meta && <span className="inline-promo__meta">{meta}</span>}
+          </span>
         </Link>
       )}
     </div>

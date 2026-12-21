@@ -66,6 +66,8 @@ must be settled before Ghost is cancelled.
 
 ## Apps
 
+The Dapple native pilot is an independent Expo project in [apps/dapple](apps/dapple/README.md).
+
 `/apps` presents the app ecosystem described in
 [`docs/GHOST_TO_PAYLOAD_HANDOFF_WITH_APP_STRATEGY.md`](docs/GHOST_TO_PAYLOAD_HANDOFF_WITH_APP_STRATEGY.md)
 — the companion app, Dapple, Morrow, and Echo Garden. None of them have

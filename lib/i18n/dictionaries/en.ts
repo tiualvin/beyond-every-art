@@ -125,6 +125,11 @@ export const en = {
     moreFromJournal: 'More from the journal',
   },
   blocks: {
+    hex: {
+      copy: 'Copy hex',
+      copied: 'Copied',
+      manual: 'Select the code and copy it manually.',
+    },
     faqHeading: 'Frequently asked questions',
     comparisonTable: 'Comparison table',
     keyTakeaways: 'Key takeaways',

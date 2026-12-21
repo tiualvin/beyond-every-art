@@ -1,0 +1,834 @@
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import type { ComponentRef } from 'react'
+import { BlurTargetView } from 'expo-blur'
+import { NavigationBar } from 'expo-navigation-bar'
+import { StatusBar } from 'expo-status-bar'
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native'
+import type {
+  GestureResponderEvent,
+  LayoutChangeEvent,
+  NativeTouchEvent,
+} from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { GestureDetector } from 'react-native-gesture-handler'
+import { addSample, makeResponse } from './brush'
+import { activateTool, editorLayout, needsFit } from './editorTools'
+import type { Activation, DockItem, Tool, Tray } from './editorTools'
+import { useBrushInput } from './useBrushInput'
+import type { Artwork } from './artwork'
+import { ColorPicker } from './ColorPicker'
+import { colorHex, hexColor } from './colors'
+import type { Color } from './colors'
+import { CanvasDrawing, lineClip } from './Drawing'
+import { EditorHeader, Toolbar } from './EditorControls'
+import type { Project, SaveStatus, Stroke } from './model'
+import {
+  fitDesk,
+  makeExitTap,
+  PAPER_HEIGHT,
+  PAPER_WIDTH,
+  paperPoint,
+  pinchPose,
+  transformAround,
+} from './paper'
+import type { Point, Pose } from './paper'
+import { startingPalette, withRecent } from './preferences'
+import { android } from './theme'
+import { Backdrop, Material, rim, useDapple } from './ui'
+
+type EditorProps = {
+  artwork: Artwork
+  project: Project
+  onBack: () => void
+  onChange: (strokes: Stroke[]) => void
+  status: SaveStatus
+  onRetry: () => void
+}
+
+type Size = { width: number; height: number }
+type History = { strokes: Stroke[]; redo: Stroke[] }
+type TouchId = NativeTouchEvent['identifier']
+type TouchPoints = Map<TouchId, Point>
+type DrawingGesture = {
+  mode: 'draw'
+  id: TouchId
+  stroke: Stroke
+  response: ReturnType<typeof makeResponse> | null
+  last: Point
+  movedAt: number
+}
+type Gesture =
+  | DrawingGesture
+  | { mode: 'pan'; id: TouchId; start: Point; pose: Pose }
+  | {
+      mode: 'pinch'
+      first: TouchId
+      second: TouchId
+      startA: Point
+      startB: Point
+      pose: Pose
+    }
+  | { mode: 'ignore' }
+
+const EMPTY_FRAME = { width: 0, height: 0 }
+const INITIAL_POSE = { x: 0, y: 0, scale: 1, angle: 0 }
+const TILT = -Math.PI / 63
+const TURN = Math.PI / 12
+
+export function Editor({
+  artwork,
+  project,
+  onBack,
+  onChange,
+  status,
+  onRetry,
+}: EditorProps) {
+  const { theme, preferences, feedback, update } = useDapple()
+  const insets = useSafeAreaInsets()
+  const window = useWindowDimensions()
+  const paperHeight = 'image' in artwork ? artwork.paperHeight : PAPER_HEIGHT
+  const [frame, setFrame] = useState<Size>(EMPTY_FRAME)
+  const { width, height } = frame.width > 0 ? frame : window
+  const [pose, setPose] = useState<Pose>(INITIAL_POSE)
+  const [paper, setPaper] = useState(preferences.paper)
+  const [tool, setTool] = useState<Tool>('draw')
+  const [panel, setPanel] = useState<Tray | 'color' | null>(null)
+  const input = useBrushInput(preferences.pressure)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const colorOpen = panel === 'color'
+  const [focused, setFocused] = useState(false)
+  const [showTips, setShowTips] = useState(preferences.tips)
+  const backdrop = useRef<ComponentRef<typeof View>>(null)
+  const exitTap = useRef<ReturnType<typeof makeExitTap<TouchId>> | null>(null)
+  const [palette, setPalette] = useState(preferences.palette)
+  const [color, setColor] = useState<Color>(() => {
+    const last = project.strokes.findLast((stroke) => !stroke.erase)
+    return (
+      (last && hexColor(last.color)) ||
+      hexColor(startingPalette(palette).colors[1])!
+    )
+  })
+
+  const [history, setHistory] = useState<History>({
+    strokes: project.strokes,
+    redo: [],
+  })
+  const [draft, setDraft] = useState<Stroke | null>(null)
+
+  const poseRef = useRef<Pose>(INITIAL_POSE)
+  const paperRef = useRef(paper)
+  const toolRef = useRef<Tool>(tool)
+  const historyRef = useRef(history)
+  const previousPaperPose = useRef<Pose | null>(null)
+  const origin = useRef<Point>({ x: 0, y: 0 })
+  const gesture = useRef<Gesture | null>(null)
+  const pendingFrame = useRef<number | null>(null)
+  const layout = editorLayout({ width, height }, insets)
+  const { controls, landscape, bottom } = layout
+  const fitted = fitDesk(frame, controls, paperHeight, paper ? TILT : 0)
+  const lastFit = useRef<{ frame: Size; pose: Pose } | null>(null)
+
+  useEffect(() => {
+    if (!showTips) return
+    const timer = setTimeout(() => setShowTips(false), 4500)
+    return () => clearTimeout(timer)
+  }, [showTips])
+
+  const handleHardwareBack = useEffectEvent(() => {
+    if (panel) {
+      dismissPanel()
+    } else if (focused) {
+      leaveFocus()
+    } else {
+      cancelGesture()
+      onBack()
+    }
+    return true
+  })
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return
+    const listener = BackHandler.addEventListener('hardwareBackPress', () =>
+      handleHardwareBack(),
+    )
+    return () => listener.remove()
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (holdTimer.current !== null) clearTimeout(holdTimer.current)
+      if (pendingFrame.current !== null)
+        cancelAnimationFrame(pendingFrame.current)
+    }
+  }, [])
+
+  function updatePose(next: Pose) {
+    poseRef.current = next
+    setPose(next)
+  }
+
+  function resize({ nativeEvent: { layout } }: LayoutChangeEvent) {
+    if (layout.width <= 0 || layout.height <= 0) return
+    setFrame({ width: layout.width, height: layout.height })
+  }
+
+  // Rotation can deliver the layout, window size and cutout insets in
+  // separate updates. Fit using the same measured frame as the controls.
+  const refit = useEffectEvent(() => {
+    if (focused) return
+    const last = lastFit.current
+    lastFit.current = { frame, pose: fitted }
+    // Bar insets can return in stages after immersive mode. Only refit
+    // a manually positioned sheet when the viewport size itself changes.
+    if (
+      last &&
+      last.frame.width === frame.width &&
+      last.frame.height === frame.height &&
+      (needsFit(poseRef.current, last.pose) || !needsFit(last.pose, fitted))
+    )
+      return
+    if (gesture.current) cancelGesture()
+    previousPaperPose.current = null
+    updatePose(fitted)
+  })
+  useLayoutEffect(() => {
+    if (frame.width && frame.height) refit()
+  }, [
+    frame.width,
+    frame.height,
+    controls.left,
+    controls.top,
+    controls.bottom,
+    controls.right,
+  ])
+
+  function publish(next: History) {
+    historyRef.current = next
+    setHistory(next)
+    onChange(next.strokes)
+  }
+
+  function undo() {
+    const { strokes, redo } = historyRef.current
+    const last = strokes.at(-1)
+    if (last) publish({ strokes: strokes.slice(0, -1), redo: [...redo, last] })
+  }
+
+  function redo() {
+    const { strokes, redo: remaining } = historyRef.current
+    const last = remaining.at(-1)
+    if (last)
+      publish({ strokes: [...strokes, last], redo: remaining.slice(0, -1) })
+  }
+
+  function chooseTool(next: Tool) {
+    if (gesture.current) cancelGesture()
+    toolRef.current = next
+    setShowTips(false)
+    setTool(next)
+  }
+
+  function clearDraft() {
+    if (holdTimer.current !== null) {
+      clearTimeout(holdTimer.current)
+      holdTimer.current = null
+    }
+    input.reset()
+    if (pendingFrame.current !== null) {
+      cancelAnimationFrame(pendingFrame.current)
+      pendingFrame.current = null
+    }
+    setDraft(null)
+  }
+
+  function cancelGesture() {
+    gesture.current = null
+    exitTap.current = null
+    clearDraft()
+  }
+
+  function choosePaper(next: boolean) {
+    if (next === paperRef.current || frame.width === 0) return
+
+    cancelGesture()
+    const target = fitDesk(frame, controls, paperHeight, next ? TILT : 0)
+    lastFit.current = { frame, pose: target }
+    paperRef.current = next
+    setPaper(next)
+
+    if (next) {
+      updatePose(previousPaperPose.current ?? target)
+      previousPaperPose.current = null
+    } else {
+      previousPaperPose.current = poseRef.current
+      chooseTool('draw')
+      updatePose(target)
+    }
+  }
+
+  function fit() {
+    cancelGesture()
+    setShowTips(false)
+    updatePose(fitted)
+  }
+
+  function hideTools() {
+    cancelGesture()
+    setPanel(null)
+    setShowTips(false)
+    setFocused(true)
+    AccessibilityInfo.announceForAccessibility(
+      'Tools hidden. Use Show tools or tap with two fingers to return.',
+    )
+  }
+
+  function leaveFocus() {
+    cancelGesture()
+    setFocused(false)
+  }
+
+  function pressTool(item: DockItem, via: Activation) {
+    if (panel || (item === 'move' && !paperRef.current)) return
+    const next = activateTool(toolRef.current, item, via)
+    chooseTool(next.tool)
+    setPanel(next.panel)
+    if (next.haptic) feedback('options')
+  }
+
+  function adjustPaper(factor: number, turn: number) {
+    if (!paperRef.current || frame.width === 0) return
+    cancelGesture()
+    setPanel(null)
+    if (!factor) {
+      updatePose(fitDesk(frame, controls, paperHeight, 0))
+      return
+    }
+    updatePose(
+      transformAround(
+        poseRef.current,
+        {
+          x: (width + controls.left - controls.right) / 2,
+          y: (height + controls.top - controls.bottom) / 2,
+        },
+        factor,
+        turn * TURN,
+      ),
+    )
+  }
+
+  function localPoint(touch: NativeTouchEvent): Point {
+    return {
+      pressure: touch.force,
+      x: touch.pageX - origin.current.x,
+      y: touch.pageY - origin.current.y,
+    }
+  }
+
+  function touchPoints(touches: readonly NativeTouchEvent[]): TouchPoints {
+    return new Map(
+      Array.from(touches, (touch) => [touch.identifier, localPoint(touch)]),
+    )
+  }
+
+  function showDraft() {
+    if (pendingFrame.current !== null) return
+    pendingFrame.current = requestAnimationFrame(() => {
+      pendingFrame.current = null
+      const active = gesture.current
+      if (active?.mode === 'draw') {
+        setDraft({ ...active.stroke, points: [...active.stroke.points] })
+      }
+    })
+  }
+
+  function sample(active: DrawingGesture, point: Point) {
+    const now = performance.now()
+    const elapsed = now - active.movedAt
+    const distance = Math.hypot(
+      point.x - active.last.x,
+      point.y - active.last.y,
+    )
+    const speed = distance / Math.max(elapsed, 8)
+    if (distance >= 0.45) {
+      active.last = point
+      active.movedAt = now
+    }
+    const response = active.response?.sample(
+      input.read(point.pressure),
+      now - active.movedAt,
+      speed,
+    )
+    const next = paperPoint(point, poseRef.current)
+    if (response) next.pressure = response.pressure
+    if (addSample(active.stroke, next)) showDraft()
+  }
+
+  function monitorHold(active: DrawingGesture) {
+    if (!active.response) return
+    holdTimer.current = setTimeout(() => {
+      holdTimer.current = null
+      if (gesture.current !== active) return
+      const idle = performance.now() - active.movedAt
+      if (idle > 100) sample(active, active.last)
+      if (idle < 720) monitorHold(active)
+    }, 60)
+  }
+
+  function beginPan(id: TouchId, start: Point) {
+    gesture.current = { mode: 'pan', id, start, pose: poseRef.current }
+  }
+
+  function beginPinch(points: TouchPoints) {
+    if (gesture.current?.mode === 'draw') clearDraft()
+
+    if (!paperRef.current) {
+      gesture.current = { mode: 'ignore' }
+      return
+    }
+
+    const [a, b] = [...points]
+    if (a && b) {
+      gesture.current = {
+        mode: 'pinch',
+        first: a[0],
+        second: b[0],
+        startA: a[1],
+        startB: b[1],
+        pose: poseRef.current,
+      }
+    }
+  }
+
+  function begin({ nativeEvent }: GestureResponderEvent) {
+    setShowTips(false)
+    origin.current = {
+      x: nativeEvent.pageX - nativeEvent.locationX,
+      y: nativeEvent.pageY - nativeEvent.locationY,
+    }
+
+    const points = touchPoints(nativeEvent.touches)
+    if (focused) {
+      exitTap.current = makeExitTap(Date.now())
+      exitTap.current.track(points)
+    }
+    if (points.size >= 2) {
+      beginPinch(points)
+      return
+    }
+
+    const [id, point] = points.entries().next().value ?? [
+      nativeEvent.identifier,
+      localPoint(nativeEvent),
+    ]
+    const start = paperPoint(point, poseRef.current)
+    const onPaper =
+      start.x >= 0 &&
+      start.x <= PAPER_WIDTH &&
+      start.y >= 0 &&
+      start.y <= paperHeight
+
+    if ((focused || toolRef.current !== 'move') && onPaper) {
+      if (preferences.insideLines && !lineClip(artwork, start)) {
+        gesture.current = { mode: 'ignore' }
+        return
+      }
+      const erase = toolRef.current === 'erase'
+      if (
+        erase &&
+        !project.starterColors &&
+        !historyRef.current.strokes.length
+      ) {
+        gesture.current = { mode: 'ignore' }
+        return
+      }
+      const settings = preferences.brushes[preferences.brush]
+      const active: DrawingGesture = {
+        mode: 'draw',
+        id,
+        response: preferences.pressure ? makeResponse() : null,
+        last: point,
+        movedAt: performance.now(),
+        stroke: {
+          color: colorHex(color),
+          brush: erase ? 'Ink' : preferences.brush,
+          insideLines: preferences.insideLines,
+          size: erase ? 24 : settings.size,
+          opacity: erase ? 1 : settings.opacity,
+          erase,
+          points: [],
+        },
+      }
+      gesture.current = active
+      sample(active, point)
+      monitorHold(active)
+    } else if (paperRef.current) {
+      beginPan(id, point)
+    } else {
+      gesture.current = { mode: 'ignore' }
+    }
+  }
+
+  function extraTouch({ nativeEvent }: GestureResponderEvent) {
+    const active = gesture.current
+    exitTap.current?.track(touchPoints(nativeEvent.touches))
+    if (!active || active.mode === 'pinch') return
+    const points = touchPoints(nativeEvent.touches)
+    if (points.size >= 2) beginPinch(points)
+  }
+
+  function updateMotion(active: Gesture, points: TouchPoints) {
+    if (!paperRef.current) return
+    if (active.mode === 'pan') {
+      const position = points.get(active.id)
+      if (position) {
+        updatePose({
+          ...active.pose,
+          x: active.pose.x + position.x - active.start.x,
+          y: active.pose.y + position.y - active.start.y,
+        })
+      }
+    } else if (active.mode === 'pinch') {
+      const a = points.get(active.first)
+      const b = points.get(active.second)
+      if (a && b)
+        updatePose(pinchPose(active.pose, active.startA, active.startB, a, b))
+    }
+  }
+
+  function move(event: GestureResponderEvent) {
+    const active = gesture.current
+    const points = touchPoints(event.nativeEvent.touches)
+    exitTap.current?.track(points)
+    if (!active) return
+    if (points.size >= 2 && active.mode !== 'pinch') {
+      beginPinch(points)
+    } else if (active.mode === 'draw') {
+      const point = points.get(active.id)
+      if (point) {
+        sample(active, point)
+        if (holdTimer.current === null) monitorHold(active)
+      }
+    } else {
+      updateMotion(active, points)
+    }
+  }
+
+  function lift({ nativeEvent }: GestureResponderEvent) {
+    exitTap.current?.track(touchPoints(nativeEvent.changedTouches))
+    const active = gesture.current
+    if (active?.mode !== 'pan' && active?.mode !== 'pinch') return
+
+    const remaining = touchPoints(nativeEvent.touches)
+    const stillMoving =
+      active.mode === 'pan'
+        ? remaining.has(active.id)
+        : remaining.has(active.first) && remaining.has(active.second)
+    if (stillMoving) return
+
+    const final = new Map([
+      ...remaining,
+      ...touchPoints(nativeEvent.changedTouches),
+    ])
+    updateMotion(active, final)
+    if (remaining.size >= 2) {
+      beginPinch(remaining)
+    } else {
+      const contact = remaining.entries().next().value
+      if (contact) beginPan(contact[0], contact[1])
+      else gesture.current = null
+    }
+  }
+
+  function release({ nativeEvent }: GestureResponderEvent) {
+    const active = gesture.current
+    const final = touchPoints(nativeEvent.changedTouches)
+    exitTap.current?.track(final)
+    if (exitTap.current?.isTap(Date.now())) {
+      leaveFocus()
+      return
+    }
+    cancelGesture()
+    if (!active) return
+    if (active.mode !== 'draw') {
+      updateMotion(active, final)
+      return
+    }
+
+    const point = final.get(active.id)
+    if (point) {
+      const last = active.stroke.points.at(-1)!
+      addSample(active.stroke, {
+        ...paperPoint(point, poseRef.current),
+        pressure: last.pressure,
+      })
+    }
+    if (!active.stroke.erase) remember(active.stroke.color)
+    publish({
+      strokes: [...historyRef.current.strokes, active.stroke],
+      redo: [],
+    })
+  }
+
+  function remember(selected: string) {
+    if (preferences.recent[0] !== selected)
+      update({ recent: withRecent(preferences.recent, selected) })
+  }
+
+  function dismissPanel() {
+    cancelGesture()
+    if (colorOpen) {
+      remember(colorHex(color))
+      chooseTool('draw')
+    }
+    setPanel(null)
+  }
+
+  function back() {
+    if (panel) return dismissPanel()
+    cancelGesture()
+    onBack()
+  }
+
+  const available = width - insets.left - insets.right
+  // Seven color targets need 308 pt plus a small inset on both sides.
+  const pickerWidth = landscape
+    ? Math.max(312, Math.min(440, Math.round(available / 2)))
+    : Math.min(500, available, Math.max(312, available - (android ? 0 : 16)))
+  const hint = 'Tap the selected brush or hold it for options.'
+
+  return (
+    <View
+      style={[styles.screen, { backgroundColor: theme.desk }]}
+      onLayout={resize}
+    >
+      {focused && <StatusBar hidden />}
+      {android && (
+        <NavigationBar hidden={focused} style={theme.dark ? 'light' : 'dark'} />
+      )}
+      <BlurTargetView
+        ref={backdrop}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      >
+        <Image
+          accessible={false}
+          style={styles.desk}
+          resizeMode="cover"
+          source={
+            theme.dark
+              ? require('../assets/desk/dark.jpg')
+              : require('../assets/desk/light.jpg')
+          }
+        />
+        {frame.width > 0 && (
+          <CanvasDrawing
+            artwork={artwork}
+            project={project}
+            draft={draft}
+            pose={pose}
+          />
+        )}
+      </BlurTargetView>
+      {panel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Return to drawing"
+          onPress={dismissPanel}
+          onAccessibilityEscape={dismissPanel}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : (
+        <GestureDetector gesture={input.stylus} touchAction="none">
+          <View
+            accessible
+            accessibilityLabel="Coloring canvas"
+            onPointerDown={input.pointer}
+            onPointerMove={input.pointer}
+            accessibilityHint={
+              focused
+                ? 'Tap with two fingers to show the tools.'
+                : paper
+                  ? 'Draw with one finger. Use two fingers to move, turn, or zoom.'
+                  : 'Draw with one finger.'
+            }
+            accessibilityActions={
+              focused ? [{ name: 'showTools', label: 'Show tools' }] : undefined
+            }
+            onAccessibilityAction={(event) => {
+              if (focused && event.nativeEvent.actionName === 'showTools')
+                leaveFocus()
+            }}
+            onAccessibilityEscape={focused ? leaveFocus : back}
+            style={StyleSheet.absoluteFill}
+            onStartShouldSetResponder={() => frame.width > 0}
+            onResponderGrant={begin}
+            onResponderMove={move}
+            onResponderRelease={release}
+            onResponderTerminate={cancelGesture}
+            onResponderTerminationRequest={() => false}
+            onTouchStart={extraTouch}
+            onTouchEnd={lift}
+            onTouchCancel={cancelGesture}
+          />
+        </GestureDetector>
+      )}
+      <Backdrop.Provider value={backdrop}>
+        {colorOpen && (
+          <View
+            pointerEvents="box-none"
+            style={[
+              styles.picker,
+              {
+                left: insets.left,
+                right: insets.right,
+                top: insets.top,
+                bottom: landscape ? bottom : 0,
+              },
+              landscape && styles.beside,
+            ]}
+          >
+            <ColorPicker
+              width={pickerWidth}
+              beside={landscape}
+              bottom={android ? insets.bottom : Math.max(12, bottom)}
+              color={color}
+              onChange={setColor}
+              onDone={dismissPanel}
+              paletteTitle={palette}
+              onPalette={setPalette}
+            />
+          </View>
+        )}
+        {!colorOpen && (
+          <EditorHeader
+            layout={layout}
+            paper={paper}
+            onMode={(next) => {
+              setPanel(null)
+              choosePaper(next)
+            }}
+            onBack={back}
+            showFit={!panel && needsFit(pose, fitted)}
+            hidden={focused}
+            onHide={hideTools}
+            onShow={leaveFocus}
+            onFit={fit}
+          />
+        )}
+        {!focused && !colorOpen && (
+          <>
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.message,
+                {
+                  ...(status === 'error'
+                    ? { top: layout.top + 52 }
+                    : { bottom: bottom + 64 }),
+                  left: layout.left,
+                  width: layout.column,
+                },
+              ]}
+            >
+              {status === 'error' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onRetry}
+                  style={[styles.error, { backgroundColor: theme.panel }]}
+                >
+                  <Text
+                    accessibilityLiveRegion="assertive"
+                    style={{ color: theme.accent }}
+                  >
+                    Couldn’t save. Tap to retry.
+                  </Text>
+                </Pressable>
+              ) : (
+                showTips &&
+                !panel &&
+                !needsFit(pose, fitted) &&
+                !landscape && (
+                  <View style={[styles.tip, rim(theme)]} pointerEvents="none">
+                    <Material radius={18} />
+                    <Text
+                      maxFontSizeMultiplier={1.25}
+                      style={[styles.hint, { color: theme.heading }]}
+                    >
+                      {hint}
+                    </Text>
+                  </View>
+                )
+              )}
+            </View>
+            <Toolbar
+              layout={layout}
+              tray={panel}
+              tool={tool}
+              paper={paper}
+              color={colorHex(color)}
+              canUndo={history.strokes.length > 0}
+              canRedo={history.redo.length > 0}
+              onUndo={undo}
+              onRedo={redo}
+              onTool={pressTool}
+              onTray={setPanel}
+              onMove={adjustPaper}
+            />
+          </>
+        )}
+      </Backdrop.Provider>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, overflow: 'hidden' },
+  desk: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
+  picker: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  beside: { alignItems: 'flex-end', justifyContent: 'center', paddingRight: 8 },
+  message: {
+    position: 'absolute',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+  },
+  tip: {
+    maxWidth: '100%',
+    borderRadius: 18,
+    overflow: 'hidden',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  hint: { fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
+  error: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    justifyContent: 'center',
+  },
+})
