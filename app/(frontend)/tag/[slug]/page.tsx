@@ -181,6 +181,7 @@ export default async function TagPage({ params }: { params: Promise<Params> }) {
           {archive.posts.length > 0 ? (
             <ArchiveGroups
               posts={archive.posts}
+              currentTag={archive.slug}
               adClient={adClient}
               fallback={settings.railFallback}
             />

@@ -181,6 +181,19 @@ async function seedReadingGuide(payload: Payload) {
     'posts',
     ['A guide to comparing colors.', ...paragraphs.flat()].join('\n\n'),
   )
+  // The translated guide uses the original Ghost anchors, with localized
+  // text and no uploaded English diagrams. Keep the 16-section fixture.
+  const anchors = [
+    'the-traditional-color-wheel-and-its-limitations',
+    'color-dimensions-hue-value-and-saturation',
+    'simultaneous-contrast-and-context-effects',
+  ]
+  const headings = content.root.children.filter(
+    (node) => node.type === 'heading',
+  )
+  anchors.forEach((anchor, index) =>
+    Object.assign(headings[4 + index * 2], { $: { anchor } }),
+  )
   const columns = ['First', 'Second', 'Third', 'Fourth']
   content.root.children.splice(7, 0, {
     type: 'block',
@@ -195,6 +208,29 @@ async function seedReadingGuide(payload: Payload) {
       rows: [
         { label: 'Background', cells: columns.map((value) => ({ value })) },
       ],
+    },
+  })
+  content.root.children.push({
+    type: 'block',
+    version: 2,
+    format: '',
+    fields: {
+      id: '3b0ecaccbbd122b9fb3d4433',
+      blockType: 'comparisonTable',
+      caption: 'These colors are screen approximations.',
+      rowHeader: 'Color',
+      columns: [
+        { label: 'Approx. hex' },
+        { label: 'Source' },
+        { label: 'Seen in' },
+      ],
+      rows: [
+        ['Comic red', '#E4002B'],
+        ['Canvas white', '#FFFFFF'],
+      ].map(([label, hex]) => ({
+        label,
+        cells: [hex, 'Printing ink', 'Packaging'].map((value) => ({ value })),
+      })),
     },
   })
   content.root.children.push({

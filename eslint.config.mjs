@@ -7,6 +7,7 @@ const config = [
     ignores: [
       '.claude/**',
       '.next/**',
+      'apps/dapple/**',
       'coverage/**',
       // Payload generates these, including the unused `payload`/`req` handler
       // arguments its template always emits. `pnpm typecheck` still covers them.

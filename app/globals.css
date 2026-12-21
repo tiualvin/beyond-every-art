@@ -3709,6 +3709,232 @@ ol.feature-list__items .feature-list__title::before {
   }
 }
 
+/* Color studies are figures, so neither the contents list nor its section
+   count changes. Keep the color planes unfiltered and the controls native. */
+.study {
+  margin: 2rem 0;
+  padding: 1.3rem 0 1rem;
+  border-block: 1px solid var(--color-rule);
+  line-height: 1.45;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  print-color-adjust: exact;
+}
+.study__title {
+  font: 600 clamp(1.25rem, 3vw, 1.6rem)/1.25 var(--font-serif);
+  letter-spacing: -0.02em;
+  margin-bottom: 1.2rem;
+}
+.study__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.4rem, 1.5vw, 0.9rem);
+  text-align: center;
+  font-weight: 600;
+}
+.study__disks {
+  width: 100%;
+  display: block;
+  isolation: isolate;
+  margin-bottom: 0.55rem;
+  box-shadow: 0 0 0 1px var(--color-line);
+}
+.study__surround {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.25;
+  background-color: #d53232;
+}
+.study__surround + .study__surround {
+  background-color: #16834f;
+}
+.study__gray {
+  width: 32%;
+  aspect-ratio: 1;
+  background-color: #808080;
+}
+.study__reference {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: ui-monospace, monospace;
+  margin: 1rem 0 0;
+}
+.study__reference .study__gray {
+  width: 1.65rem;
+}
+.study__row + .study__row {
+  margin-top: 1rem;
+}
+.study__row > span {
+  font-weight: 600;
+}
+.study__ramp {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  height: clamp(2.8rem, 7vw, 4.5rem);
+  gap: 3px;
+  margin-top: 0.4rem;
+}
+.study__switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  cursor: pointer;
+  font-weight: 600;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  color: var(--color-burgundy);
+  background-color: var(--color-surface);
+}
+.study__switch input {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  accent-color: var(--color-burgundy);
+  margin: 0;
+  scroll-margin-top: calc(var(--masthead-h) + var(--sections-h, 0px) + 1rem);
+}
+.study__switch:focus-within {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: 3px;
+}
+.study:has(.study__switch input:checked) .study__surround {
+  background-color: transparent;
+}
+.study:has(.study__switch input:checked) circle:last-child {
+  opacity: 0;
+}
+@supports not selector(:has(*)) {
+  .study__switch {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study__surround {
+    transition: background-color 160ms ease;
+  }
+  .study__disks circle:last-child {
+    transition: opacity 160ms ease;
+  }
+}
+.study > figcaption {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin-top: 0.9rem;
+}
+.study__original summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding-block: 0.7rem;
+  color: var(--color-burgundy);
+  cursor: pointer;
+}
+@media (forced-colors: active) {
+  .study [role='img'],
+  .palette-name__chip {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+}
+@media print {
+  .study__switch {
+    display: none;
+  }
+}
+
+/* Palette rows keep the source columns, scoped headers and table scrolling.
+   The color and its exact value fit together on a narrow screen. */
+.article__text .comparison__table[data-palette] :is(th, td) {
+  vertical-align: middle;
+  padding: 0.75rem 0.55rem;
+}
+
+.palette-name {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+}
+.palette-name__chip {
+  flex: none;
+  width: 2.25rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px rgb(27 23 20 / 0.18);
+  print-color-adjust: exact;
+}
+.palette-code {
+  display: grid;
+  justify-items: start;
+  font-variant-numeric: tabular-nums;
+}
+.palette-code code {
+  font-size: 0.9rem;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.palette-code__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  color: var(--color-burgundy);
+  font: 600 0.79rem/1.3 var(--font-sans);
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 2.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+.palette-code__copy svg {
+  flex: none;
+}
+.palette-code__copy:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.palette-code__copy:disabled {
+  visibility: hidden;
+}
+.palette-code__manual {
+  font-size: 0.8rem;
+  max-width: 10rem;
+}
+.comparison__scroll:has(> [data-palette]) {
+  container-type: inline-size;
+}
+@media (max-width: 39.99rem) {
+  .palette-name {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+  .article__text .comparison__table[data-palette] :is(th, td) {
+    padding-inline: 0.4rem;
+  }
+}
+/* At large text sizes a pinned name can cover part of the code even after
+   scrolling. Allow each column to come fully into view in that case. */
+@container (width < 15rem) {
+  .article__text .comparison__table[data-palette] :is(th, td) {
+    min-width: min(7rem, 90cqi);
+    max-width: 90cqi;
+  }
+  .article__text .comparison__table[data-palette] tr > :first-child {
+    position: static;
+  }
+}
+@media print {
+  .palette-code__copy {
+    display: none;
+  }
+}
+
 /* --- Pull quote source ---------------------------------------------------- */
 
 .pull-quote__source {
@@ -4216,7 +4442,7 @@ ol.feature-list__items .feature-list__title::before {
 
    `min-height` is no longer a reservation for an empty box; it is the defence
    against a *mid-view* collapse. Google marks an unsold impression
-   `data-adsbygoogle-status="unfilled"` and hides the `<ins>`, and a slot that
+   `data-ad-status="unfilled"` and may hide the `<ins>`, and a slot that
    vanished under the reader's cursor would drag the whole sticky group up by
    the 250px it was holding. §8 is explicit that an unfilled slot may collapse only on a
    subsequent navigation, never mid-view, and this is what holds it.
@@ -4243,6 +4469,7 @@ ol.feature-list__items .feature-list__title::before {
    fills this one, whatever has or has not been done to the unit. */
 .rail__slot > .ad-slot {
   flex-grow: 1;
+  min-height: calc(250px + 0.98rem);
 }
 
 /* Google's snippet styles the unit `display: inline-block`, which puts it on a
@@ -4267,7 +4494,12 @@ ol.feature-list__items .feature-list__title::before {
    site that trade is accepted, and it is accepted because the alternative is
    a fixed unit that earns less. docs/ADVERTISING.md §8 records it. */
 .ad-slot[data-placement^='article-inline'] {
-  /* Keep the creative floor and the cap if the provider hides the ins. */
+  /* AdSense can reset this parent's min-height to zero with an inline
+     !important style. Keep the label and a separate creative track even
+     when the ins is hidden. Taller paid creatives can still grow the row. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(280px, auto);
   min-height: calc(280px + 0.58rem + 0.4rem);
   margin: 2.5rem 0;
   /* The same rhythm a `.module` gets, because that is what this is from the
@@ -4299,11 +4531,9 @@ ol.feature-list__items .feature-list__title::before {
 }
 
 .billboard > [data-inline-house] + .billboard__promo {
+  /* Match the positioned slot so the visible story receives the tap. */
+  position: relative;
   display: grid;
-}
-
-.billboard > [data-inline-house][data-has-fallback='true'] .ad-slot__label {
-  visibility: hidden;
 }
 
 /* The billboards' house content, when no ad is served. The same idea as the
@@ -4329,6 +4559,15 @@ ol.feature-list__items .feature-list__title::before {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.75rem;
+}
+
+.house-band__list:has(> :only-child) {
+  grid-template-columns: minmax(0, 36rem);
+}
+
+.house-band__list:has(> :only-child) .house-band__title {
+  font-size: clamp(1.25rem, 2vw, 1.65rem);
+  overflow-wrap: anywhere;
 }
 
 .house-band__item,
@@ -4417,60 +4656,32 @@ ol.feature-list__items .feature-list__title::before {
   display: none;
 }
 
-/* The fallback is laid over the slot rather than swapped into it, and that is
-   the whole trick. Google's snippet puts `display: inline-block` in the `<ins>`
-   element's own `style` attribute, which beats any rule here — so hiding the
-   empty unit takes `!important`, and a stylesheet arguing with a third party's
-   inline styles is a fight that gets lost the next time they change it. The
-   first version of this did exactly that, silently failed to hide anything, and
-   made the group 893px against an 800px cap: the newsletter button scrolled out
-   of reach, which is the one thing the ladder above exists to prevent.
+/* Google's explicit no-fill may still be a full-size blank iframe.
+   Only suppress that state, and only when we have a replacement.
+   See https://support.google.com/adsense/answer/10762946. The outer
+   reservation keeps its height. A status change restores Google immediately. */
+.ad-slot[data-has-fallback='true']
+  > ins.adsbygoogle[data-ad-status='unfilled'] {
+  display: none !important;
+}
 
-   Absolutely positioned over the unit instead, the box is the same height in
-   both states, so nothing moves whether an ad arrives or not. There is nothing
-   underneath to obscure: an unfilled `<ins>` renders nothing at all. */
-.ad-slot[data-inline-house] .ad-slot__fallback,
-.ad-slot[data-fill='unfilled'] .ad-slot__fallback {
+.ad-slot[data-inline-house] > .ad-slot__fallback {
   display: flex;
   position: absolute;
   inset: 0;
 }
 
-/* `visibility`, not `display`. "Advertisement" over the house promo would be a
-   claim about our own content that is not true, and the sort of thing an ad
-   network is entitled to take a dim view of — but removing the label from the
-   flow would shorten the box by 22px at the moment the fallback appears, which
-   is a layout shift under the reader for the sake of a word.
-
-   Gated on `data-has-fallback`, because the label goes only where house
-   content replaced it. A slot with nothing to show keeps its cap: an empty box
-   that says it is an advertisement is the honest minimum, and the alternative
-   is an unlabelled blank. `AdUnit` observes every slot for coverage now, so
-   `data-fill` can be `unfilled` on one with no children. */
-.ad-slot[data-inline-house][data-has-fallback='true'] .ad-slot__label,
-.ad-slot[data-fill='unfilled'][data-has-fallback='true'] .ad-slot__label {
+.ad-slot[data-inline-house][data-has-fallback='true'] > .ad-slot__label {
   visibility: hidden;
 }
 
-/* Inline presentation follows the live provider DOM. Coverage can already
-   have settled while a late iframe or an AdSense optimization is arriving. */
-.ad-slot[data-placement^='article-inline']:not([data-inline-house])
-  .ad-slot__fallback {
+/* Guard the paint in which a late answer arrives, even before the
+   mutation observer clears the empty presentation. */
+.ad-slot:has(> ins[data-ad-status]:not([data-ad-status='unfilled']))
+  > .ad-slot__fallback,
+.ad-slot:has(> ins[data-ad-status]:not([data-ad-status='unfilled']))
+  + .billboard__promo {
   display: none;
-}
-
-.ad-slot[data-placement^='article-inline']:not([data-inline-house])
-  .ad-slot__label {
-  visibility: visible;
-}
-
-.ad-slot[data-placement^='article-inline']
-  > .adsbygoogle:is(
-    [data-ad-status='filled'],
-    [data-ad-status='unfill-optimized']
-  )
-  + .ad-slot__fallback {
-  visibility: hidden;
 }
 
 /* Quieter than the newsletter card directly beneath it, on purpose: that one
@@ -4666,6 +4877,45 @@ ol.feature-list__items .feature-list__title::before {
   width: 100%;
 }
 
+.inline-promo__copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inline-promo__image {
+  display: block;
+  position: relative;
+  height: 5.25rem;
+  margin-bottom: 0.65rem;
+  overflow: hidden;
+}
+
+.inline-promo__image img {
+  margin: 0;
+}
+
+@media (min-width: 36.01rem) {
+  .inline-promo__item:has(.inline-promo__image) {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .inline-promo__image {
+    height: 10rem;
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 36rem) {
+  .inline-promo__image + .inline-promo__copy .inline-promo__excerpt {
+    display: none;
+  }
+}
+
 /* `.prose a` underlines every link in a body and paints it burgundy. On a
    promo that lands under the headline and the standfirst alike and reads as
    damage, the same way it did on `.bookmark`. */
@@ -4715,6 +4965,9 @@ ol.feature-list__items .feature-list__title::before {
 }
 
 .inline-promo__meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-top: 0.7rem;
   font-size: 0.78rem;
   line-height: 1.35;
@@ -5004,6 +5257,15 @@ ol.feature-list__items .feature-list__title::before {
   letter-spacing: -0.02em;
 }
 
+.read-next__item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.read-next__item:first-child h3 {
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+}
+
 .read-next__item:hover h3 {
   color: var(--color-burgundy);
 }
@@ -5020,13 +5282,45 @@ ol.feature-list__items .feature-list__title::before {
   font-variant-numeric: tabular-nums;
 }
 
+@media (min-width: 64.01rem) {
+  .read-next__grid {
+    grid-template-columns: 1.35fr 1fr 1fr;
+  }
+
+  .read-next__item:first-child .read-next__plate {
+    aspect-ratio: 1.8;
+  }
+}
+
 @media (max-width: 64rem) {
   .read-next__grid {
     grid-template-columns: 1fr 1fr;
   }
 }
 
+@media (min-width: 46.01rem) and (max-width: 64rem) {
+  .read-next__item:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 1.5rem;
+  }
+
+  .read-next__item:first-child .read-next__plate {
+    aspect-ratio: 2;
+  }
+}
+
 @media (max-width: 46rem) {
+  .read-next__item:not(:first-child) .read-next__plate {
+    float: left;
+    width: 30%;
+    margin: 0 1rem 0.4rem 0;
+    aspect-ratio: 1;
+  }
+
+  .read-next__item:not(:first-child) h3 + p {
+    display: none;
+  }
+
   .read-next__grid {
     grid-template-columns: 1fr;
     row-gap: 2rem;

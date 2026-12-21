@@ -8,6 +8,7 @@ import {
   INLINE_PROMO_MAX,
   READ_NEXT_COUNT,
   RELATED_QUERY_LIMIT,
+  RELATED_CANDIDATE_LIMIT,
   splitRelated,
 } from '../../lib/content/related'
 
@@ -34,17 +35,18 @@ describe('related posts on a post page', () => {
     expect(INLINE_PROMO_MAX).toBe(INLINE_MAX)
   })
 
-  // The page asked for six while the rail took a second helping of the same
-  // query for its own list, and for three once that module went. Nine now,
-  // because it renders nine: three in "Read next" and up to six in the house
-  // boxes down the body. The invariant is the one it always was — ask for
-  // exactly what you render — and the number is derived here rather than
-  // typed into the route, so raising the unit cap carries the query with it.
-  it('asks the database for exactly what it renders', () => {
+  it('replaces skipped recommendations from a bounded reserve before truncating', () => {
     expect(RELATED_QUERY_LIMIT).toBe(READ_NEXT_COUNT + INLINE_PROMO_MAX)
-    expect(page).toContain('RELATED_QUERY_LIMIT,')
-    expect(page).toContain('splitRelated(related)')
+    expect(RELATED_CANDIDATE_LIMIT).toBe(RELATED_QUERY_LIMIT + INLINE_PROMO_MAX)
+    expect(page).toContain('RELATED_CANDIDATE_LIMIT,')
     expect(page).not.toMatch(/getRelatedPosts\([^)]*READ_NEXT_COUNT/s)
+    const pool = Array.from(
+      { length: RELATED_CANDIDATE_LIMIT },
+      (_, i) => i,
+    ).filter((i) => i !== 2)
+    const { readNext, inline } = splitRelated(pool, (i) => i !== 4 && i !== 7)
+    expect(readNext).toEqual([0, 1, 3])
+    expect(inline).toEqual([5, 6, 8, 9, 10, 11])
   })
 
   // The two surfaces are disjoint because one takes the head and the other the
