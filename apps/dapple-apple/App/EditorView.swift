@@ -8,6 +8,7 @@ typealias EditorFocusBinding = AccessibilityFocusState<EditorFocus?>.Binding
 
 struct EditorView: View {
     let studio: Studio
+    let origin: GalleryTab
     @Environment(\.colorScheme) private var scheme
     @Environment(\.layoutDirection) private var direction
     @Environment(\.dynamicTypeSize) private var type
@@ -45,17 +46,6 @@ struct EditorView: View {
             .frame(width: layout.frame.width, height: layout.frame.height)
             .accessibilityHidden(studio.tools.tray != nil)
             .transaction { $0.animation = nil }
-
-            if studio.tools.tray != nil {
-                // Consume the whole dismissal tap. It never reaches UIKit.
-                Button(action: studio.dismissTray) {
-                    Color.clear.contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close tool options")
-                .accessibilityHidden(true)
-                .transition(.identity)
-            }
 
             if tipVisible, studio.kit.tips, !layout.side, !layout.largeText, !studio.needsFit,
                 !studio.tools.hidden, studio.tools.tray == nil, !studio.hasSaveError
@@ -154,7 +144,7 @@ struct EditorView: View {
     @ViewBuilder
     private func header(_ layout: EditorLayout) -> some View {
         Button(action: studio.close) {
-            Label("Back to Library", systemImage: "chevron.left")
+            Label("Back to \(origin.rawValue)", systemImage: "chevron.left")
                 .labelStyle(.iconOnly)
                 .font(.system(size: 21, weight: .semibold))
                 .frame(width: 48, height: 48).contentShape(Circle())

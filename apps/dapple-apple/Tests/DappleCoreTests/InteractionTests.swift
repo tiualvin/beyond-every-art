@@ -210,6 +210,96 @@ final class InteractionTests: XCTestCase {
         XCTAssertEqual(moved, engine.pose)
     }
 
+    func testFirstStrokeThroughTrayKeepsOriginalContactPressureRegionAndPose() throws {
+        var lines = kit
+        lines.insideLines = true
+        for layout in [small, pad] {
+            let engine = try canvas(layout)
+            let original = CGPoint(x: 63, y: 36)
+            let pose = layout.fitted.transformed(
+                anchor: layout.fitted.screen(original), to: layout.fitBounds.center, factor: 1.4, turn: 0.28)
+            engine.display(pose)
+            for pencil in [false, true] {
+                var t = tools
+                if pencil {
+                    t.select(.erase)
+                    t.colors()
+                } else {
+                    t.select(.brush)
+                }
+                let initial = Contact(id: 1, point: pose.screen(original), time: 1, pencil: pencil, force: 0.25)
+                let end = Contact(id: 1, point: pose.screen(CGPoint(x: 120, y: 36)), time: 1.04, pencil: pencil)
+                engine.begin(initial, tools: t, kit: lines)
+                XCTAssertEqual(engine.pendingStartTime, initial.time)
+                XCTAssertFalse(engine.drawing)
+                XCTAssertFalse(engine.needsHoldSampling)
+                t.close()
+                if !pencil { engine.move(end) }  // A fast Pencil flick can first cross the threshold on lift.
+                guard case .committed(let stroke)? = engine.end(end) else { return XCTFail("Lost the first drag") }
+                XCTAssertFalse(stroke.style.erase)
+                XCTAssertEqual(stroke.style.region, 190)
+                let first = try XCTUnwrap(stroke.points.first)
+                XCTAssertEqual(first.x, 63, accuracy: 0.001)
+                XCTAssertEqual(first.y, 36, accuracy: 0.001)
+                XCTAssertEqual(first.pressure, 0.25)
+                XCTAssertEqual(stroke.points.last?.x ?? 0, 120, accuracy: 0.001)
+                XCTAssertEqual(engine.pose, pose)
+                XCTAssertNil(engine.pendingStartTime)
+                XCTAssertEqual(engine.painting.document.cursor, 1)
+                _ = engine.painting.undo()
+            }
+        }
+    }
+
+    func testTrayDismissalRejectsControlsTapsCancellationAndPinchWithoutInk() throws {
+        let engine = try input()
+        var t = tools
+        t.select(.brush)
+        t.adjust()
+        for box in [small.back, small.modes, small.framing, small.hide, small.tray, small.history] {
+            engine.begin(Contact(id: 9, point: box.center, time: 1), tools: t, kit: kit)
+            XCTAssertFalse(engine.hasContacts)
+        }
+        let initial = contact(1, 160, 210, 1)
+        let before = engine.painting.surface.copyPixels()
+        engine.begin(initial, tools: t, kit: kit)
+        engine.move(contact(1, 162, 211, 1.1))
+        XCTAssertFalse(engine.hold(at: 1.5))
+        XCTAssertNil(engine.end(contact(1, 163, 210, 1.6)))
+        engine.begin(initial, tools: t, kit: kit)
+        engine.cancel()
+        XCTAssertNil(engine.end(contact(1, 188, 210, 1.1)))
+        XCTAssertFalse(engine.needsFit)
+        engine.begin(initial, tools: t, kit: kit)
+        engine.begin(contact(2, 210, 210, 1.01), tools: tools, kit: kit)
+        XCTAssertNil(engine.end([initial, contact(2, 240, 190, 1.1)]))
+        XCTAssertTrue(engine.needsFit)
+        XCTAssertEqual(engine.painting.surface.copyPixels(), before)
+        XCTAssertFalse(engine.painting.document.canUndo)
+        engine.display(small.fitted)
+        engine.begin(initial, tools: tools, kit: kit)
+        guard case .committed? = engine.end(initial) else { return XCTFail("Normal taps must still draw") }
+    }
+
+    func testMoveTrayPansAndPencilTakesPriorityOverPendingPalm() throws {
+        let engine = try input()
+        var t = tools
+        t.select(.move, via: .options)
+        let finger = contact(1, 140, 210, 1)
+        engine.begin(finger, tools: t, kit: kit)
+        XCTAssertNil(engine.end(contact(1, 160, 210, 1.04)))
+        XCTAssertEqual(engine.pose.center.x, small.fitted.center.x + 20, accuracy: 0.001)
+        t.close()
+        t.colors()
+        engine.begin(finger, tools: t, kit: kit)
+        t.close()
+        let pen = contact(2, 160, 200, 1.01, pencil: true, force: 0.4)
+        engine.begin(pen, tools: t, kit: kit)
+        XCTAssertFalse(engine.tracks(1))
+        XCTAssertNil(engine.end(pen))
+        XCTAssertFalse(engine.painting.document.canUndo)
+    }
+
     func testOneHapticRouteAndAccessibleOptions() {
         var t = ToolState()
         XCTAssertFalse(t.select(.erase))

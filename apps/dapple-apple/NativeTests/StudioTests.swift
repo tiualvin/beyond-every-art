@@ -115,7 +115,8 @@ final class StudioTests: XCTestCase {
         let input = CanvasInput(painting: studio.painting, layout: layout)
         let start = Contact(id: 1, point: input.pose.screen(CGPoint(x: 63, y: 36)), time: 1)
         let end = Contact(id: 1, point: input.pose.screen(CGPoint(x: 106, y: 36)), time: 1.04)
-        input.begin(start, tools: studio.tools, kit: studio.kit)
+        studio.beginContact(start, in: input)
+        XCTAssertNil(studio.tools.tray)
         input.move(end)
         guard case .committed(let stroke)? = input.end(end) else { return XCTFail("Missing stroke") }
         studio.committed(stroke)
@@ -127,7 +128,7 @@ final class StudioTests: XCTestCase {
         XCTAssertFalse(studio.started)
         studio.open()
         studio.select(.brush, via: .options)
-        XCTAssertFalse(studio.acceptsDrawing)
+        XCTAssertTrue(studio.acceptsDrawing)
         studio.editKit { $0.brush = .wash }
         studio.editKit { $0.brush = .ink }
         XCTAssertEqual(studio.tools.tray, .brushes)
@@ -137,7 +138,7 @@ final class StudioTests: XCTestCase {
             $0.insideLines = true
             $0.pressure = false
         }
-        studio.dismissTray()
+        XCTAssertEqual(studio.tools.tray, .adjust)
         try draw(studio)
         let expected = studio.painting.surface.copyPixels()
         XCTAssertEqual(studio.painting.document.strokes.first?.style.region, 190)
@@ -170,6 +171,32 @@ final class StudioTests: XCTestCase {
         cold.close()
         try await settle(cold)
         XCTAssertEqual(try launch().painting.surface.copyPixels(), expected)
+    }
+
+    @MainActor
+    func testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone() async throws {
+        let studio = try launch()
+        let layout = EditorLayout(size: CGSize(width: 390, height: 844))
+        let input = CanvasInput(painting: studio.painting, layout: layout)
+        let tap = Contact(id: 1, point: layout.fitBounds.center, time: 1)
+        studio.beginContact(tap, in: input)
+        XCTAssertFalse(input.hasContacts)
+        studio.open()
+        studio.select(.erase)
+        studio.showColors()
+        studio.editKit { $0.color = 0x7A243D }
+        studio.beginContact(Contact(id: 2, point: layout.tray.center, time: 1), in: input)
+        XCTAssertEqual(studio.tools.tray, .color)
+        XCTAssertFalse(input.hasContacts)
+        studio.beginContact(tap, in: input)
+        XCTAssertNil(studio.tools.tray)
+        XCTAssertEqual(studio.tools.selected, .brush)
+        XCTAssertEqual(studio.kit.recent.first, 0x7A243D)
+        XCTAssertNil(input.end(tap))
+        XCTAssertFalse(studio.painting.document.canUndo)
+        studio.close()
+        try await settle(studio)
+        XCTAssertFalse(try launch().started)
     }
 
     @MainActor

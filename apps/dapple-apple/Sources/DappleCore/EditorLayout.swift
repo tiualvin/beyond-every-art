@@ -105,8 +105,9 @@ struct EditorLayout: Equatable {
     /// space beside and between controls is still canvas, including the area
     /// occupied by a closed tray. A stroke already underway can cross an edge.
     func acceptsContact(at point: CGPoint, tools: ToolState) -> Bool {
-        guard frame.contains(point), tools.tray == nil else { return false }
+        guard frame.contains(point) else { return false }
         if tools.hidden { return !showTools.contains(point) }
+        if tools.tray != nil && tray.contains(point) { return false }
         if quickTools.contains(point) || history.contains(point) { return false }
         guard header.contains(point) else { return true }
         return !back.contains(point) && !modes.contains(point) && !framing.contains(point) && !hide.contains(point)

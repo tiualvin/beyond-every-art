@@ -216,28 +216,46 @@ struct ThemePreview: View {
     var body: some View {
         Color.clear.aspectRatio(1.04, contentMode: .fit)
             .overlay {
-                if let desk = choice.deskColor {
-                    VStack(spacing: 5) {
-                        Capsule().fill(Color(rgb: desk)).frame(height: 12)
-                        PageImage(shelf: shelf, page: .bakeryNap, featured: true)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                        HStack(spacing: 8) {
-                            ForEach(Palette.all[0].colors.prefix(4), id: \.self) { color in
-                                Circle().fill(Color(rgb: color)).frame(width: 8, height: 8)
+                if choice == .system {
+                    sample(.light).overlay {
+                        sample(.dark).mask {
+                            HStack(spacing: 0) {
+                                Color.clear
+                                Color.black
                             }
                         }
-                        .frame(maxWidth: .infinity).padding(.vertical, 3)
-                        .background(Color(rgb: desk), in: Capsule())
                     }
-                    .padding(8)
-                    .background(choice.background)
                 } else {
-                    Image(choice.rawValue.lowercased() + "-preview.jpg")
-                        .resizable().scaledToFill()
+                    sample(choice)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 15))
             .accessibilityHidden(true)
+    }
+
+    // Resolve semantic colors inside the candidate scheme, independently of
+    // the currently selected appearance. System shows both halves together.
+    private func sample(_ theme: Appearance) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(theme.accent)
+                .padding(.leading, 5)
+                .frame(maxWidth: .infinity, minHeight: 12, alignment: .leading)
+                .background(theme.panel, in: Capsule())
+            PageImage(shelf: shelf, page: .bakeryNap, featured: true)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            HStack(spacing: 4) {
+                ForEach(Palette.all[shelf.kit.palette].colors.prefix(4), id: \.self) { color in
+                    Circle().fill(Color(rgb: color)).frame(width: 8, height: 8)
+                }
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 3)
+            .background(theme.deskColor.map { Color(rgb: $0) } ?? theme.panel, in: Capsule())
+        }
+        .padding(8)
+        .background(theme.background)
+        .environment(\.colorScheme, theme.scheme ?? .light)
     }
 }
 

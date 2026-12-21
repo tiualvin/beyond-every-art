@@ -15,6 +15,8 @@ final class CanvasInput {
     enum Event { case committed(Stroke), revealTools }
     private enum Mode {
         case idle, blocked, ink(Int), drag(Contact, PaperPose), pair(Contact, Contact, PaperPose)
+        // Only a tray dismissal needs to retain the original contact and brush.
+        indirect case pending(Contact, Tool, BrushKit)
     }
 
     let painting: Painting
@@ -42,6 +44,10 @@ final class CanvasInput {
 
     var needsFit: Bool { pose.differs(from: layout.fitted) }
     var drawing: Bool { painting.draft != nil }
+    var pendingStartTime: TimeInterval? {
+        if case .pending(let start, _, _) = mode { return start.time }
+        return nil
+    }
     var hasContacts: Bool { !contacts.isEmpty }
     func tracks(_ id: Int) -> Bool { contacts[id] != nil }
 
@@ -93,6 +99,7 @@ final class CanvasInput {
         // Pencil takes priority over an incidental palm. Its other contacts
         // cannot turn an in-flight Pencil stroke into a pinch.
         if contacts.values.contains(where: \.pencil) { return }
+        let dismissing = tools.tray != nil || (contact.pencil && pendingStartTime != nil)
         if contact.pencil { cancel() }
         if contacts.isEmpty {
             tapPossible = tools.hidden && !contact.pencil
@@ -117,8 +124,27 @@ final class CanvasInput {
             return
         }
         guard !trackingPair else { mode = .blocked; return }
+        if dismissing {
+            var next = tools
+            next.close()  // Leaving Colors returns to the brush, even from Erase or Move.
+            mode = .pending(contact, next.selected, kit)
+            return
+        }
+        start(contact, tool: tools.selected, kit: kit)
+    }
+
+    // Ignore tap jitter in screen points at every zoom. A quick flick can
+    // cross the threshold on lift, even without an intermediate move event.
+    private func promoteIfNeeded(_ contact: Contact) {
+        guard case .pending(let initial, let tool, let kit) = mode, initial.id == contact.id,
+            distance(initial, contact) >= (initial.pencil ? 2 : 4)
+        else { return }
+        start(initial, tool: tool, kit: kit)
+    }
+
+    private func start(_ contact: Contact, tool: Tool, kit: BrushKit) {
         let p = pose.paper(contact.point)
-        if tools.selected == .move || !layout.paper.contains(p) {
+        if tool == .move || !layout.paper.contains(p) {
             mode = locked ? .blocked : .drag(contact, pose)
             return
         }
@@ -126,7 +152,7 @@ final class CanvasInput {
         lastSampleTime = contact.time
         pressure = kit.pressure ? PressureResponse() : nil
         let sample = inkPoint(contact, speed: 0, heldMS: 0)
-        if painting.begin(at: sample, kit: kit, erasing: tools.selected == .erase) {
+        if painting.begin(at: sample, kit: kit, erasing: tool == .erase) {
             mode = .ink(contact.id)
         } else {
             mode = .blocked
@@ -150,6 +176,7 @@ final class CanvasInput {
         guard let previous = contacts[contact.id], contact.time >= previous.time else { return }
         contacts[contact.id] = contact
         if let initial = starts[contact.id], distance(contact, initial) > 9 { tapPossible = false }
+        promoteIfNeeded(contact)
         switch mode {
         case .ink(let id) where id == contact.id:
             guard let last = lastMotion, contact.time >= lastSampleTime else { return }
@@ -212,6 +239,7 @@ final class CanvasInput {
             guard let previous = contacts[contact.id], contact.time >= previous.time,
                 distance(previous, contact) > 0
             else { continue }
+            promoteIfNeeded(contact)
             if case .ink(let id) = mode, id == contact.id {
                 if contact.pencil && (contact.force ?? 0) <= 0,
                     let emitted = painting.draft?.points.last

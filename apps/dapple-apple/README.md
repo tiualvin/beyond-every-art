@@ -28,18 +28,19 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 ## Browse and customize
 
+- On iPhones running iOS 26 or later, UIKit handles tab selection. iPad and older iPhones keep the floating bottom dock. Switching sections replaces the page immediately. Tapping the current section keeps your search and scroll position.
 - **Library** features the most recently edited unfinished drawing. Search by title, subject or collection. Switch between subjects and **Levels** to browse Easy, Medium and Hard. Each free level contains four pages.
 - **Today’s Page** selects one of six free line drawings at local midnight. It opens the same drawing and history found in the Library. You can still open any of the twelve free pages on any day.
 - **Page options** are available by holding a drawing or tapping its three dots. Add or remove a favorite, mark a page finished, change the starter colors or view the credit. After closing a page, **About this page** shows whether the last session used Metal or the software fallback.
 - **Favorites** supports search, filtering and sorting by pin date or title. **Studio** groups saved work by progress or collection. Editing a finished page returns it to In progress.
 - **Settings** includes free System, Light, Dark and Pastel appearances, Paper or Fixed as the opening mode, gesture tips, haptics and three starting palettes. Themes change the interface and drawing desk. Printed lines and pigments retain their colors.
-- A fresh book includes four starter examples and four favorites. **Hide starter colors** keeps your strokes and eraser marks. Moonlit Story has an example cover and opens as line art.
+- A fresh book includes four starter examples and four favorites. **In progress** starts with your first edit and keeps pages with saved Redo history. Untouched examples remain available in Library and under **Unstarted** when favorited. **Hide starter colors** keeps your strokes and eraser marks. Moonlit Story has an example cover and opens as line art.
 
 ## Color and move the paper
 
 - Tap Brush or Move to select it. Tap it again, hold it or use the named VoiceOver action for options. A hold gives one light haptic when enabled. The five stroke previews stay open when switching brushes. Adjust remembers size and opacity for each brush.
 - Pressure and **Stay inside the lines** apply across brushes. Start inside a shape, draw across its edge and lift before starting another. A contact on a printed line is ignored with clipping enabled. The eraser preserves printed contours.
-- The color swatch opens palettes, recent colors and a mixer. Dismiss the tray with Close or a tap outside. The dismissal tap cannot paint. Undo and Redo stay in their own bubble while using tools.
+- The color swatch opens palettes, recent colors and a mixer. Tap outside the tray to dismiss it without painting. Drag on exposed paper with Brushes, Adjust or Colors open to draw from your first touch. Undo and Redo stay in their own bubble while using tools.
 - In Paper mode, pan, pinch and turn with two fingers. Select Move to drag with one. A remaining finger can pan after a pinch. Fixed locks the current position. **Fit** leaves room for the open tray so switching tools keeps the sheet still.
 - **Fill** straightens and enlarges the page to cover the window, crops the edges and hides all tools, including Undo and Redo. The diagonal arrows hide controls at the current zoom. Tap the floating brush or tap once with two fingers to reveal the tools. Fit restores the whole page. These actions preserve the drawing and its history.
 - Ink can extend under the controls. A stroke can start just above the toolbar. The editor asks iOS to hide system overlays. The system retains control of protected gestures and iPad multitasking.
