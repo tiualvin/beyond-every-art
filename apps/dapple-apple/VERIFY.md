@@ -4,6 +4,14 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Pinned Settings and inline filters · 22 December 2026
+
+Starting from `de43d9b2d322`, the browsing header sits above the scroll view. Settings stays in the same corner in Library, Favorites, Studio and Search. The subject and level rows share one space. Choosing a subject from the Themes tile also keeps the previous difficulty available when switching back.
+
+Swift 6.1.2 on Linux passed 101 portable tests in Debug and Release and checked all 49 artwork hashes. Tests cover the shared header width, tab changes, remembered filter choices and independent search state. The preview video and PDF use concept renders. They do not verify native rendering or touch input.
+
+Run `testPinnedSettingsAndInlineLevels` with the Dapple scheme on iPhone and iPad. Compare the gear before and after scrolling to the last row. Open Settings from a search result and return to the same query. Switch Animals → Levels → Hard → Themes and check that Animals is still selected. Repeat in landscape, with larger text and with Reduce Motion. On narrow screens the filter names may scroll horizontally while the switch stays available.
+
 ## Curated Library · 22 December 2026
 
 This pass starts at `623c818bf2208804c8a9d8d451604e03dedabf97`. It keeps the same drawing engine, app identity, storage and test-ad receipts. The earlier sections record older layouts, including the former Settings tab and cover.

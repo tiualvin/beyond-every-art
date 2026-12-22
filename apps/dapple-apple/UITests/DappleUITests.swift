@@ -539,11 +539,11 @@ final class DappleUITests: XCTestCase {
         XCTFail("Couldn’t expose \(id) above the dock")
     }
 
-    private func closeSettings() {
+    private func closeSettings(returningTo control: String = "open-search") {
         let back = app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 4))
         back.tap()
-        XCTAssertTrue(find("open-search").isHittable)
+        XCTAssertTrue(find(control).isHittable)
     }
 
     private func reveal(_ id: String, in container: String? = nil, swipes: Int = 8) {
@@ -713,6 +713,61 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("undo").isEnabled)
     }
 
+    func testPinnedSettingsAndInlineLevels() {
+        app.launch()
+        let initial = find("open-settings").frame
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThanOrEqual(initial.width, 44)
+        XCTAssertGreaterThanOrEqual(initial.height, 44)
+        XCTAssertLessThanOrEqual(window.maxX - initial.maxX, 32)
+        func checkGear() {
+            let gear = find("open-settings")
+            XCTAssertTrue(gear.isHittable)
+            XCTAssertEqual(gear.frame.midX, initial.midX, accuracy: 1)
+            XCTAssertEqual(gear.frame.midY, initial.midY, accuracy: 1)
+        }
+        checkGear()
+        tap("browse-themes")
+        menu("theme-filter-animals", label: "Animals")
+        let mode = find("levels")
+        XCTAssertEqual(mode.frame.midY, find("filter-animals").frame.midY, accuracy: 1)
+        XCTAssertLessThanOrEqual(initial.maxY, mode.frame.minY)
+        XCTAssertEqual(mode.label, "Show levels")
+        checkGear()
+        tap("levels")
+        XCTAssertEqual(mode.label, "Show themes")
+        XCTAssertEqual(mode.frame.midY, find("filter-easy").frame.midY, accuracy: 1)
+        tap("filter-hard")
+        checkGear()
+        tap("levels")
+        XCTAssertTrue(find("filter-animals").isSelected)
+        tap("filter-all")
+        let list = find("gallery-scroll")
+        list.swipeUp()
+        list.swipeUp()
+        checkGear()
+        XCTAssertFalse(item("browse-themes").exists && item("browse-themes").isHittable)
+        record("Fixed Settings and one filter row")
+        tap("open-settings")
+        closeSettings()
+        checkGear()
+        XCTAssertTrue(find("filter-all").isHittable)
+        XCTAssertFalse(item("browse-themes").exists && item("browse-themes").isHittable)
+
+        search("cat")
+        checkGear()
+        tap("open-settings")
+        closeSettings(returningTo: "search-drawings")
+        XCTAssertEqual(find("search-drawings").value as? String, "cat")
+        XCTAssertTrue(find("open-bakery").exists)
+        tap("close-search")
+        checkGear()
+        for tab in ["tab-favorites", "tab-studio", "tab-library"] {
+            tap(tab)
+            checkGear()
+        }
+    }
+
     func testGalleryDockSelectionAndReselection() {
         app.launch()
         checkDock("Library")
@@ -749,7 +804,10 @@ final class DappleUITests: XCTestCase {
         record("Dark Studio dock in landscape")
         tap("tab-library")
         checkDock("Library")
+        let gear = find("open-settings").frame
         revealGallery("levels")
+        XCTAssertEqual(find("open-settings").frame.midY, gear.midY, accuracy: 1)
+        XCTAssertEqual(find("open-settings").frame.midX, gear.midX, accuracy: 1)
         XCTAssertTrue(find("levels").isHittable)
         revealGallery("filter-all")
         XCTAssertTrue(find("filter-all").isSelected)

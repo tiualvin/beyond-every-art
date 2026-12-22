@@ -1,12 +1,12 @@
 import SwiftUI
 import UIKit
 
+enum GalleryDestination: Hashable { case settings, search }
+
 struct LibraryView: View {
     @Bindable var shelf: Bookshelf
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dappleTheme) private var theme
-    @State private var settings = false
-    @State private var searching = false
 
     var body: some View {
         NavigationStack {
@@ -15,46 +15,48 @@ struct LibraryView: View {
                     viewport: window.size, tab: shelf.selection.tab,
                     accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge,
                     bottomSafeArea: window.safeAreaInsets.bottom)
-                GalleryFeed(shelf: shelf, selection: $shelf.selection, layout: layout) {
-                    settings = true
-                }
-                .id(shelf.selection.tab)
-                .transition(.identity)
-                .transaction(value: shelf.selection.tab) { transaction in
-                    // Only the dock indicator moves when switching tabs.
-                    transaction.animation = nil
-                    transaction.disablesAnimations = true
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    GalleryDock(selected: shelf.selection.tab, layout: layout, select: select) {
-                        searching = true
+                GalleryFeed(shelf: shelf, selection: $shelf.selection, layout: layout)
+                    .id(shelf.selection.tab)
+                    .transition(.identity)
+                    .transaction(value: shelf.selection.tab) { transaction in
+                        // Only the dock indicator moves when switching tabs.
+                        transaction.animation = nil
+                        transaction.disablesAnimations = true
                     }
-                }
-                // The dock accounts for the home indicator once. Keep the
-                // keyboard and side cutouts under the system's control.
-                .ignoresSafeArea(.container, edges: .bottom)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        GalleryDock(selected: shelf.selection.tab, layout: layout, select: select)
+                    }
+                    // The dock accounts for the home indicator once. Keep the
+                    // keyboard and side cutouts under the system's control.
+                    .ignoresSafeArea(.container, edges: .bottom)
             }
             .background(theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: $settings) {
-                ScrollView {
-                    VStack(spacing: 14) {
-                        SettingsRetry(shelf: shelf)
-                        SettingsView(shelf: shelf)
-                    }
-                    .frame(maxWidth: 620).padding(.horizontal, 16).padding(.vertical, 12)
-                    .frame(maxWidth: .infinity)
+            .navigationDestination(for: GalleryDestination.self) { destination in
+                switch destination {
+                case .search:
+                    GallerySearch(shelf: shelf, selection: shelf.selection)
+                case .settings:
+                    settingsPage
                 }
-                .accessibilityIdentifier("settings-scroll")
-                .background(theme.background.ignoresSafeArea())
-                .navigationTitle("Settings")
-                .navigationBarTitleDisplayMode(.large)
-                .toolbar(.visible, for: .navigationBar)
-            }
-            .navigationDestination(isPresented: $searching) {
-                GallerySearch(shelf: shelf, selection: shelf.selection)
             }
         }
+    }
+
+    private var settingsPage: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                SettingsRetry(shelf: shelf)
+                SettingsView(shelf: shelf)
+            }
+            .frame(maxWidth: 620).padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("settings-scroll")
+        .background(theme.background.ignoresSafeArea())
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar(.visible, for: .navigationBar)
     }
 
     private func select(_ tab: GalleryTab) {
@@ -84,7 +86,6 @@ private struct GallerySearch: View {
     @State private var selection: GallerySelection
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dappleTheme) private var theme
-    @Environment(\.dismiss) private var dismiss
 
     init(shelf: Bookshelf, selection: GallerySelection) {
         self.shelf = shelf
@@ -97,12 +98,6 @@ private struct GallerySearch: View {
                 viewport: window.size, tab: selection.tab, accessibility: type.isAccessibilitySize,
                 largeType: type >= .xxLarge)
             GalleryFeed(shelf: shelf, selection: $selection, layout: layout, searching: true)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    GallerySearchBar(query: $selection.query, busy: shelf.busy) { dismiss() }
-                        .frame(width: layout.width).padding(.vertical, 8)
-                        .frame(maxWidth: .infinity)
-                        .background(theme.background)
-                }
         }
         .background(theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -113,7 +108,6 @@ private struct GalleryDock: View {
     let selected: GalleryTab
     let layout: GalleryLayout
     let select: (GalleryTab) -> Void
-    let search: () -> Void
     @Environment(\.dappleTheme) private var theme
 
     var body: some View {
@@ -126,7 +120,7 @@ private struct GalleryDock: View {
             } else {
                 GalleryTabs(selected: selected, select: select, width: width, height: side)
             }
-            Button(action: search) {
+            NavigationLink(value: GalleryDestination.search) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 22, weight: .semibold))
                     .frame(width: side, height: side).contentShape(Circle())
@@ -282,7 +276,6 @@ private struct GalleryFeed: View {
     @Binding var selection: GallerySelection
     let layout: GalleryLayout
     var searching = false
-    var settings: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
@@ -292,15 +285,29 @@ private struct GalleryFeed: View {
         let display = GalleryPresentation(
             selection, catalog: shelf.catalog, today: shelf.today,
             offersTestAds: shelf.offersTestAds, searching: searching)
+        // Keep one Settings link outside the scroll view. Neither the sticky
+        // filters nor the transition between subjects and levels can move it.
+        VStack(spacing: 0) {
+            GalleryHeader(selection: $selection, count: display.count, searching: searching, busy: shelf.busy)
+                .frame(width: layout.headerWidth)
+                .padding(.top, GalleryLayout.headerTop)
+            feed(display)
+        }
+    }
+
+    private func feed(_ display: GalleryPresentation) -> some View {
         // In a short window or with very large text, let filters scroll away
         // so the controls never take permanent space from the art.
         let pin = vertical != .compact && !type.isAccessibilitySize
-        ScrollViewReader { proxy in
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
-                    if let settings {
-                        landing(display, settings: settings, scroll: proxy)
-                            .padding(.bottom, selection.tab == .library ? 27 : 12)
+                    if !searching {
+                        SettingsRetry(shelf: shelf)
+                        if selection.tab == .library {
+                            picks(display, scroll: proxy)
+                                .padding(.bottom, 16)
+                        }
                     }
                     // A pinned header moves with the scroll view. Keep a stable
                     // target immediately before it for theme and filter jumps.
@@ -309,13 +316,13 @@ private struct GalleryFeed: View {
                         drawings(display)
                     } header: {
                         GalleryFilters(selection: $selection, searching: searching)
-                            .padding(.bottom, 14)
+                            .padding(.top, 8).padding(.bottom, 14)
                             .frame(maxWidth: .infinity)
                             .background(theme.background)
                     }
                 }
                 .frame(width: layout.width)
-                .padding(.top, 8).padding(.bottom, 24)
+                .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -336,21 +343,13 @@ private struct GalleryFeed: View {
         }
     }
 
-    private func landing(
-        _ display: GalleryPresentation, settings: @escaping () -> Void, scroll: ScrollViewProxy
-    ) -> some View {
+    private func picks(_ display: GalleryPresentation, scroll: ScrollViewProxy) -> some View {
         let full = display.featured != nil && display.daily != nil && display.bonus
-        return VStack(alignment: .leading, spacing: 0) {
-            SettingsRetry(shelf: shelf)
-            GalleryHeader(tab: selection.tab, count: display.count, settings: settings)
-            if selection.tab == .library {
-                LibraryPicks(shelf: shelf, display: display, layout: layout) { filter in
-                    if selection.filter == filter {
-                        showGrid(scroll)
-                    } else {
-                        selection.filter = filter
-                    }
-                }
+        return LibraryPicks(shelf: shelf, display: display, layout: layout) { filter in
+            if selection.filter == filter {
+                showGrid(scroll)
+            } else {
+                selection.chooseSubject(filter)
             }
         }
         .frame(minHeight: full ? layout.landingHeight : nil, alignment: .top)

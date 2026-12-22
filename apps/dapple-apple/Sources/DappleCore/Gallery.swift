@@ -65,6 +65,9 @@ struct GallerySelection: Equatable {
     var filter: PageFilter = .all
     var sort: GallerySort = .recent
     var query = ""
+    private(set) var lastSubject: PageFilter = .all
+    private(set) var lastLevel: PageFilter = .allLevels
+
     var byLevel: Bool { PageFilter.levels.contains(filter) }
     var choices: [PageFilter] { byLevel ? PageFilter.levels : tab.filters }
     var hasQuery: Bool { !terms.isEmpty }
@@ -74,9 +77,30 @@ struct GallerySelection: Equatable {
         self = GallerySelection(tab: next, filter: next.filters.first ?? .all)
     }
 
+    // These are two views of the same row. Keep their selections local to
+    // this browsing session, including when a search starts with a copy.
+    mutating func toggleLevels() {
+        guard tab == .library else { return }
+        if byLevel {
+            chooseSubject(lastSubject)
+        } else {
+            lastSubject = filter
+            filter = lastLevel
+        }
+    }
+
+    // The Themes tile can leave the level row just like the inline button.
+    mutating func chooseSubject(_ subject: PageFilter) {
+        guard tab == .library, tab.filters.contains(subject) else { return }
+        if byLevel { lastLevel = filter }
+        filter = subject
+    }
+
     mutating func resetSearch() {
         query = ""
         filter = choices.first ?? .all
+        lastSubject = .all
+        lastLevel = .allLevels
     }
 
     private func normalize(_ text: String) -> String {

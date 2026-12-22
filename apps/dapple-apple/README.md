@@ -6,7 +6,7 @@ Gleam is an offline coloring book from Beyond Every Art. This native project inc
 
 1. Extract the entire ZIP into a new folder and open **Dapple.xcodeproj**.
 2. Select the **Dapple** scheme and an installed **iPhone 16e** or **iPad** Simulator running iOS or iPadOS 17 or later.
-3. Press **⌘R**. In the Library, scroll past **Today & themes** to **Explore** and tap **Bakery Nap**. Draw, undo, redo and return with the back arrow. Quit and reopen to check **Continue**.
+3. Press **⌘R**. In the Library, scroll past **Today & themes** to the grid and tap **Bakery Nap**. Draw, undo, redo and return with the back arrow. Quit and reopen to check **Continue**.
 4. Tap **Fill**. Only the floating brush should remain. Draw through the old toolbar position, tap the brush to restore controls, then tap **Fit**.
 
 Use Xcode 16.2 or later. Native Liquid Glass needs Xcode 26 or later and iOS or iPadOS 26 or later. Earlier combinations use a frosted material. Reduce Transparency or Increase Contrast selects solid surfaces. If the Metal compiler is missing, check Xcode → Settings → Components → Metal Toolchain.
@@ -31,11 +31,11 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 - **Library**, **Favorites** and **Studio** share a low dock. On iOS 26 iPhones, UIKit handles tab selection. iPad and older iPhones use the floating SwiftUI pill. Switching sections replaces the content immediately. Reselecting a tab keeps your position.
 - **Continue** opens your latest unfinished drawing. A page with only saved Redo history qualifies. The card is absent on a fresh book and excludes finished pages and saves waiting for review.
 - **Today** features one free drawing from the six-page rotation at local midnight. When it is also your most recent drawing, **Continue** shows **Today · Free** and opens the same document.
-- **Themes** jumps to Cozy, Animals or Places in **Explore**. Scroll past the bonus row to browse by subject, or tap **Levels** for Easy, Medium and Hard. At standard text sizes the Library uses two columns. A narrow window with large type can use one.
+- **Themes** jumps straight to Cozy, Animals or Places. In the filter row, tap **Levels** to browse Easy, Medium and Hard, then **Themes** to switch back. Each mode remembers your last choice while you stay in the same section. At standard text sizes the Library uses two columns. A narrow window with large type can use one.
 - The separate **Search** button starts with the current section and filters. Search by title, artist credit, subject or collection. Opening a drawing preserves the search. Closing Search takes you back to the original list. The supplied catalog credits Beyond Every Art and has no individual artist names.
 - **Page options** are available by holding a drawing or tapping its three dots. Add or remove a favorite, mark a page finished, change the starter colors or view the credit. After closing a page, **About this page** shows whether the last session used Metal or the software fallback.
 - **Favorites** supports search, filtering and sorting by pin date or title. **Studio** groups saved work by progress or collection. Editing a finished page returns it to In progress.
-- Use the **Settings** gear at the top right to choose System, Light, Dark or Pastel for free. You can also choose Paper or Fixed as the opening mode, toggle gesture tips and haptics, and select a starting palette. Appearances change the interface and drawing desk. Printed lines and pigments retain their colors.
+- The **Settings** gear stays at the upper right as you scroll in Library, Favorites, Studio and Search. Use it to choose System, Light, Dark or Pastel for free. You can also choose Paper or Fixed as the opening mode, toggle gesture tips and haptics, and select a starting palette. Appearances change the interface and drawing desk. Printed lines and pigments retain their colors.
 - A fresh book includes four starter examples and four favorites. **In progress** starts with your first edit and keeps pages with saved Redo history. Untouched examples remain available in Library and under **Unstarted** when favorited. **Hide starter colors** keeps your strokes and eraser marks. Moonlit Story has an example cover and opens as line art.
 
 ## Color and move the paper

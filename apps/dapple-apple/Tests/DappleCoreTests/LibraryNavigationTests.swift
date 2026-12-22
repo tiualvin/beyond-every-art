@@ -165,7 +165,8 @@ final class LibraryNavigationTests: XCTestCase {
             XCTAssertEqual(phone.dockBottom, CGFloat(expected))
             XCTAssertEqual(phone.dockWidth, 343)
             XCTAssertEqual(phone.dockHeight, 56)
-            XCTAssertEqual(phone.landingHeight + 8 + phone.dockHeight + phone.dockBottom, 734 + CGFloat(inset))
+            let header = GalleryLayout.headerTop + GalleryLayout.headerHeight
+            XCTAssertEqual(phone.landingHeight + header + phone.dockHeight + phone.dockBottom, 734 + CGFloat(inset))
         }
         let pad = GalleryLayout(
             viewport: CGSize(width: 1194, height: 790), tab: .library, accessibility: false,
@@ -192,6 +193,80 @@ final class LibraryNavigationTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testHeaderPositionIsIndependentOfTabGridAndAvailableHeight() {
+        for width: CGFloat in [320, 375, 393, 430, 550, 700, 820, 1194, 1366] {
+            let margin: CGFloat = width >= 700 ? 30 : 16
+            for height: CGFloat in [285, 730, 1024] {
+                for tab in GalleryTab.allCases {
+                    for large in [false, true] {
+                        let layout = GalleryLayout(
+                            viewport: CGSize(width: width, height: height), tab: tab, accessibility: large,
+                            largeType: large, bottomSafeArea: 34)
+                        XCTAssertEqual((width - layout.headerWidth) / 2, margin)
+                        XCTAssertGreaterThanOrEqual(layout.headerWidth, layout.width)
+                        XCTAssertGreaterThanOrEqual(GalleryLayout.headerHeight, 44)
+                    }
+                }
+            }
+        }
+    }
+
+    func testFilterToggleRemembersBothRowsAndPreservesSearchScope() {
+        for subject in GalleryTab.library.filters {
+            for level in PageFilter.levels {
+                var browsing = GallerySelection(filter: subject, query: "cat")
+                browsing.toggleLevels()
+                XCTAssertEqual(browsing.filter, .allLevels)
+                XCTAssertEqual(browsing.choices, PageFilter.levels)
+                browsing.filter = level
+                browsing.toggleLevels()
+                XCTAssertEqual(browsing.choices, GalleryTab.library.filters)
+                XCTAssertEqual(browsing.filter, subject)
+                XCTAssertEqual(browsing.query, "cat")
+                var search = browsing
+                search.toggleLevels()
+                XCTAssertEqual(search.filter, level)
+                search.resetSearch()
+                search.toggleLevels()
+                XCTAssertTrue(search.isHome)
+                XCTAssertEqual(browsing.filter, subject)
+                XCTAssertEqual(browsing.query, "cat")
+                browsing.toggleLevels()
+                XCTAssertEqual(browsing.filter, level)
+            }
+        }
+    }
+
+    func testThemesTileAlsoRemembersDifficultyWhenReturningToSubjects() {
+        var selection = GallerySelection(filter: .hard)
+        selection.chooseSubject(.animals)
+        XCTAssertEqual(selection.filter, .animals)
+        selection.toggleLevels()
+        XCTAssertEqual(selection.filter, .hard)
+        selection.chooseSubject(.finished)
+        XCTAssertEqual(selection.filter, .hard)
+        selection.toggleLevels()
+        XCTAssertEqual(selection.filter, .animals)
+    }
+
+    func testChangingTabsDropsPreviousLibraryMode() {
+        var selection = GallerySelection(filter: .cozy)
+        selection.toggleLevels()
+        selection.filter = .hard
+        for tab in [GalleryTab.studio, .favorites] {
+            selection.select(tab)
+            let before = selection
+            selection.toggleLevels()
+            XCTAssertEqual(selection, before)
+        }
+        selection.select(.library)
+        XCTAssertEqual(selection, GallerySelection())
+        selection.toggleLevels()
+        XCTAssertEqual(selection.filter, .allLevels)
+        selection.toggleLevels()
+        XCTAssertTrue(selection.isHome)
     }
 
     func testSettingsFromTheOnePageBuildKeepTheirInkAndNewDefaults() throws {

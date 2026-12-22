@@ -50,7 +50,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
         testCoverSearchAndEmptyStudioRoutes testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
         testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
-        testGalleryDockSelectionAndReselection testSettingsFixedModePaletteAndLandscape \
+        testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \
         testFirstStrokeThroughTrayKeepsOriginalContactPressureRegionAndPose \

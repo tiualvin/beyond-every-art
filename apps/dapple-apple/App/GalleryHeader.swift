@@ -1,25 +1,22 @@
 import SwiftUI
 
 struct GalleryHeader: View {
-    let tab: GalleryTab
+    @Binding var selection: GallerySelection
     let count: Int
-    let settings: () -> Void
+    let searching: Bool
+    let busy: Bool
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.verticalSizeClass) private var vertical
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(tab.rawValue)
-                .font(.system(.largeTitle, design: .serif, weight: .bold))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("gallery-heading")
-            Spacer(minLength: 0)
-            if count > 0 && tab != .library && type < .xxLarge {
-                Text(count == 1 ? "1 drawing" : "\(count) drawings")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("drawing-count")
+        HStack(alignment: .top, spacing: 8) {
+            if searching {
+                GallerySearchBar(query: $selection.query, busy: busy) { dismiss() }
+            } else {
+                title
             }
-            Button(action: settings) {
+            NavigationLink(value: GalleryDestination.settings) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 21, weight: .medium))
                     .frame(width: 44, height: 44)
@@ -30,21 +27,52 @@ struct GalleryHeader: View {
             .accessibilityLabel("Settings")
             .accessibilityIdentifier("open-settings")
             .accessibilityShowsLargeContentViewer { Label("Settings", systemImage: "gearshape") }
+            .frame(height: GalleryLayout.headerHeight)
         }
-        .frame(minHeight: 46)
+    }
+
+    private var title: some View {
+        let compact = vertical == .compact || type.isAccessibilitySize
+        return HStack(spacing: 10) {
+            Text(selection.tab.rawValue)
+                .font(.system(compact ? .title2 : .largeTitle, design: .serif, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("gallery-heading")
+            Spacer(minLength: 0)
+            if count > 0 && selection.tab != .library && type < .xxLarge {
+                Text(count == 1 ? "1 drawing" : "\(count) drawings")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("drawing-count")
+            }
+        }
+        .frame(minHeight: GalleryLayout.headerHeight)
     }
 }
 
-struct GallerySearchBar: View {
+private struct GallerySearchBar: View {
     @Binding var query: String
     let busy: Bool
     let close: () -> Void
     @FocusState private var focused: Bool
+    @State private var hasFocused = false
     @Environment(\.dappleTheme) private var theme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack(spacing: 8) {
+            Button {
+                focused = false
+                close()
+            } label: {
+                Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .background(theme.panel, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressFeedback())
+            .accessibilityLabel("Close search")
+            .accessibilityIdentifier("close-search")
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
                 TextField("Search drawings", text: $query)
@@ -71,7 +99,7 @@ struct GallerySearchBar: View {
             }
             .padding(.leading, 14)
             .padding(.trailing, query.isEmpty ? 12 : 0)
-            .frame(maxWidth: .infinity, minHeight: 46)
+            .frame(maxWidth: .infinity, minHeight: GalleryLayout.headerHeight)
             .background(theme.panel, in: Capsule())
             .overlay {
                 if contrast == .increased {
@@ -79,20 +107,14 @@ struct GallerySearchBar: View {
                         .allowsHitTesting(false)
                 }
             }
-            Button {
-                focused = false
-                close()
-            } label: {
-                Image(systemName: "xmark").font(.system(size: 17, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .background(theme.panel, in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PressFeedback())
-            .accessibilityLabel("Close search")
-            .accessibilityIdentifier("close-search")
+
         }
-        .onAppear { focused = true }
+        .onAppear {
+            guard !hasFocused else { return }
+            hasFocused = true
+            focused = true
+        }
+        .onDisappear { focused = false }
         .onChange(of: busy) { _, working in
             if working { focused = false }
         }
@@ -106,63 +128,97 @@ struct GalleryFilters: View {
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            if selection.tab == .library || searching {
+        if selection.tab == .library {
+            // The mode switch stays reachable even when the subject names
+            // need to scroll. Remove the decorative symbol before any text.
+            ViewThatFits(in: .horizontal) {
+                libraryRow(symbol: true)
+                libraryRow(symbol: false)
+                HStack(spacing: 8) {
+                    scrollingChoices
+                    modeSwitch(symbol: false)
+                }
+            }
+        } else if searching {
+            VStack(alignment: .leading, spacing: 1) {
                 let header =
                     type.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                     : AnyLayout(HStackLayout(spacing: 8))
                 header {
-                    Text(searching ? "Results" : "Explore")
+                    Text("Results")
                         .font(.system(.title2, design: .serif, weight: .bold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
-                    if selection.tab == .library { levels } else { sort }
+                    sort
                 }
-            }
-            if selection.tab != .library && !searching {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) {
-                        FilterRow(selection: $selection, spacing: 4)
-                        sort.fixedSize()
-                    }
-                    VStack(alignment: .trailing, spacing: 0) {
-                        sort
-                        row
-                    }
-                }
-            } else {
                 row
             }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    FilterRow(selection: $selection, spacing: 4)
+                    sort.fixedSize()
+                }
+                VStack(alignment: .trailing, spacing: 0) {
+                    sort
+                    row
+                }
+            }
+        }
+    }
+
+    private func libraryRow(symbol: Bool) -> some View {
+        HStack(spacing: 8) {
+            FilterRow(selection: $selection, spacing: 4)
+            modeSwitch(symbol: symbol)
         }
     }
 
     private var row: some View {
         ViewThatFits(in: .horizontal) {
             FilterRow(selection: $selection, spacing: 4)
+            scrollingChoices
+        }
+    }
+
+    private var scrollingChoices: some View {
+        ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 FilterRow(selection: $selection, spacing: 14)
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .onChange(of: selection.filter, initial: true) { _, filter in
+                proxy.scrollTo(filter, anchor: .center)
+            }
         }
     }
 
-    private var levels: some View {
-        let active = selection.byLevel
-        return Button {
-            selection.filter = active ? .all : .allLevels
-        } label: {
-            Label("Levels", systemImage: active ? "checkmark" : "chart.bar")
+    private func modeSwitch(symbol: Bool) -> some View {
+        let levels = selection.byLevel
+        return HStack(spacing: 8) {
+            Divider().frame(height: 18).accessibilityHidden(true)
+            Button {
+                selection.toggleLevels()
+            } label: {
+                HStack(spacing: 5) {
+                    if symbol {
+                        Image(systemName: levels ? "square.grid.2x2" : "chart.bar.fill")
+                    }
+                    Text(levels ? "Themes" : "Levels")
+                }
                 .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
                 .foregroundStyle(theme.accent)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
+            }
+            .buttonStyle(PressFeedback())
+            .accessibilityLabel(levels ? "Show themes" : "Show levels")
+            .accessibilityHint(levels ? "Browse by subject." : "Browse by Easy, Medium or Hard difficulty.")
+            .accessibilityIdentifier("levels")
         }
-        .buttonStyle(PressFeedback())
-        .accessibilityLabel(active ? "Show subjects" : "Show Easy, Medium and Hard levels")
-        .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityIdentifier("levels")
+        .fixedSize()
     }
 
     private var sort: some View {
@@ -215,6 +271,7 @@ private struct FilterRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressFeedback())
+                .id(filter)
                 .accessibilityAddTraits(active ? .isSelected : [])
                 .accessibilityIdentifier(
                     "filter-" + filter.rawValue.lowercased().replacingOccurrences(of: " ", with: "-"))
