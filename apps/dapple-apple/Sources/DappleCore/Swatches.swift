@@ -1,5 +1,34 @@
 import Foundation
 
+enum PigmentContrast {
+    static func luminance(_ color: UInt32) -> Double {
+        func linear(_ bits: UInt32) -> Double {
+            let s = Double(bits & 255) / 255
+            return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(color >> 16) + 0.7152 * linear(color >> 8) + 0.0722 * linear(color)
+    }
+
+    /// Pick the more legible checkmark independently of the current chrome.
+    static func prefersBlack(on color: UInt32) -> Bool {
+        let lightness = luminance(color) + 0.05
+        return lightness / 0.05 >= 1.05 / lightness
+    }
+}
+
+struct SwatchLayout {
+    let columns: Int
+    let cell: CGFloat
+
+    init(width: CGFloat) {
+        let available = max(0, width - 12)
+        // On a short phone the eighth slot belongs to Mix, even with seven
+        // colors. Never shrink the seven buttons to fit on a single row.
+        columns = available >= 7 * 44 ? 7 : 4
+        cell = min(58, max(44, floor(available / CGFloat(columns))))
+    }
+}
+
 enum SwatchName {
     static let names = [
         ["Berry", "Coral", "Apricot", "Honey", "Sage", "Sky blue", "Lilac"],
@@ -38,6 +67,25 @@ struct Mixer {
         } else {
             hue = ((r - g) / delta + 4) / 6
         }
+    }
+
+    /// Clockwise from three o'clock, matching the angular gradient. Remember
+    /// the last hue at the neutral center, where direction is undefined.
+    mutating func pick(offset: CGPoint, radius: CGFloat) {
+        guard radius.isFinite, radius > 0, offset.x.isFinite, offset.y.isFinite else { return }
+        let x = Double(offset.x), y = Double(offset.y)
+        let length = hypot(x, y)
+        saturation = min(1, length / Double(radius))
+        guard length > 0 else { return }
+        let angle = atan2(y, x) / (2 * Double.pi)
+        hue = angle < 0 ? angle + 1 : angle
+    }
+
+    func offset(radius: CGFloat) -> CGPoint {
+        let angle = 2 * Double.pi * hue
+        return CGPoint(
+            x: radius * CGFloat(cos(angle) * saturation),
+            y: radius * CGFloat(sin(angle) * saturation))
     }
 
     var color: UInt32 {

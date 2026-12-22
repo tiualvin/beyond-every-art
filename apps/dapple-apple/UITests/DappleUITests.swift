@@ -348,6 +348,41 @@ final class DappleUITests: XCTestCase {
         }
     }
 
+    func testMixColorAndResume() throws {
+        app.launch()
+        tap("open-bakery")
+        tap("color")
+        tap("swatch-7A243D")
+        tap("close-tray")
+        tap("color")
+        if item("recent-palette").exists {
+            tap("recent-palette")
+            XCTAssertTrue(find("swatch-7A243D").isSelected)
+        }
+        tap("mix")
+        let wheel = find("color-wheel")
+        XCTAssertGreaterThanOrEqual(wheel.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(wheel.frame.height, 44)
+        let center = wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let target = wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.68))
+        center.press(forDuration: 0.08, thenDragTo: target)
+        let readout = try XCTUnwrap(find("palette-menu").value as? String)
+        XCTAssertTrue(readout.contains("#"))
+        XCTAssertFalse(readout.contains("#7A243D"))
+        record("Custom color")
+        tap("close-tray")
+        let chosen = try XCTUnwrap(find("color").value as? String)
+        XCTAssertTrue(readout.hasSuffix(chosen))
+        XCTAssertFalse(find("undo").isEnabled)
+        tap("close-editor")
+        XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
+        app.terminate()
+        app.launch()
+        tap("open-bakery")
+        XCTAssertEqual(find("color").value as? String, chosen)
+        XCTAssertFalse(find("undo").isEnabled)
+    }
+
     func testDragFromAdjustAndColorDismissesAndDrawsOnce() throws {
         app.launch()
         tap("open-bakery")

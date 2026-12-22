@@ -84,6 +84,53 @@ final class MediaTests: XCTestCase {
         XCTAssertEqual(kit.recent, [5, 9, 8, 7, 6, 4, 3])
     }
 
+    func testWheelCursorAndTouchAgreeAcrossPalettesAndSizes() {
+        for radius: CGFloat in [22, 46.5, 68] {
+            for color in Palette.all.flatMap(\.colors) + [0, 0xFFFFFF, 0x777777, 0xFF0000, 0x00FFFF] {
+                let original = Mixer(color)
+                let point = original.offset(radius: radius)
+                XCTAssertLessThanOrEqual(hypot(point.x, point.y), radius + 0.00001)
+                var picked = Mixer(0x123456)
+                picked.brightness = original.brightness
+                picked.pick(offset: point, radius: radius)
+                XCTAssertEqual(picked.color, color)
+            }
+        }
+    }
+
+    func testNeutralCenterRetainsHueAndOutOfBoundsDragClampsToWheel() {
+        var picked = Mixer(0x00FF00)
+        let hue = picked.hue
+        picked.pick(offset: .zero, radius: 55)
+        XCTAssertEqual(picked.hue, hue)
+        XCTAssertEqual(picked.color, 0xFFFFFF)
+        picked.pick(offset: CGPoint(x: 0, y: -300), radius: 55)
+        XCTAssertEqual(picked.saturation, 1)
+        XCTAssertEqual(picked.hue, 0.75)
+        XCTAssertEqual(picked.offset(radius: 55).y, -55, accuracy: 0.0001)
+        let unchanged = picked.color
+        picked.pick(offset: .zero, radius: 0)
+        picked.pick(offset: CGPoint(x: CGFloat.nan, y: 12), radius: 55)
+        XCTAssertEqual(picked.color, unchanged)
+        picked.brightness = 0
+        XCTAssertEqual(picked.color, 0)
+    }
+
+    func testSwatchContrastAndTouchTargetsThroughWrapBoundary() {
+        let grays = (0...255).map { UInt32($0) * 0x010101 }
+        for color in Palette.all.flatMap(\.colors) + grays {
+            let luminance = PigmentContrast.luminance(color) + 0.05
+            let ratio = PigmentContrast.prefersBlack(on: color) ? luminance / 0.05 : 1.05 / luminance
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, SwatchName.hex(color))
+        }
+        for width: CGFloat in [264, 304, 319, 320, 366, 476] {
+            let layout = SwatchLayout(width: width)
+            XCTAssertEqual(layout.columns, width < 320 ? 4 : 7)
+            XCTAssertGreaterThanOrEqual(layout.cell, 44)
+            XCTAssertLessThanOrEqual(layout.cell * CGFloat(layout.columns) + 12, width)
+        }
+    }
+
     func testDeterministicRapidStrokesAndReplayAfterPressureChanges() throws {
         let guide = RegionGuide(previewWidth: 200, height: 200, scale: 2)
         let page = try Painting(guide: guide, cacheLimit: 512 * 1024)

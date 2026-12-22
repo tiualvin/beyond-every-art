@@ -46,12 +46,7 @@ enum BrushPreview {
     /// Contrast the sample against a neutral surface while retaining the
     /// exact selected pigment and opacity. In particular, white stays visible.
     static func darkBackground(color: UInt32, darkChrome: Bool) -> Bool {
-        func linear(_ bits: UInt32) -> Double {
-            let s = Double(bits & 255) / 255
-            return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
-        }
-        let luma = 0.2126 * linear(color >> 16) + 0.7152 * linear(color >> 8) + 0.0722 * linear(color)
-        return luma > (darkChrome ? 0.19 : 0.48)
+        PigmentContrast.luminance(color) > (darkChrome ? 0.19 : 0.48)
     }
 
     static func image(brush: Brush, kit: BrushKit) throws -> Data {

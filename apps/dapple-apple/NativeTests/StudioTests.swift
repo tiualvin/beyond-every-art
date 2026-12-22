@@ -218,6 +218,49 @@ final class StudioTests: XCTestCase {
     }
 
     @MainActor
+    func testWheelPreviewCommitsOnceBeforeDrawingSuspendingOrClosing() async throws {
+        let studio = try launch()
+        studio.open()
+        studio.showColors()
+        let original = studio.kit
+        for color: UInt32 in 0..<120 { studio.previewColor(color) }
+        XCTAssertEqual(studio.displayedColor, 119)
+        XCTAssertEqual(studio.kit, original)
+        XCTAssertFalse(studio.saving)
+        XCTAssertFalse(studio.canUndo)
+        studio.previewColor(0x397898)
+        studio.commitColorPreview()
+        studio.commitColorPreview()
+        XCTAssertEqual(studio.kit.color, 0x397898)
+        XCTAssertTrue(studio.kit.recent.isEmpty)
+        studio.previewColor(0x3F2C43)
+        studio.suspend()
+        for _ in 0..<500 {
+            if !studio.saving { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertFalse(studio.saving)
+        XCTAssertEqual(try launch().kit.color, 0x3F2C43)
+        XCTAssertFalse(studio.started)
+
+        // Touching the page with the other hand can precede .onEnded.
+        studio.previewColor(0xD06047)
+        try draw(studio)
+        XCTAssertEqual(studio.painting.document.strokes.last?.style.color, 0xD06047)
+        XCTAssertEqual(studio.kit.recent.first, 0xD06047)
+        studio.previewColor(0xFFFFFF)
+        XCTAssertEqual(studio.displayedColor, 0xD06047, "A late wheel sample overwrote the stroke color")
+        studio.showColors()
+        studio.previewColor(0x443366)
+        studio.close()
+        try await settle(studio)
+        let reopened = try launch()
+        XCTAssertEqual(reopened.kit.color, 0x443366)
+        XCTAssertEqual(reopened.kit.recent, [0x443366, 0xD06047])
+        XCTAssertEqual(reopened.painting.document.strokes.count, 1)
+    }
+
+    @MainActor
     func testChoosingColorFromEveryToolReturnsToBrush() async throws {
         let studio = try launch()
         studio.open()
