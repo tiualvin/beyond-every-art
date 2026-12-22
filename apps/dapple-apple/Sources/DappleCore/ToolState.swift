@@ -1,7 +1,7 @@
 import Foundation
 
 enum Tool: String, CaseIterable { case brush = "Brush", move = "Move", erase = "Erase" }
-enum Tray: Equatable { case brushes, adjust, move, color }
+enum Tray: Hashable { case brushes, adjust, move, color }
 enum Activation { case tap, hold, options }
 enum PaperCommand { case fit, fill, straighten, zoomIn, zoomOut, rotateLeft, rotateRight }
 
@@ -21,10 +21,16 @@ struct ToolState: Equatable {
         return activation == .hold && tray != nil
     }
 
-    mutating func colors() { if !hidden && tray == nil { tray = .color } }
+    mutating func colors() {
+        if !hidden && (tray == nil || tray == .brushes) { tray = .color }
+    }
 
     mutating func adjust() { if tray == .brushes { tray = .adjust } }
-    mutating func brushes() { if tray == .adjust { tray = .brushes } }
+    mutating func brushes() {
+        guard tray == .adjust || tray == .color else { return }
+        selected = .brush
+        tray = .brushes
+    }
     mutating func close() {
         if tray == .color { selected = .brush }
         tray = nil

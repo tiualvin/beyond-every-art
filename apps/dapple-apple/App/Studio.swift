@@ -67,6 +67,7 @@ final class Studio {
     private(set) var started: Bool
     private(set) var starter: Bool
     private(set) var kit: BrushKit
+    let brushSamples = BrushPreview.Samples()
     private(set) var tools = ToolState()
     private(set) var editing = false
     private(set) var busy = false {
@@ -335,10 +336,18 @@ final class Studio {
         tools.colors()
     }
 
-    func showBrushes() { tools.brushes() }
+    func showBrushes() {
+        rememberColorIfNeeded()
+        tools.brushes()
+    }
     func showAdjust() { tools.adjust() }
-    func dismissTray() {
+
+    private func rememberColorIfNeeded() {
         if tools.tray == .color { editKit { $0.remember($0.color) } }
+    }
+
+    func dismissTray() {
+        rememberColorIfNeeded()
         tools.close()
     }
 

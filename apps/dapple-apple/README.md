@@ -38,7 +38,7 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 ## Color and move the paper
 
-- Tap Brush or Move to select it. Tap it again, hold it or use the named VoiceOver action for options. A hold gives one light haptic when enabled. The five stroke previews stay open when switching brushes. Adjust remembers size and opacity for each brush.
+- Tap Brush or Move to select it. Tap it again, hold it or use the named VoiceOver action for options. A hold gives one light haptic when enabled. The five stroke previews stay open when switching brushes. Wide landscape iPads show a list with each brush’s saved size. Tap the swatch under the previews to choose a color and the brush icon to return. Adjust remembers size and opacity for each brush.
 - Pressure and **Stay inside the lines** apply across brushes. Start inside a shape, draw across its edge and lift before starting another. A contact on a printed line is ignored with clipping enabled. The eraser preserves printed contours.
 - The color swatch opens palettes, recent colors and a mixer. Tap outside the tray to dismiss it without painting. Drag on exposed paper with Brushes, Adjust or Colors open to draw from your first touch. Undo and Redo stay in their own bubble while using tools.
 - In Paper mode, pan, pinch and turn with two fingers. Select Move to drag with one. A remaining finger can pan after a pinch. Fixed locks the current position. **Fit** leaves room for the open tray so switching tools keeps the sheet still.

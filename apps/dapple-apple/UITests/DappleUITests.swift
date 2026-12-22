@@ -310,6 +310,44 @@ final class DappleUITests: XCTestCase {
         }
     }
 
+    func testAnchoredBrushStripColorShortcutAndHistory() {
+        app.launch()
+        tap("open-bakery")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let history = find("undo").frame
+            let redo = find("redo").frame
+            let initial = find("tool-brush").frame
+            tap("tool-brush")
+            let previews = ["pencil", "ink", "marker", "pastel", "wash"].map { find("brush-" + $0) }
+            for (index, brush) in previews.enumerated() {
+                XCTAssertTrue(brush.isHittable)
+                XCTAssertGreaterThanOrEqual(brush.frame.height, 44)
+                XCTAssertGreaterThanOrEqual(brush.frame.width, 44)
+                XCTAssertLessThan(brush.frame.maxY, initial.minY)
+                for other in previews.dropFirst(index + 1) {
+                    XCTAssertTrue(brush.frame.intersection(other.frame).isEmpty)
+                }
+            }
+            if orientation.isLandscape && app.frame.width >= 1000 && app.frame.height >= 650 {
+                XCTAssertGreaterThan(previews[4].frame.minY, previews[0].frame.maxY)
+            } else if !orientation.isLandscape || app.frame.width < 900 {
+                XCTAssertEqual(previews[0].frame.midY, previews[4].frame.midY, accuracy: 1)
+            }
+            tap("brush-wash")
+            tap("brush-color")
+            tap("swatch-7A243D")
+            tap("brushes")
+            XCTAssertTrue(find("brush-wash").isSelected)
+            XCTAssertEqual(find("undo").frame, history)
+            XCTAssertEqual(find("redo").frame, redo)
+            XCTAssertFalse(item("undo").isEnabled)
+            record("Anchored brushes \(orientation.rawValue)")
+            tap("close-tray")
+            XCTAssertEqual(find("tool-brush").frame, initial)
+        }
+    }
+
     func testDragFromAdjustAndColorDismissesAndDrawsOnce() throws {
         app.launch()
         tap("open-bakery")

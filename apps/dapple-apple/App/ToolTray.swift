@@ -1,142 +1,176 @@
 import SwiftUI
 import UIKit
 
-/// A continuous upper tray with a cutout for the separate history capsule.
-private struct TrayOutline: Shape {
-    let toolsWidth: CGFloat
-    let contentHeight: CGFloat
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height, r: CGFloat = 22
-        if w - toolsWidth < r * 2 {
-            return Path(roundedRect: rect, cornerRadius: r)
-        }
-        let cut = contentHeight, x = toolsWidth
-        var p = Path()
-        p.move(to: CGPoint(x: r, y: 0))
-        p.addLine(to: CGPoint(x: w - r, y: 0))
-        p.addQuadCurve(to: CGPoint(x: w, y: r), control: CGPoint(x: w, y: 0))
-        p.addLine(to: CGPoint(x: w, y: cut - r))
-        p.addQuadCurve(to: CGPoint(x: w - r, y: cut), control: CGPoint(x: w, y: cut))
-        p.addLine(to: CGPoint(x: x + r, y: cut))
-        p.addQuadCurve(to: CGPoint(x: x, y: cut + r), control: CGPoint(x: x, y: cut))
-        p.addLine(to: CGPoint(x: x, y: h - r))
-        p.addQuadCurve(to: CGPoint(x: x - r, y: h), control: CGPoint(x: x, y: h))
-        p.addLine(to: CGPoint(x: r, y: h))
-        p.addQuadCurve(to: CGPoint(x: 0, y: h - r), control: CGPoint(x: 0, y: h))
-        p.addLine(to: CGPoint(x: 0, y: r))
-        p.addQuadCurve(to: CGPoint(x: r, y: 0), control: .zero)
-        p.closeSubpath()
-        return p
-    }
-}
-
-struct ToolTray: View {
+/// Keep one glass capsule under the quick tools and every contextual footer.
+/// Only the panel above it changes size. History is a separate editor sibling.
+struct ToolTray<QuickTools: View>: View {
     let studio: Studio
     let layout: EditorLayout
-    let tray: Tray
+    let tray: Tray?
     let focus: EditorFocusBinding
+    @ViewBuilder let quickTools: () -> QuickTools
     @State private var colorMode = ColorMode.palette
+    @Namespace private var selection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .caption) private var itemWidth: CGFloat = 62
 
-    private var width: CGFloat { layout.tray.width }
-    private var height: CGFloat { layout.contentHeight }
     private var kit: BrushKit { studio.kit }
     private var namesFit: Bool { !layout.largeText && layout.quickTools.width >= 195 }
+    private var swap: AnyTransition { reduceMotion ? .identity : .opacity }
 
     var body: some View {
-        let outline = TrayOutline(toolsWidth: layout.quickTools.width, contentHeight: height)
-        VStack(alignment: .leading, spacing: 0) {
-            Group {
-                switch tray {
-                case .brushes: choices
-                case .move: movement
-                case .adjust: AdjustTray(studio: studio, layout: layout, focus: focus)
-                case .color: ColorTray(studio: studio, layout: layout, mode: $colorMode)
+        let row = layout.quickTools
+        ZStack(alignment: .topLeading) {
+            if let tray {
+                let rect = layout.panel(for: tray)
+                let shape = RoundedRectangle(cornerRadius: layout.showsBrushList ? 28 : 24, style: .continuous)
+                ZStack {
+                    panel(tray, rect: rect)
+                        .id(tray)
+                        .transition(swap)
+                }
+                .frame(width: rect.width, height: rect.height)
+                .clipShape(shape)
+                .controlSurface(shape)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .contain)
+                .position(x: rect.midX, y: rect.midY)
+                .transition(reduceMotion ? AnyTransition.identity : .opacity.combined(with: .offset(y: 7)))
+            }
+            ZStack {
+                if let tray {
+                    footer(tray).id(tray).transition(swap)
+                } else {
+                    quickTools().transition(swap)
                 }
             }
-            .frame(width: width, height: height)
-            .clipped()
-            Spacer(minLength: 0)
-            footer
-                .frame(width: layout.quickTools.width, height: layout.quickTools.height)
-                .overlay(alignment: .top) {
-                    Divider().padding(.horizontal, 13)
-                }
+            .frame(width: row.width, height: row.height)
+            .controlSurface(Capsule())
+            .position(x: row.midX, y: row.midY)
         }
-        .frame(width: width, height: layout.tray.height, alignment: .topLeading)
-        .controlSurface(outline)
-        .contentShape(outline)
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(.escape) { studio.dismissTray() }
+        .frame(width: layout.frame.width, height: layout.frame.height)
+        .animation(reduceMotion ? nil : GleamMotion.disclosure, value: tray)
+        .onChange(of: tray) { _, next in
+            if next != .color { colorMode = .palette }
+        }
     }
 
     @ViewBuilder
-    private func row<Content: View>(@ViewBuilder content: (CGFloat) -> Content) -> some View {
-        if layout.largeText {
+    private func panel(_ tray: Tray, rect: CGRect) -> some View {
+        switch tray {
+        case .brushes:
+            brushChoices(rect)
+                .animation(reduceMotion ? nil : GleamMotion.selection, value: kit.brush)
+                .sensoryFeedback(.selection, trigger: kit.brush) { old, new in
+                    old != new && kit.haptics
+                }
+        case .move:
+            movement(rect)
+        case .adjust:
+            AdjustTray(studio: studio, layout: layout, focus: focus)
+        case .color:
+            ColorTray(studio: studio, layout: layout, mode: $colorMode)
+        }
+    }
+
+    @ViewBuilder
+    private func strip<Content: View>(_ rect: CGRect, @ViewBuilder content: (CGFloat) -> Content) -> some View {
+        let cell = max(44, (rect.width - 12) / 5)
+        if layout.largeText || rect.width < 5 * 44 + 12 {
             ScrollView(.horizontal) {
-                HStack(spacing: 0) { content(max(itemWidth, (width - 12) / 5)) }
+                HStack(spacing: 0) { content(max(itemWidth, cell)) }
                     .padding(.horizontal, 6)
             }
             .scrollBounceBehavior(.basedOnSize)
         } else {
-            HStack(spacing: 0) { content((width - 12) / 5) }.padding(.horizontal, 6)
+            HStack(spacing: 0) { content(cell) }.padding(.horizontal, 6)
         }
     }
 
-    private var choices: some View {
-        row { cell in
-            ForEach(Brush.allCases) { brush in
-                let selected = kit.brush == brush
-                Button {
-                    studio.editKit { $0.brush = brush }
-                    if UIAccessibility.isVoiceOverRunning {
-                        UIAccessibility.post(notification: .announcement, argument: brush.rawValue)
-                    }
-                } label: {
-                    VStack(spacing: 4) {
-                        StrokeSample(kit: kit, brush: brush)
-                            .frame(width: min(cell - 8, 68), height: min(height * 0.42, 39))
-                        Text(brush.rawValue)
-                            .font(.caption.weight(selected ? .bold : .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.86)
-                    }
-                    .frame(width: cell - 4, height: height - 14)
-                    .background {
-                        if selected {
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .fill(Color.primary.opacity(0.07))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .stroke(Color.primary, lineWidth: 1.4))
-                        }
-                    }
-                    .frame(width: cell, height: height)
-                    .contentShape(Rectangle())
+    @ViewBuilder
+    private func brushChoices(_ rect: CGRect) -> some View {
+        if layout.showsBrushList {
+            VStack(spacing: 0) {
+                ForEach(Brush.allCases) { brush in
+                    brushButton(brush, width: rect.width - 24, height: 60, expanded: true)
                 }
-                .accessibilityLabel(brush.rawValue)
-                .accessibilityIdentifier("brush-" + brush.rawValue.lowercased())
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityFocused(focus, equals: .preview(brush))
+            }
+            .padding(12)
+        } else {
+            strip(rect) { cell in
+                ForEach(Brush.allCases) { brush in
+                    brushButton(brush, width: cell, height: rect.height, expanded: false)
+                }
             }
         }
     }
 
-    private var movement: some View {
-        row { cell in
-            moveButton(.straighten, "scope", "Center", "Center and straighten", cell)
+    private func brushButton(_ brush: Brush, width: CGFloat, height: CGFloat, expanded: Bool) -> some View {
+        let selected = kit.brush == brush
+        let size = kit[brush].size
+        return Button {
+            guard !selected else { return }
+            studio.editKit { $0.brush = brush }
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: brush.rawValue)
+            }
+        } label: {
+            Group {
+                if expanded {
+                    HStack(spacing: 12) {
+                        StrokeSample(kit: kit, brush: brush, samples: studio.brushSamples)
+                            .frame(width: 80, height: 41)
+                        Text(brush.rawValue).font(.body.weight(selected ? .bold : .medium))
+                        Spacer(minLength: 0)
+                        Text("\(size) pt").monospacedDigit().font(.subheadline).foregroundStyle(.secondary)
+                        Image(systemName: "checkmark").font(.body.bold()).opacity(selected ? 1 : 0)
+                    }
+                    .padding(.horizontal, 14)
+                } else {
+                    VStack(spacing: 2) {
+                        StrokeSample(kit: kit, brush: brush, samples: studio.brushSamples)
+                            .frame(width: min(width - 8, 68), height: min(height * 0.43, 39))
+                        Text(brush.rawValue)
+                            .font(.caption.weight(selected ? .bold : .medium))
+                            .lineLimit(1).minimumScaleFactor(0.86)
+                    }
+                }
+            }
+            .frame(width: width, height: height)
+            .background {
+                if selected {
+                    let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    shape.fill(Color.primary.opacity(0.09))
+                        .overlay(shape.strokeBorder(Color.primary, lineWidth: 1.5))
+                        .matchedGeometryEffect(id: "brush", in: selection)
+                        .padding(.horizontal, 2).padding(.vertical, expanded ? 1 : 6)
+                        .transition(.identity)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(brush.rawValue)
+        .accessibilityValue("\(size) points, \(kit[brush].opacity)% opacity")
+        .accessibilityIdentifier("brush-" + brush.rawValue.lowercased())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityFocused(focus, equals: .preview(brush))
+    }
+
+    private func movement(_ rect: CGRect) -> some View {
+        strip(rect) { cell in
+            moveButton(.straighten, "scope", "Center", "Center and straighten", cell, rect.height)
                 .accessibilityFocused(focus, equals: .center)
-            moveButton(.rotateLeft, "rotate.left", "Left", "Rotate left", cell)
-            moveButton(.rotateRight, "rotate.right", "Right", "Rotate right", cell)
-            moveButton(.zoomOut, "minus.magnifyingglass", "Out", "Zoom out", cell)
-            moveButton(.zoomIn, "plus.magnifyingglass", "In", "Zoom in", cell)
+            moveButton(.rotateLeft, "rotate.left", "Left", "Rotate left", cell, rect.height)
+            moveButton(.rotateRight, "rotate.right", "Right", "Rotate right", cell, rect.height)
+            moveButton(.zoomOut, "minus.magnifyingglass", "Out", "Zoom out", cell, rect.height)
+            moveButton(.zoomIn, "plus.magnifyingglass", "In", "Zoom in", cell, rect.height)
         }
     }
 
     private func moveButton(
         _ command: PaperCommand, _ icon: String, _ name: String,
-        _ label: String, _ width: CGFloat
+        _ label: String, _ width: CGFloat, _ height: CGFloat
     ) -> some View {
         Button {
             studio.paper(command)
@@ -152,20 +186,22 @@ struct ToolTray: View {
         .accessibilityIdentifier(label.lowercased().replacingOccurrences(of: " ", with: "-"))
     }
 
-    private var footer: some View {
+    private func footer(_ tray: Tray) -> some View {
         HStack(spacing: 0) {
             switch tray {
             case .brushes:
-                if namesFit {
-                    VStack(spacing: 0) {
-                        Text("\(kit.settings.size) pt")
-                        Text("\(kit.settings.opacity)%")
-                    }
-                    .font(.caption.weight(.medium)).monospacedDigit()
-                    .frame(maxWidth: .infinity)
+                Button(action: studio.showColors) {
+                    PigmentChip(color: kit.color)
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Color")
+                .accessibilityValue(SwatchName.describe(kit.color))
+                .accessibilityIdentifier("brush-color")
+                Divider().frame(height: 23)
                 footerAction("Adjust", icon: "slider.horizontal.3", action: studio.showAdjust)
-                    .accessibilityValue(kit.brush.rawValue)
+                    .accessibilityValue(
+                        "\(kit.brush.rawValue), \(kit.settings.size) points, \(kit.settings.opacity)%")
             case .adjust:
                 footerAction("Brushes", icon: "paintbrush", action: studio.showBrushes)
                 footerAction("Reset", icon: "arrow.counterclockwise") {
@@ -177,29 +213,33 @@ struct ToolTray: View {
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity)
             case .color:
-                PaletteMenu(studio: studio, mode: $colorMode, large: layout.largeText)
-                    .accessibilityFocused(focus, equals: .palette)
+                Button(action: studio.showBrushes) {
+                    Image(systemName: "paintbrush").font(.system(size: 21, weight: .medium))
+                        .frame(width: 44, height: 48)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Brushes")
+                .accessibilityIdentifier("brushes")
+                Divider().frame(height: 23)
+                PaletteMenu(
+                    studio: studio, mode: $colorMode, large: layout.largeText || layout.quickTools.width < 220
+                )
+                .accessibilityFocused(focus, equals: .palette)
             }
             Button(action: studio.dismissTray) {
-                Group {
-                    if namesFit {
-                        Text("Close").font(.footnote.weight(.semibold))
-                    } else {
-                        Image(systemName: "xmark").font(.system(size: 19, weight: .semibold))
-                    }
-                }
-                .foregroundStyle(Color.desk(scheme))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Capsule().fill(Color.primary).padding(.vertical, 2))
-                .frame(width: namesFit ? 63 : 48)
-                .padding(.trailing, 6)
-                .contentShape(Rectangle())
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Color.desk(scheme))
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Color.primary))
+                    .frame(width: 46, height: 48)
+                    .contentShape(Rectangle())
             }
             .keyboardShortcut(.escape, modifiers: [])
             .accessibilityLabel("Close")
             .accessibilityIdentifier("close-tray")
         }
-        .padding(.leading, 6)
+        .padding(.horizontal, 5)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
     }
@@ -208,7 +248,12 @@ struct ToolTray: View {
         Button(action: action) {
             Group {
                 if namesFit {
-                    Text(name).font(.footnote.weight(.semibold))
+                    HStack(spacing: 5) {
+                        if name == "Adjust" {
+                            Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                        }
+                        Text(name).font(.footnote.weight(.semibold))
+                    }
                 } else {
                     Image(systemName: icon).font(.system(size: 21, weight: .medium))
                 }
@@ -221,9 +266,22 @@ struct ToolTray: View {
     }
 }
 
+struct PigmentChip: View {
+    let color: UInt32
+    var diameter: CGFloat = 26
+
+    var body: some View {
+        Circle().fill(Color(rgb: color))
+            .frame(width: diameter, height: diameter)
+            .padding(2)
+            .overlay(Circle().stroke(Color.primary, lineWidth: 1.4))
+    }
+}
+
 private struct StrokeSample: View {
     let kit: BrushKit
     let brush: Brush
+    let samples: BrushPreview.Samples
     @State private var image: CGImage?
     @Environment(\.colorScheme) private var scheme
 
@@ -241,13 +299,7 @@ private struct StrokeSample: View {
         )
         .accessibilityHidden(true)
         .task(id: BrushPreview.Key(brush: brush, kit: kit)) {
-            let brush = brush, kit = kit
-            if let data = try? await Task.detached(
-                priority: .userInitiated,
-                operation: {
-                    try BrushPreview.image(brush: brush, kit: kit)
-                }
-            ).value, !Task.isCancelled {
+            if let data = try? await samples.pixels(brush: brush, kit: kit), !Task.isCancelled {
                 image = ArtResources.image(
                     data, width: BrushPreview.width * BrushPreview.scale,
                     height: BrushPreview.height * BrushPreview.scale)

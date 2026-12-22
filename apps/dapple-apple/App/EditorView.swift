@@ -15,8 +15,9 @@ struct EditorView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var focus: EditorFocus?
     @State private var tipVisible = true
+    @Namespace private var selection
 
-    private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.16) }
+    private var motion: Animation? { reduceMotion ? nil : GleamMotion.selection }
 
     var body: some View {
         // Read the safe insets before extending the drawing plane underneath
@@ -45,7 +46,10 @@ struct EditorView: View {
             )
             .frame(width: layout.frame.width, height: layout.frame.height)
             .accessibilityHidden(studio.tools.tray != nil)
-            .transaction { $0.animation = nil }
+            .transaction {
+                $0.animation = nil
+                $0.disablesAnimations = true
+            }
 
             if tipVisible, studio.kit.tips, !layout.side, !layout.largeText, !studio.needsFit,
                 !studio.tools.hidden, studio.tools.tray == nil, !studio.hasSaveError
@@ -63,6 +67,8 @@ struct EditorView: View {
 
             controls(layout)
                 .controlGlassGroup()
+                .animation(motion, value: studio.tools.hidden)
+                .animation(motion, value: studio.needsFit)
         }
         .buttonStyle(PressFeedback())
         .foregroundStyle(.primary)
@@ -75,9 +81,6 @@ struct EditorView: View {
         .onChange(of: studio.tools) { _, _ in tipVisible = false }
         .onChange(of: studio.canUndo) { _, _ in tipVisible = false }
         .onChange(of: studio.needsFit) { _, changed in if changed { tipVisible = false } }
-        .animation(motion, value: studio.tools.tray)
-        .animation(motion, value: studio.tools.hidden)
-        .animation(motion, value: studio.needsFit)
         .onChange(of: studio.tools.hidden) { _, hidden in focus = hidden ? .show : .hide }
         .onChange(of: studio.tools.tray) { old, next in
             guard !studio.tools.hidden else { return }
@@ -119,18 +122,10 @@ struct EditorView: View {
                 .transition(.opacity)
             } else {
                 header(layout)
-                if let tray = studio.tools.tray {
-                    ToolTray(studio: studio, layout: layout, tray: tray, focus: $focus)
-                        .placed(in: layout.tray)
-                        .transition(
-                            reduceMotion
-                                ? .identity
-                                : .opacity.combined(with: .scale(scale: 0.97, anchor: .bottomLeading)))
-                } else {
+                ToolTray(studio: studio, layout: layout, tray: studio.tools.tray, focus: $focus) {
                     quickTools(layout)
-                        .placed(in: layout.quickTools)
-                        .transition(.opacity)
                 }
+                .transition(.opacity)
                 // A zero-opacity label can still contribute a glass silhouette.
                 // Remove the entire history surface when focusing on the page.
                 history(layout)
@@ -160,6 +155,7 @@ struct EditorView: View {
                 paperMode(locked: false)
                 paperMode(locked: true)
             }
+            .animation(motion, value: studio.tools.locked)
             .controlSurface(Capsule())
             .placed(in: layout.modes)
         }
@@ -212,7 +208,9 @@ struct EditorView: View {
                     if active {
                         Capsule().fill(Color.primary.opacity(0.13))
                             .overlay(Capsule().stroke(Color.primary.opacity(0.64), lineWidth: 1.3))
+                            .matchedGeometryEffect(id: "paper", in: selection)
                             .padding(4)
+                            .transition(.identity)
                     }
                 }
                 .contentShape(Rectangle())
@@ -226,15 +224,11 @@ struct EditorView: View {
         let cell = layout.quickTools.width / 4
         return HStack(spacing: 0) {
             ForEach(Tool.allCases, id: \.self) { tool in
-                QuickButton(studio: studio, tool: tool, focus: $focus)
+                QuickButton(studio: studio, tool: tool, focus: $focus, selection: selection)
                     .frame(width: cell)
             }
             Button(action: studio.showColors) {
-                Circle()
-                    .fill(Color(rgb: studio.kit.color))
-                    .frame(width: 26, height: 26)
-                    .padding(2)
-                    .overlay(Circle().stroke(Color.primary, lineWidth: 1.4))
+                PigmentChip(color: studio.kit.color)
                     .frame(width: cell, height: layout.quickTools.height)
                     .contentShape(Rectangle())
             }
@@ -243,7 +237,7 @@ struct EditorView: View {
             .accessibilityValue(SwatchName.describe(studio.kit.color))
             .accessibilityFocused($focus, equals: .swatch)
         }
-        .controlSurface(Capsule())
+        .animation(motion, value: studio.tools.selected)
     }
 
     private func history(_ layout: EditorLayout) -> some View {
@@ -278,6 +272,7 @@ private struct QuickButton: View {
     let studio: Studio
     let tool: Tool
     let focus: EditorFocusBinding
+    let selection: Namespace.ID
     @Environment(\.colorScheme) private var scheme
 
     private var chosen: Bool { studio.tools.selected == tool }
@@ -304,7 +299,10 @@ private struct QuickButton: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
                 if chosen {
-                    Capsule().fill(Color.primary).padding(.horizontal, 2).padding(.vertical, 5)
+                    Capsule().fill(Color.primary)
+                        .matchedGeometryEffect(id: "tool", in: selection)
+                        .padding(.horizontal, 2).padding(.vertical, 5)
+                        .transition(.identity)
                 }
             }
             .contentShape(Rectangle())

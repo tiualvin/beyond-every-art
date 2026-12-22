@@ -7,6 +7,27 @@ import XCTest
 #endif
 
 final class MediaTests: XCTestCase {
+    func testBrushSampleReuseKeepsColorAndSettingsIndependent() async throws {
+        let samples = BrushPreview.Samples()
+        var kit = BrushKit()
+        let ink = try await samples.pixels(brush: .ink, kit: kit)
+        kit.brush = .pencil
+        let again = try await samples.pixels(brush: .ink, kit: kit)
+        XCTAssertEqual(again, ink)
+        for color in Palette.all[0].colors.prefix(3) {
+            kit.color = color
+            kit.pressure.toggle()
+            kit[.ink] = BrushSettings(size: 33, opacity: 51)
+            for brush in Brush.allCases {
+                let cached = try await samples.pixels(brush: brush, kit: kit)
+                XCTAssertEqual(cached, try BrushPreview.image(brush: brush, kit: kit))
+                if brush == .ink { XCTAssertNotEqual(cached, ink) }
+            }
+        }
+        let restored = try await samples.pixels(brush: .ink, kit: BrushKit())
+        XCTAssertEqual(restored, ink)
+    }
+
     func testLightAndDarkPigmentsRemainVisibleInBothThemes() {
         for dark in [true, false] {
             for color: UInt32 in [0xFFFFFF, 0xFADA91, 0xBCCEE6] {

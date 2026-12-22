@@ -42,11 +42,12 @@ while IFS=$'\t' read -r kind identifier version name; do
     for test in testCloseRelaunchUndoRedoStarterAndToolMemory testAdjustDrawCloseColdResumeAndDiscardedUndoCache \
         testLibraryPaintHistoryAndColdResume testMovementFocusRotationAndCleanDismissal \
         testClippedAwningAndColorAfterEraser testLargeTypeDarkControls \
+        testAnchoredBrushStripColorShortcutAndHistory \
         testFillDrawAboveControlsAndRestoreFit testSoftwareFillHasNoGapWithToolsVisible \
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
-        testCoverSearchAndEmptyStudioRoutes \
+        testCoverSearchAndEmptyStudioRoutes testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
         testGalleryDockSelectionAndReselection testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \

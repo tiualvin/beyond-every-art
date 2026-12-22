@@ -200,6 +200,24 @@ final class StudioTests: XCTestCase {
     }
 
     @MainActor
+    func testBrushColorRoundTripRemembersShadeWithoutChangingHistory() async throws {
+        let studio = try launch()
+        studio.open()
+        studio.select(.brush)
+        studio.showColors()
+        studio.editKit { $0.color = 0x397898 }
+        studio.showBrushes()
+        XCTAssertEqual(studio.kit.recent, [0x397898])
+        XCTAssertEqual(studio.tools.tray, .brushes)
+        XCTAssertFalse(studio.canUndo)
+        studio.close()
+        try await settle(studio)
+        let reopened = try launch()
+        XCTAssertEqual(reopened.kit.recent, [0x397898])
+        XCTAssertFalse(reopened.started)
+    }
+
+    @MainActor
     func testChoosingColorFromEveryToolReturnsToBrush() async throws {
         let studio = try launch()
         studio.open()

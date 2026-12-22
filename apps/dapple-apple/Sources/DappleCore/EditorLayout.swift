@@ -70,7 +70,7 @@ struct EditorLayout: Equatable {
         if largeText {
             preferred = side ? 280 : (height > 680 ? 230 : 188)
         } else if side {
-            preferred = wide ? 210 : 158
+            preferred = wide ? 210 : buttonHeight + 104
         } else {
             preferred = height > 880 ? 196 : (height > 630 ? 172 : 154)
         }
@@ -86,7 +86,30 @@ struct EditorLayout: Equatable {
     }
 
     var controlsHeight: CGFloat { tray.maxY - min(history.minY, quickTools.minY) }
-    var contentHeight: CGFloat { max(0, tray.height - controlsHeight - 4) }
+    private var panelGap: CGFloat { side && safeArea.width >= 900 ? 12 : 8 }
+    private var panelBottom: CGFloat { min(history.minY, quickTools.minY) - panelGap }
+    var contentHeight: CGFloat { max(0, tray.height - controlsHeight - panelGap) }
+
+    // The shelf to the right of the fitted page can grow vertically. A
+    // portrait or short landscape window keeps the five samples in a strip.
+    static let brushListHeight: CGFloat = 5 * 60 + 24
+    var showsBrushList: Bool {
+        side && safeArea.width >= 900 && !largeText
+            && panelBottom - header.maxY >= Self.brushListHeight + 12
+    }
+
+    /// Use these actual panel bounds for both SwiftUI and input rejection.
+    /// The larger fit reservation never changes when a menu opens or closes.
+    func panel(for choice: Tray) -> CGRect {
+        let height: CGFloat
+        switch choice {
+        case .brushes where showsBrushList: height = Self.brushListHeight
+        case .brushes, .move: height = largeText ? contentHeight : min(76, contentHeight)
+        case .adjust, .color: height = contentHeight
+        }
+        return CGRect(x: tray.minX, y: panelBottom - height, width: tray.width, height: height)
+    }
+
     var fitted: PaperPose { PaperPose.fit(in: fitBounds, angle: tilt, sheet: paper) }
     var minimumScale: CGFloat { min(0.4, fitted.scale) }
     var usable: Bool { fitBounds.width > 1 && fitBounds.height > 1 && safeArea.width > 1 && safeArea.height > 1 }
@@ -107,7 +130,7 @@ struct EditorLayout: Equatable {
     func acceptsContact(at point: CGPoint, tools: ToolState) -> Bool {
         guard frame.contains(point) else { return false }
         if tools.hidden { return !showTools.contains(point) }
-        if tools.tray != nil && tray.contains(point) { return false }
+        if let choice = tools.tray, panel(for: choice).contains(point) { return false }
         if quickTools.contains(point) || history.contains(point) { return false }
         guard header.contains(point) else { return true }
         return !back.contains(point) && !modes.contains(point) && !framing.contains(point) && !hide.contains(point)

@@ -75,6 +75,36 @@ final class InteractionTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(viewport.quickTools.height, 56)
                 XCTAssertGreaterThanOrEqual(viewport.contentHeight, 88)
                 XCTAssertFalse(viewport.quickTools.intersects(viewport.history))
+                for choice in [Tray.brushes, .adjust, .color, .move] {
+                    let panel = viewport.panel(for: choice)
+                    XCTAssertTrue(frame.contains(panel), "Escaped safe area at \(size)")
+                    XCTAssertFalse(panel.intersects(viewport.header))
+                    XCTAssertFalse(panel.intersects(viewport.history))
+                    XCTAssertFalse(panel.intersects(viewport.quickTools))
+                    // An expanded panel can share the fit boundary, but no
+                    // part of its area can cover the fitted paper.
+                    if viewport.side {
+                        XCTAssertGreaterThanOrEqual(panel.minX, viewport.fitBounds.maxX)
+                    } else {
+                        XCTAssertGreaterThanOrEqual(panel.minY, viewport.fitBounds.maxY)
+                    }
+                    XCTAssertGreaterThanOrEqual(panel.height, 44)
+                    XCTAssertGreaterThanOrEqual((panel.width - 12) / 5, 44)
+                    var open = tools
+                    switch choice {
+                    case .color: open.colors()
+                    case .brushes: open.select(.brush)
+                    case .adjust:
+                        open.select(.brush)
+                        open.adjust()
+                    case .move: open.select(.move, via: .options)
+                    }
+                    XCTAssertEqual(open.tray, choice)
+                    XCTAssertFalse(viewport.acceptsContact(at: panel.center, tools: open))
+                    XCTAssertTrue(viewport.acceptsContact(at: panel.center, tools: tools))
+                    let gap = CGPoint(x: panel.midX, y: panel.maxY + 3)
+                    XCTAssertTrue(viewport.acceptsContact(at: gap, tools: open))
+                }
                 let filled = viewport.filled
                 equal(filled.center, viewport.frame.center)
                 for x in [CGFloat.zero, f[0]] {
@@ -107,6 +137,71 @@ final class InteractionTests: XCTestCase {
         XCTAssertEqual(small.history.width / 2, 49)
         XCTAssertTrue(pad.side)
         XCTAssertFalse(small.side)
+    }
+
+    func testBrushPanelReclaimsSpaceWithoutChangingFitOrBlockingExposedInk() throws {
+        let phone = EditorLayout(
+            size: CGSize(width: 390, height: 844), insets: .init(top: 47, bottom: 34))
+        let preview = phone.panel(for: .brushes)
+        XCTAssertEqual(phone.quickTools.maxY - preview.minY, 140)
+        XCTAssertEqual(preview.minY - phone.tray.minY, 32)
+        XCTAssertEqual(phone.panel(for: .adjust).minY, phone.tray.minY)
+        XCTAssertTrue(pad.showsBrushList)
+        XCTAssertEqual(pad.panel(for: .brushes).height, 324)
+        XCTAssertFalse(EditorLayout(size: CGSize(width: 980, height: 380)).showsBrushList)
+        XCTAssertFalse(EditorLayout(size: pad.frame.size, largeText: true).showsBrushList)
+
+        let engine = try canvas(phone)
+        let exposed = CGPoint(x: preview.midX, y: preview.minY - 16)
+        let sheet = CGPoint(x: 63, y: 36)
+        let pose = phone.fitted.transformed(anchor: phone.fitted.screen(sheet), to: exposed, factor: 1.6, turn: 0.2)
+        engine.display(pose)
+        var open = tools
+        open.select(.brush)
+        XCTAssertTrue(phone.acceptsContact(at: exposed, tools: open))
+        for pencil in [false, true] {
+            let initial = Contact(id: 1, point: exposed, time: 1, pencil: pencil, force: 0.45)
+            engine.begin(initial, tools: open, kit: kit)
+            XCTAssertNil(engine.end(initial))
+            XCTAssertFalse(engine.painting.document.canUndo)
+            engine.begin(initial, tools: open, kit: kit)
+            let last = Contact(id: 1, point: CGPoint(x: exposed.x + 28, y: exposed.y), time: 1.05, pencil: pencil)
+            guard case .committed(let stroke)? = engine.end(last) else { return XCTFail("Lost exposed drag") }
+            let first = try XCTUnwrap(stroke.points.first)
+            XCTAssertEqual(first.x, 63, accuracy: 0.001)
+            XCTAssertEqual(first.y, 36, accuracy: 0.001)
+            XCTAssertEqual(engine.pose, pose)
+            _ = engine.painting.undo()
+        }
+        open.adjust()
+        XCTAssertFalse(phone.acceptsContact(at: exposed, tools: open))
+        engine.begin(Contact(id: 1, point: exposed, time: 2), tools: open, kit: kit)
+        XCTAssertFalse(engine.hasContacts)
+    }
+
+    func testBrushAndColorShortcutsKeepTheActiveToolAndLock() {
+        var state = tools
+        state.toggleLock()
+        state.select(.brush)
+        state.colors()
+        XCTAssertEqual(state.tray, .color)
+        state.brushes()
+        XCTAssertEqual(state.tray, .brushes)
+        XCTAssertTrue(state.locked)
+        state.adjust()
+        state.colors()
+        XCTAssertEqual(state.tray, .adjust)
+        state.close()
+        state.select(.erase)
+        state.colors()
+        state.brushes()
+        XCTAssertEqual(state.selected, .brush)
+        XCTAssertEqual(state.tray, .brushes)
+        state.hide()
+        state.colors()
+        state.brushes()
+        XCTAssertNil(state.tray)
+        XCTAssertTrue(state.hidden)
     }
 
     func testPinchUsesMidpointEvenAtClampsAndCoincidentContacts() {
