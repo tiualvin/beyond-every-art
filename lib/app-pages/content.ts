@@ -41,6 +41,7 @@ export type Article = { heading: string; body: string }[]
 export type Product = {
   slug: string
   name: string
+  title: string
   description: string
   faq: Article
   drafts: Record<Notice, Article>
