@@ -539,6 +539,9 @@ jobs:
         run: |
           printf -v remote_path '%q' "$DEPLOY_PATH"
           printf -v remote_sha '%q' "$DEPLOY_SHA"
+          set -o pipefail
+          deploy_log=$(mktemp)
+          trap 'rm -f "$deploy_log"' EXIT
           timeout --signal=TERM 30m ssh \
             -i "$DEPLOY_KEY" \
             -o BatchMode=yes \
@@ -550,7 +553,7 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$KNOWN_HOSTS" \
             "$VPS_USER@$VPS_HOST" \
-            "DEPLOY_PATH=$remote_path DEPLOY_SHA=$remote_sha sh -s" <<'REMOTE'
+            "DEPLOY_PATH=$remote_path DEPLOY_SHA=$remote_sha sh -c 'script=\$(cat); exec sh -c \"\$script\" </dev/null'" <<'REMOTE' | tee "$deploy_log"
           set -eu
           cd "$DEPLOY_PATH"
 
@@ -601,7 +604,14 @@ jobs:
           git merge-base --is-ancestor "$DEPLOY_SHA" origin/main
           current_sha=$(git rev-parse HEAD)
           if git merge-base --is-ancestor "$DEPLOY_SHA" "$current_sha"; then
-            echo "Skipping $DEPLOY_SHA; $current_sha is already deployed and is at least as new."
+            running_sha=$(docker compose exec -T app printenv SOURCE_COMMIT 2>/dev/null | tr -d '\r\n' || true)
+            if [ "$running_sha" != "$current_sha" ]; then
+              echo "Checkout is at $current_sha, but the running image identity could not be verified." >&2
+              exit 1
+            fi
+            echo "Skipping $DEPLOY_SHA; running image $running_sha is at least as new."
+            echo "Verified the running image was built from $running_sha"
+            echo "Verified requested commit $DEPLOY_SHA is present in running image $running_sha"
             exit 0
           fi
           if ! git merge-base --is-ancestor "$current_sha" "$DEPLOY_SHA"; then
@@ -792,6 +802,14 @@ jobs:
           echo "Verified the running image was built from $DEPLOY_SHA"
           trap - EXIT
           REMOTE
+          # A clean SSH exit is not enough: truncated stdin can silently skip the checks.
+          if ! grep -Fxq "Verified the running image was built from $DEPLOY_SHA" "$deploy_log"; then
+            newer_sha=$(sed -n "s/^Verified requested commit $DEPLOY_SHA is present in running image \\([0-9a-f]\\{40\\}\\)$/\\1/p" "$deploy_log")
+            if [ -z "$newer_sha" ] || ! grep -Fxq "Verified the running image was built from $newer_sha" "$deploy_log"; then
+              echo "Deployment exited without an exact or verified newer running-image receipt." >&2
+              exit 1
+            fi
+          fi
       - name: Remove the SSH key
         if: always()
         env:
