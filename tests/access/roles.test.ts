@@ -222,6 +222,7 @@ describe('version history access', () => {
     }
 
     expect(versioned.map((collection) => collection.slug).sort()).toEqual([
+      'app-notices',
       'apps',
       'pages',
       'posts',
