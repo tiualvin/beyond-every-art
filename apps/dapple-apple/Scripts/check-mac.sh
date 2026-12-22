@@ -45,6 +45,8 @@ while IFS=$'\t' read -r kind identifier version name; do
         testAnchoredBrushStripColorShortcutAndHistory testMixColorAndResume \
         testWheelPreviewCommitsOnceBeforeDrawingSuspendingOrClosing \
         testAllPagesOpenAndRefitUprightAcrossOrientationChanges testScenicPagesOpenInLandscapeAndReturnToFit \
+        testTabletToolbarsShareTheSafeCenterAndSpreadTheirTargets \
+        testTabletFitKeepsCenteredPaperClearOfControlsAndAllMenuChoices \
         testFillDrawAboveControlsAndRestoreFit testSoftwareFillHasNoGapWithToolsVisible \
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \

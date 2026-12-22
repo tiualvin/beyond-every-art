@@ -25,7 +25,9 @@ struct SwatchLayout {
         // On a short phone the eighth slot belongs to Mix, even with seven
         // colors. Never shrink the seven buttons to fit on a single row.
         columns = available >= 7 * 44 ? 7 : 4
-        cell = min(58, max(44, floor(available / CGFloat(columns))))
+        // Match the wider tablet tray without spreading compact palettes.
+        let limit: CGFloat = width >= 500 ? 80 : 58
+        cell = min(limit, max(44, floor(available / CGFloat(columns))))
     }
 }
 

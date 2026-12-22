@@ -152,8 +152,8 @@ struct EditorView: View {
                 .placed(in: layout.modes)
         } else {
             HStack(spacing: 0) {
-                paperMode(locked: false)
-                paperMode(locked: true)
+                paperMode(locked: false, width: layout.modes.width / 2)
+                paperMode(locked: true, width: layout.modes.width / 2)
             }
             .animation(motion, value: studio.tools.locked)
             .controlSurface(Capsule())
@@ -195,14 +195,14 @@ struct EditorView: View {
         .placed(in: layout.hide)
     }
 
-    private func paperMode(locked: Bool) -> some View {
+    private func paperMode(locked: Bool, width: CGFloat) -> some View {
         let active = studio.tools.locked == locked
         return Button {
             if !active { studio.toggleLock() }
         } label: {
             Image(systemName: locked ? "lock" : "doc")
                 .font(.system(size: 20, weight: .medium))
-                .frame(width: 49, height: 48)
+                .frame(width: width, height: 48)
                 .background {
                     if active {
                         Capsule().fill(Color.primary.opacity(0.13))

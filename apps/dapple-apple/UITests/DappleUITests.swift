@@ -298,6 +298,7 @@ final class DappleUITests: XCTestCase {
             XCTAssertEqual(frame.minY, window.minY, accuracy: 1)
             XCTAssertEqual(frame.maxX, window.maxX, accuracy: 1)
             XCTAssertEqual(frame.maxY, window.maxY, accuracy: 1)
+            checkTabletRows(in: window, framing: "fill-screen")
             let whole = try paperPixels()
             tap("fill-screen")
             XCTAssertTrue(find("show-tools").isHittable)
@@ -307,6 +308,7 @@ final class DappleUITests: XCTestCase {
             record(orientation == .portrait ? "15 Filled portrait" : "16 Filled landscape")
             tap("show-tools")
             XCTAssertTrue(find("fit").isHittable)
+            checkTabletRows(in: window, framing: "fit")
             XCTAssertNotEqual(try paperPixels(), whole)
             XCTAssertFalse(find("undo").isEnabled)
 
@@ -347,6 +349,28 @@ final class DappleUITests: XCTestCase {
             XCTAssertTrue(find("fill-screen").isHittable)
             XCTAssertEqual(try paperPixels(), whole)
         }
+    }
+
+    private func checkTabletRows(in window: CGRect, framing: String) {
+        guard window.width >= 700, window.height >= 600 else { return }
+        let back = find("close-editor").frame
+        let paper = find("paper-free").frame
+        let lock = find("paper-locked").frame
+        let zoom = find(framing).frame
+        let hide = find("hide-tools").frame
+        let tools = find("tool-brush").frame.union(find("color").frame)
+        let history = find("undo").frame.union(find("redo").frame)
+        XCTAssertEqual(back.union(hide).midX, window.midX, accuracy: 2)
+        XCTAssertEqual(tools.union(history).midX, window.midX, accuracy: 2)
+        XCTAssertEqual(back.minX, tools.minX, accuracy: 2)
+        XCTAssertEqual(hide.maxX, history.maxX, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(paper.width, 60)
+        XCTAssertGreaterThanOrEqual(history.minX - tools.maxX, 24)
+        XCTAssertEqual(tools.width / 4, history.width / 2, accuracy: 2)
+        let gap = paper.minX - back.maxX
+        XCTAssertGreaterThanOrEqual(gap, 48)
+        XCTAssertEqual(zoom.minX - lock.maxX, gap, accuracy: 2)
+        XCTAssertEqual(hide.minX - zoom.maxX, gap, accuracy: 2)
     }
 
     func testAnchoredBrushStripColorShortcutAndHistory() {

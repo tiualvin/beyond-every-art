@@ -170,6 +170,74 @@ final class InteractionTests: XCTestCase {
         XCTAssertFalse(small.side)
     }
 
+    func testTabletToolbarsShareTheSafeCenterAndSpreadTheirTargets() {
+        for size in [
+            CGSize(width: 768, height: 1024), CGSize(width: 834, height: 1194),
+            CGSize(width: 1024, height: 768), CGSize(width: 1194, height: 834),
+            CGSize(width: 1366, height: 1024), CGSize(width: 640, height: 570),
+        ] {
+            for large in [false, true] {
+                let l = EditorLayout(
+                    size: size, insets: .init(top: 24, left: 8, bottom: 20, right: 16), largeText: large)
+                let row = l.quickTools.union(l.history)
+                XCTAssertEqual(l.header.midX, l.safeArea.midX, accuracy: 0.01)
+                XCTAssertEqual(row.midX, l.safeArea.midX, accuracy: 0.01)
+                XCTAssertEqual(l.back.minX, row.minX, accuracy: 0.01)
+                XCTAssertEqual(l.hide.maxX, row.maxX, accuracy: 0.01)
+                XCTAssertEqual(l.fitted.center.x, l.safeArea.midX, accuracy: 0.01)
+                XCTAssertEqual(l.quickTools.width / 4, l.history.width / 2, accuracy: 0.01)
+                XCTAssertGreaterThanOrEqual(l.quickTools.width / 4, 80)
+                XCTAssertLessThanOrEqual(l.quickTools.width / 4, 100)
+                XCTAssertGreaterThanOrEqual(l.modes.width / 2, 60)
+                XCTAssertGreaterThanOrEqual(l.history.minX - l.quickTools.maxX, 24)
+                for (a, b) in [(l.back, l.modes), (l.modes, l.framing), (l.framing, l.hide)] {
+                    XCTAssertGreaterThanOrEqual(b.minX - a.maxX, 48)
+                    XCTAssertEqual(b.minX - a.maxX, l.modes.minX - l.back.maxX, accuracy: 0.01)
+                    let gap = CGPoint(x: (a.maxX + b.minX) / 2, y: a.midY)
+                    XCTAssertTrue(l.acceptsContact(at: gap, tools: tools))
+                }
+                let gap = CGPoint(x: (l.quickTools.maxX + l.history.minX) / 2, y: row.midY)
+                XCTAssertTrue(l.acceptsContact(at: gap, tools: tools))
+            }
+        }
+    }
+
+    func testTabletFitKeepsCenteredPaperClearOfControlsAndAllMenuChoices() {
+        let wide = CGRect(x: 0, y: 0, width: 540, height: 377)
+        let sheets = Artwork.all.map(\.paper) + [wide]
+        for size in [
+            CGSize(width: 1024, height: 768), CGSize(width: 1194, height: 834),
+            CGSize(width: 1366, height: 1024), CGSize(width: 834, height: 1194),
+            CGSize(width: 940, height: 904), CGSize(width: 540, height: 524),
+        ] {
+            for sheet in sheets {
+                for large in [false, true] {
+                    let l = EditorLayout(
+                        size: size, insets: .init(top: 24, bottom: 20), largeText: large, paper: sheet)
+                    let paper = CGRect(
+                        origin: l.fitted.screen(.zero),
+                        size: CGSize(width: sheet.width * l.fitted.scale, height: sheet.height * l.fitted.scale))
+                    XCTAssertEqual(paper.midX, l.safeArea.midX, accuracy: 0.01)
+                    XCTAssertTrue(l.safeArea.contains(paper))
+                    for rect in [l.header, l.quickTools, l.history] {
+                        XCTAssertFalse(rect.intersects(paper))
+                    }
+                    for choice in [Tray.brushes, .color, .move, .adjust] {
+                        let panel = l.panel(for: choice)
+                        XCTAssertTrue(l.safeArea.contains(panel))
+                        XCTAssertFalse(panel.intersects(paper))
+                        XCTAssertFalse(panel.intersects(l.header))
+                        XCTAssertLessThan(panel.maxY, l.quickTools.minY)
+                        if sheet == wide {
+                            XCTAssertEqual(panel.midX, l.safeArea.midX, accuracy: 0.01)
+                            XCTAssertFalse(l.showsBrushList)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testBrushPanelReclaimsSpaceWithoutChangingFitOrBlockingExposedInk() throws {
         let phone = EditorLayout(
             size: CGSize(width: 390, height: 844), insets: .init(top: 47, bottom: 34))
@@ -592,20 +660,32 @@ final class InteractionTests: XCTestCase {
                 XCTAssertNil(input.end(c))
             }
             XCTAssertFalse(input.painting.document.canUndo)
+            // A tablet can put a menu beside the page and the tools below it.
+            // Ink must start both above the dock and in the closed menu's space.
+            let menu = l.panel(for: .adjust).center
+            XCTAssertTrue(l.tray.contains(menu))
+            XCTAssertFalse(l.fitBounds.contains(menu))
             let gap = CGPoint(x: l.quickTools.midX, y: l.quickTools.minY - 28)
-            XCTAssertTrue(l.tray.contains(gap))
-            XCTAssertFalse(l.fitBounds.contains(gap))
-            let c = Contact(id: 9, point: gap, time: 3, pencil: true, force: 0.7)
-            input.begin(c, tools: ToolState(), kit: kit)
-            guard case .committed(let mark)? = input.end(c) else { return XCTFail("Cannot ink above the toolbar") }
-            let mapped = l.filled.paper(gap)
-            XCTAssertEqual(mark.points[0].x, Float(mapped.x), accuracy: 0.001)
-            XCTAssertEqual(mark.points[0].y, Float(mapped.y), accuracy: 0.001)
+            var exposed = [menu, gap]
+            if l.spacious {
+                exposed.append(CGPoint(x: (l.quickTools.maxX + l.history.minX) / 2, y: l.history.midY))
+                exposed.append(CGPoint(x: (l.framing.maxX + l.hide.minX) / 2, y: l.header.midY))
+            }
+            for (index, point) in exposed.enumerated() {
+                let c = Contact(id: 7 + index, point: point, time: 2 + Double(index) / 4, pencil: true, force: 0.7)
+                input.begin(c, tools: ToolState(), kit: kit)
+                guard case .committed(let mark)? = input.end(c) else {
+                    return XCTFail("Cannot ink on exposed paper")
+                }
+                let mapped = l.filled.paper(point)
+                XCTAssertEqual(mark.points[0].x, Float(mapped.x), accuracy: 0.001)
+                XCTAssertEqual(mark.points[0].y, Float(mapped.y), accuracy: 0.001)
+            }
             var focus = ToolState()
             focus.hide()
             XCTAssertTrue(l.acceptsContact(at: l.quickTools.center, tools: focus))
             XCTAssertFalse(l.acceptsContact(at: l.showTools.center, tools: focus))
-            let second = Contact(id: 10, point: l.quickTools.center, time: 4)
+            let second = Contact(id: 11, point: l.quickTools.center, time: 4)
             input.begin(second, tools: focus, kit: kit)
             guard case .committed? = input.end(second) else { return XCTFail("Hidden controls blocked the stroke") }
             focus.show()

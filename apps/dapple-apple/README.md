@@ -40,7 +40,8 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 ## Color and move the paper
 
-- Tap Brush or Move to select it. Tap it again, hold it or use the named VoiceOver action for options. A hold gives one light haptic when enabled. The five stroke previews stay open when switching brushes. Wide landscape iPads show a list with each brush’s saved size. Tap the swatch under the previews to choose a color and the brush icon to return. Adjust remembers size and opacity for each brush.
+- On iPad, the top and bottom controls share a centerline in portrait and landscape. Undo and Redo keep their own place beside the four tools. When the fitted page leaves room on the right, the brush list opens there. Otherwise the previews sit in a row above the tools. Compact windows use the phone layout.
+- Tap Brush or Move to select it. Tap it again, hold it or use the named VoiceOver action for options. A hold gives one light haptic when enabled. The five stroke previews stay open when switching brushes. Tap the swatch below to choose a color and the brush icon to return. Adjust remembers size and opacity for each brush.
 - Pressure and **Stay inside the lines** apply across brushes. Start inside a shape, draw across its edge and lift before starting another. A contact on a printed line is ignored with clipping enabled. The eraser preserves printed contours.
 - Open the color swatch for palettes, **Recent** and **Mix color**. Drag around the wheel to change hue and toward the center to reduce saturation. Adjust brightness beside the wheel. With larger text, the mixer offers three labeled sliders. VoiceOver can also adjust saturation on the wheel.
 - A wheel drag previews the color live and saves the final choice on release. Starting a stroke, leaving the picker or backgrounding the app also commits the shade. With haptics on, a new brush or swatch gives selection feedback. Dragging the wheel stays quiet.

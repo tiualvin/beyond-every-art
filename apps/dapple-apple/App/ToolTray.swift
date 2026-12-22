@@ -134,6 +134,11 @@ struct ToolTray<QuickTools: View>: View {
                         Text(brush.rawValue)
                             .font(.caption.weight(selected ? .bold : .medium))
                             .lineLimit(1).minimumScaleFactor(0.86)
+                        if layout.spacious && !layout.largeText {
+                            Text("\(size) pt")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

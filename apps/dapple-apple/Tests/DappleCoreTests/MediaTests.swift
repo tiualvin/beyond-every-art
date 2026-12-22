@@ -123,10 +123,12 @@ final class MediaTests: XCTestCase {
             let ratio = PigmentContrast.prefersBlack(on: color) ? luminance / 0.05 : 1.05 / luminance
             XCTAssertGreaterThanOrEqual(ratio, 4.5, SwatchName.hex(color))
         }
-        for width: CGFloat in [264, 304, 319, 320, 366, 476] {
+        for width: CGFloat in [264, 304, 319, 320, 366, 476, 508, 622, 628] {
             let layout = SwatchLayout(width: width)
             XCTAssertEqual(layout.columns, width < 320 ? 4 : 7)
             XCTAssertGreaterThanOrEqual(layout.cell, 44)
+            if width >= 500 { XCTAssertGreaterThanOrEqual(layout.cell, 70) }
+            if width == 476 { XCTAssertEqual(layout.cell, 58) }
             XCTAssertLessThanOrEqual(layout.cell * CGFloat(layout.columns) + 12, width)
         }
     }

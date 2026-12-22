@@ -208,7 +208,7 @@ struct SaveWarning: View {
                 Text("Retry").font(.callout.weight(.medium)).lineLimit(1)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
-            .frame(width: 98, height: 48).contentShape(Capsule())
+            .frame(maxWidth: .infinity).frame(height: 48).contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .controlSurface(Capsule(), interactive: true)

@@ -4,6 +4,14 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Centered iPad controls · 22 December 2026
+
+The two control rows use the safe area's midpoint when the window has at least 540 × 480 points available. The four header groups have equal gaps. Each bottom action gets the same width, from 80 to 100 points. A 28-point gap separates the tools and history. Only the single Show Tools button stays in the corner during focus. The fitted page stays clear of both rows and the largest applicable menu, so tall pages can appear smaller in landscape than in the former side-column layout.
+
+The regression test reproduced the previous offset and the 6-point gap between Fill and Hide. On Linux, Swift 6.1.2 passed 104 portable tests in Debug, Release and AddressSanitizer builds with leak detection disabled. An additional geometry sweep covered 87,696 combinations of seven paper sizes, window dimensions, insets and text modes. It checked 192,192 spaces between controls for input. A separate comparison against `c57523271d0b` found identical control, menu, Fit and Fill geometry in 520 iPhone cases.
+
+On a Mac, run **DappleUITests/testFillDrawAboveControlsAndRestoreFit** on a full-screen iPad Simulator. Check the upper and lower edges of the control groups in portrait and landscape, both at Fit and after restoring tools in Fill. Then run **testAnchoredBrushStripColorShortcutAndHistory** to check the five brush previews and stationary history buttons. The landscape Harbor Nap video is a separate simulation. The catalog and saved drawings are unchanged.
+
 ## Upright canvas · 22 December 2026
 
 New and resumed drawings start at 0° in both Paper and Fixed modes. Fit and Center restore the same upright sheet. Turning the paper by hand still works in Paper mode. Changing device orientation preserves an intentional turn. Fill keeps its existing edge-to-edge crop. The change affects the viewport only. No drawing or save format changed.
