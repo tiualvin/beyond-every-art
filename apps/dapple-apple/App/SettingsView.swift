@@ -112,7 +112,7 @@ struct SettingsView: View {
                 about = true
             } label: {
                 HStack {
-                    Label("About Dapple", systemImage: "info.circle")
+                    Label("About Gleam", systemImage: "info.circle")
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.bold())
                 }
@@ -123,7 +123,7 @@ struct SettingsView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("about-dapple")
             .sheet(isPresented: $about) {
-                AboutDapple().presentationDetents([.medium, .large])
+                AboutGleam().presentationDetents([.medium, .large])
             }
         }
     }
@@ -311,16 +311,17 @@ private struct PaletteChoices: View {
     }
 }
 
-private struct AboutDapple: View {
+private struct AboutGleam: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Dapple is a coloring book from Beyond Every Art.")
+                    GleamMark()
+                    Text("Gleam is a coloring book from Beyond Every Art.")
                         .font(.system(.title2, design: .serif, weight: .bold))
                     Text(
-                        "Drawings, favorites and test unlocks stay on this device. Removing Dapple can remove your work."
+                        "Drawings, favorites and test unlocks stay on this device. Removing Gleam can remove your work."
                     )
                     Text("Your Library").font(.headline).accessibilityAddTraits(.isHeader)
                     Text(
@@ -341,7 +342,7 @@ private struct AboutDapple: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(22)
             }
-            .navigationTitle("About Dapple")
+            .navigationTitle("About Gleam")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

@@ -134,6 +134,16 @@ for object in graph.values {
 }
 
 let info = try plist("App/Info.plist")
+check(info["CFBundleDisplayName"] as? String == "Gleam", "Expected Gleam as the Home Screen name")
+for folder in ["AppIcon.appiconset", "GleamMark.imageset"] {
+    let set = URL(fileURLWithPath: "App/Assets.xcassets").appendingPathComponent(folder)
+    let data = try Data(contentsOf: set.appendingPathComponent("Contents.json"))
+    let catalog = try JSONSerialization.jsonObject(with: data) as! Properties
+    let files = (catalog["images"] as? [Properties] ?? []).compactMap { $0["filename"] as? String }
+    check(
+        files.count == 1 && files.allSatisfy { manager.fileExists(atPath: set.appendingPathComponent($0).path) },
+        "Missing artwork in \(folder)")
+}
 check((info["UISupportedInterfaceOrientations~ipad"] as? [String])?.count == 4, "iPad rotation")
 check((info["UISupportedInterfaceOrientations"] as? [String])?.count == 3, "iPhone rotation")
 let scheme = try XMLDocument(contentsOf: URL(fileURLWithPath: project + "/xcshareddata/xcschemes/Dapple.xcscheme"))

@@ -34,7 +34,10 @@ struct BookRoot: View {
                     .accessibilityIdentifier("retry-open")
                 }
             } else {
-                ProgressView("Opening Library")
+                VStack(spacing: 20) {
+                    GleamMark()
+                    ProgressView("Opening Library")
+                }
             }
         }
         .task(id: attempt) {
@@ -65,20 +68,24 @@ private struct BookContent: View {
             // Keep the selected tab, filter and scroll position through a
             // drawing session. The gallery never intercepts editor touches.
             LibraryView(shelf: shelf)
+                .allowsHitTesting(!shelf.busy && shelf.studio == nil)
                 .disabled(shelf.busy || shelf.studio != nil)
                 .accessibilityHidden(shelf.studio != nil)
-                .opacity(shelf.studio == nil ? 1 : 0)
-            if let studio = shelf.studio {
-                OpenPage(studio: studio, shelf: shelf)
-                    .transition(.opacity)
-            } else if shelf.busy {
-                ProgressView().padding(18).controlSurface(Circle())
-                    .accessibilityLabel("Preparing page")
+            // Cross the ready, opaque editor over a stationary gallery. Never
+            // animate scroll position, tab content, or paper coordinates.
+            ZStack {
+                if let studio = shelf.studio {
+                    OpenPage(studio: studio, shelf: shelf)
+                        .transition(reduceMotion ? AnyTransition.identity : .opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : GleamMotion.page, value: shelf.studio != nil)
+            if shelf.busy && shelf.studio == nil {
+                PreparingPage()
             }
         }
         .statusBarHidden(editing)
         .persistentSystemOverlays(editing ? .hidden : .automatic)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: shelf.studio != nil)
         .alert(item: $shelf.problem) { problem in
             Alert(title: Text(problem.title), message: Text(problem.detail), dismissButton: .default(Text("OK")))
         }
@@ -118,6 +125,25 @@ private struct BookContent: View {
             _ in
             shelf.studio?.painting.discardPatches()
             Task { await shelf.previews.clear() }
+        }
+    }
+}
+
+/// Avoid a spinner flashing over a cached opening. The page itself never
+/// waits for this indicator, and SwiftUI cancels the task on removal.
+private struct PreparingPage: View {
+    @State private var visible = false
+
+    var body: some View {
+        ZStack {
+            if visible {
+                ProgressView().padding(18).controlSurface(Circle())
+                    .accessibilityLabel("Preparing page")
+            }
+        }
+        .task {
+            do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
+            visible = true
         }
     }
 }
@@ -225,7 +251,7 @@ private struct RecoveryView: View {
                         issue.skipped == 1
                             ? "One mark couldn’t be read." : "\(issue.skipped) marks couldn’t be read.")
                 }
-                Text("Dapple will keep the original files on this device before saving this copy.")
+                Text("Gleam will keep the original files on this device before saving this copy.")
                     .foregroundStyle(.secondary)
                 Button(action: studio.keepRecoveredCopy) {
                     Text("Keep recovered copy").primaryAction()

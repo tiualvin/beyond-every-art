@@ -1,6 +1,6 @@
-# Dapple for iPhone and iPad
+# Gleam for iPhone and iPad
 
-Dapple is an offline coloring book from Beyond Every Art. This native project includes all twelve drawings from [the React Native app at #270](https://github.com/tiualvin/beyond-every-art/tree/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple), the free daily selection, and two optional test unlocks. Dapple remains a working name for internal testing.
+Gleam is an offline coloring book from Beyond Every Art. This native project includes all twelve drawings from [the React Native app at #270](https://github.com/tiualvin/beyond-every-art/tree/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple), the free daily selection, and two optional test unlocks. Gleam is the new display name for internal testing. The Xcode project and scheme keep the name Dapple. The app uses the same bundle identifier, saved drawings and preferences.
 
 ## Open in Xcode
 
