@@ -122,7 +122,8 @@ private struct GalleryDock: View {
             }
             NavigationLink(value: GalleryDestination.search) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(.primary)
                     .frame(width: side, height: side).contentShape(Circle())
             }
             .buttonStyle(PressFeedback())
@@ -131,6 +132,8 @@ private struct GalleryDock: View {
             .accessibilityIdentifier("open-search")
             .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
         }
+        .symbolRenderingMode(.monochrome)
+        .tint(Color.primary)
         .padding(.top, 12).padding(.bottom, layout.dockBottom)
         .frame(maxWidth: .infinity)
         .background {
@@ -144,6 +147,30 @@ private struct GalleryDock: View {
             )
             .allowsHitTesting(false)
         }
+    }
+}
+
+extension GalleryTab {
+    /// Both docks show selection by shape even when there isn't room for labels.
+    func dockSymbol(selected: Bool) -> String {
+        let symbol: String
+        switch self {
+        case .library: symbol = "square.grid.2x2"
+        case .favorites: symbol = "heart"
+        case .studio: symbol = "paintbrush.pointed"
+        }
+        return selected ? symbol + ".fill" : symbol
+    }
+
+    @MainActor
+    func makeDockItem(tag: Int) -> UITabBarItem {
+        let icon = UIImage(systemName: dockSymbol(selected: false))?.withRenderingMode(.alwaysTemplate)
+        let filled = UIImage(systemName: dockSymbol(selected: true))?.withRenderingMode(.alwaysTemplate)
+        let item = UITabBarItem(title: rawValue, image: icon, selectedImage: filled)
+        item.tag = tag
+        item.largeContentSizeImage = icon
+        item.accessibilityIdentifier = "tab-" + rawValue.lowercased()
+        return item
     }
 }
 
@@ -169,17 +196,10 @@ private struct PhoneTabBar: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITabBar {
         let bar = UITabBar(frame: .zero)
+        bar.tintColor = .label
+        bar.unselectedItemTintColor = .label
         let items = GalleryTab.allCases.enumerated().map { index, tab in
-            let name = tab.rawValue.lowercased()
-            let art = UIImage(named: name)
-            let icon = art?.cgImage.map { bitmap in
-                UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 26, orientation: .up)
-                    .withRenderingMode(.alwaysOriginal)
-            }
-            let item = UITabBarItem(title: tab.rawValue, image: icon, tag: index)
-            item.largeContentSizeImage = art?.withRenderingMode(.alwaysOriginal)
-            item.accessibilityIdentifier = "tab-" + name
-            return item
+            tab.makeDockItem(tag: index)
         }
         bar.setItems(items, animated: false)
         bar.delegate = context.coordinator
@@ -213,7 +233,6 @@ private struct GalleryTabs: View {
     let select: (GalleryTab) -> Void
     let width: CGFloat
     let height: CGFloat
-    @Environment(\.dappleTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
@@ -231,28 +250,31 @@ private struct GalleryTabs: View {
                     select(tab)
                 } label: {
                     VStack(spacing: 1) {
-                        Image(tab.rawValue.lowercased()).renderingMode(.original)
-                            .resizable().scaledToFit().frame(width: 26, height: 26)
+                        Image(systemName: tab.dockSymbol(selected: active))
+                            .font(.system(size: 21, weight: .medium))
+                            .frame(width: 26, height: 26)
                         if labels {
                             Text(tab.rawValue)
                                 .font(.caption.weight(active ? .bold : .medium))
                                 .lineLimit(1)
                         }
                     }
-                    .foregroundStyle(active ? theme.accent : Color.primary)
+                    .foregroundStyle(.primary)
                     .frame(width: slot, height: height - 6)
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(tab.rawValue)
                 .accessibilityIdentifier("tab-" + tab.rawValue.lowercased())
                 .accessibilityAddTraits(active ? .isSelected : [])
-                .accessibilityShowsLargeContentViewer { Text(tab.rawValue) }
+                .accessibilityShowsLargeContentViewer {
+                    Label(tab.rawValue, systemImage: tab.dockSymbol(selected: active))
+                }
             }
         }
         .buttonStyle(.plain)
         .background(alignment: .leading) {
             Capsule()
-                .fill(theme.accent.opacity(0.12))
+                .fill(Color.primary.opacity(0.12))
                 .overlay {
                     if contrast == .increased || differentiate {
                         Capsule().strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.5)

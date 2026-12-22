@@ -998,6 +998,8 @@ final class DappleUITests: XCTestCase {
         tap("starting-palette-1")
         XCTAssertEqual(find("starting-palette").value as? String, "Flower Market")
         closeSettings()
+        checkDock("Library")
+        record("Pastel Library dock in landscape")
         revealGallery("open-bakery")
         tap("open-bakery")
         XCTAssertTrue(find("paper-locked").isSelected)
