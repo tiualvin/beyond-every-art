@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next'
 
+import { productEntries } from '@/lib/app-pages/notices'
+import { gleam } from '@/lib/app-pages/gleam'
 import { cachedRead, CONTENT_TAGS } from '@/lib/cache/content'
 import { toMediaImage } from '@/lib/content/media'
 import { live } from '@/lib/content/schedule'
@@ -188,13 +190,14 @@ const readSlugs = cachedRead(
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl()
+  const products = await productEntries(gleam, siteUrl)
 
   try {
     const [slugs, locales] = await Promise.all([readSlugs(), getLocaleIndex()])
-    return buildSitemapEntries({ siteUrl, ...slugs, locales })
+    return [...buildSitemapEntries({ siteUrl, ...slugs, locales }), ...products]
   } catch {
     // If the database is unavailable (e.g. during a build), still emit a valid
     // sitemap containing the homepage rather than failing the route.
-    return buildSitemapEntries({ siteUrl })
+    return [...buildSitemapEntries({ siteUrl }), ...products]
   }
 }
