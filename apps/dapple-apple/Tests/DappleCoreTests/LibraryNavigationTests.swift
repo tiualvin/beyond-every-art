@@ -87,12 +87,37 @@ final class LibraryNavigationTests: XCTestCase {
                 XCTAssertEqual(metrics.columns, expected)
                 XCTAssertLessThanOrEqual(metrics.width, width - 32)
                 XCTAssertGreaterThan(metrics.tileHeight, 110)
-                XCTAssertTrue(!metrics.overlaySearch || metrics.featureHeight >= 165)
+                XCTAssertGreaterThanOrEqual(metrics.featureHeight, 130)
+                XCTAssertLessThanOrEqual(metrics.featureHeight, 300)
+                if let image = metrics.featureArtWidth {
+                    XCTAssertGreaterThanOrEqual(metrics.width - image - 20, 210, "Room for a caption and action")
+                }
                 let large = GalleryLayout(viewport: size, tab: tab, accessibility: true, largeType: true)
                 XCTAssertLessThanOrEqual(large.columns, 2)
-                XCTAssertFalse(large.overlaySearch)
+                XCTAssertNil(large.featureArtWidth)
+                XCTAssertFalse(large.inlineHeader)
                 if width < 520 { XCTAssertEqual(large.columns, 1) }
             }
+        }
+    }
+
+    func testCoverAndSearchReflowWithoutChangingTheGridOrDrawing() {
+        let phone = GalleryLayout(
+            viewport: CGSize(width: 390, height: 684), tab: .library, accessibility: false, largeType: false)
+        XCTAssertEqual(phone.featureHeight, 186)
+        XCTAssertNil(phone.featureArtWidth)
+        XCTAssertFalse(phone.inlineHeader)
+        XCTAssertEqual(phone.columns, 2)
+        for viewport in [CGSize(width: 750, height: 305), CGSize(width: 1194, height: 705)] {
+            let metrics = GalleryLayout(
+                viewport: viewport, tab: .library, accessibility: false, largeType: false)
+            XCTAssertNotNil(metrics.featureArtWidth)
+            XCTAssertTrue(metrics.inlineHeader)
+            XCTAssertLessThanOrEqual(metrics.featureHeight + 74, viewport.height)
+            let scaled = GalleryLayout(
+                viewport: viewport, tab: .library, accessibility: false, largeType: true)
+            XCTAssertNil(scaled.featureArtWidth)
+            XCTAssertFalse(scaled.inlineHeader)
         }
     }
 

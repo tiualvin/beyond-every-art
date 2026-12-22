@@ -243,7 +243,7 @@ struct ThemePreview: View {
                 .padding(.leading, 5)
                 .frame(maxWidth: .infinity, minHeight: 12, alignment: .leading)
                 .background(theme.panel, in: Capsule())
-            PageImage(shelf: shelf, page: .bakeryNap, featured: true)
+            PageImage(shelf: shelf, page: .bakeryNap)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             HStack(spacing: 4) {
                 ForEach(Palette.all[shelf.kit.palette].colors.prefix(4), id: \.self) { color in

@@ -1,14 +1,15 @@
 import Foundation
 
-/// Keep the search field and the call to action apart on small landscape
-/// windows. Split View uses window width, not the hardware screen size.
+/// Keep the cover, caption and controls in distinct regions. Use the available
+/// window (including Split View) rather than the hardware device class.
 struct GalleryLayout {
     static let gap: CGFloat = 12
     let width: CGFloat
     let columns: Int
     let tileHeight: CGFloat
     let featureHeight: CGFloat
-    let overlaySearch: Bool
+    let featureArtWidth: CGFloat?
+    let inlineHeader: Bool
 
     init(viewport: CGSize, tab: GalleryTab, accessibility: Bool, largeType: Bool) {
         let margin: CGFloat = viewport.width >= 700 ? 30 : 16
@@ -21,10 +22,18 @@ struct GalleryLayout {
             columns = width >= 700 ? 4 : width >= 540 ? 3 : 2
         }
         let tile = (width - CGFloat(columns - 1) * Self.gap) / CGFloat(columns)
-        let ratio: CGFloat = tab == .library ? 0.91 : tab == .favorites ? 1.22 : 1.17
-        tileHeight = max(90, min(440, tile * ratio))
-        featureHeight = max(156, min(330, width * 0.684, viewport.height - 72))
-        overlaySearch = !largeType && !accessibility && width >= 280 && featureHeight >= 165
+        let ratio: CGFloat = tab == .library ? 0.765 : tab == .favorites ? 1.22 : 1.17
+        tileHeight = max(112, min(440, tile * ratio))
+
+        // A shallow window needs a side caption, otherwise the call to action
+        // can be a whole swipe below the cover. At large sizes let text wrap.
+        let standard = !largeType && !accessibility
+        inlineHeader = standard && width >= 630
+        let split = standard && width >= 540 && (width >= 700 || viewport.height < 440)
+        featureArtWidth = split ? floor(width * 0.56) : nil
+        let artWidth = featureArtWidth ?? width
+        let limit = max(130, viewport.height - (inlineHeader ? 74 : 128))
+        featureHeight = max(130, min(300, floor(artWidth * 0.52), limit))
     }
 }
 

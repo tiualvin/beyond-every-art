@@ -5,7 +5,6 @@ import SwiftUI
 struct PageImage: View {
     let shelf: Bookshelf
     let page: Artwork
-    var featured = false
     @State private var image: CGImage?
     @State private var loaded = ""
 
@@ -37,7 +36,7 @@ struct PageImage: View {
 
     private func picture(_ image: CGImage, size: CGSize) -> some View {
         let sx = size.width / CGFloat(image.width), sy = size.height / CGFloat(image.height)
-        let fit = page.kind == .drawing && !featured
+        let fit = page.kind == .drawing
         let scale = fit ? min(sx, sy) : max(sx, sy)
         let height = CGFloat(image.height) * scale
         // Keep the sleeping tabby in view even on a shallow landscape cover.
@@ -140,7 +139,7 @@ private struct PageButton<Content: View>: View {
         } label: {
             content().contentShape(Rectangle())
         }
-        .buttonStyle(PressFeedback())
+        .buttonStyle(PressFeedback(pressedScale: 0.985))
         .contextMenu { PageActions(shelf: shelf, page: page) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(prefix + action + page.title)
@@ -155,40 +154,80 @@ private struct PageButton<Content: View>: View {
 struct FeaturedPage: View {
     let shelf: Bookshelf
     let page: Artwork
-    let height: CGFloat
+    let layout: GalleryLayout
     @Environment(\.dappleTheme) private var theme
 
     var body: some View {
-        let status = shelf.catalog[page]
-        let daily = page == shelf.today
-        let label = status.personal ? "Continue" : "Start coloring"
-        ZStack(alignment: .bottomTrailing) {
+        // The image, caption and action are one accessible button. The menu is
+        // a sibling so it never triggers the underlying page.
+        ZStack(alignment: .topTrailing) {
             PageButton(shelf: shelf, page: page, prefix: daily ? "Today’s Page. " : "") {
-                VStack(alignment: .leading, spacing: 2) {
-                    Spacer(minLength: 0)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if daily { Text("Today’s Page").font(.caption.weight(.medium)) }
-                        HStack(spacing: 8) {
-                            Text(label).font(.headline)
-                            Image(systemName: "arrow.right").font(.subheadline.weight(.bold))
-                        }
-                        if status.personal { Text(page.title).font(.subheadline) }
+                if let artWidth = layout.featureArtWidth {
+                    HStack(spacing: 20) {
+                        cover.frame(width: artWidth)
+                        stackedCaption
                     }
-                    .multilineTextAlignment(.leading)
-                    .foregroundStyle(theme.background)
-                    .padding(.horizontal, 18).padding(.vertical, 11)
-                    .frame(minHeight: 46)
-                    .background(theme.accent, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .padding(.trailing, 48)
+                } else {
+                    VStack(alignment: .leading, spacing: 9) {
+                        cover
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) {
+                                caption.fixedSize()
+                                Spacer(minLength: 0)
+                                action.fixedSize()
+                            }
+                            stackedCaption
+                        }
+                    }
                 }
-                .padding(12).frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
-                .background { PageImage(shelf: shelf, page: page, featured: true) }
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             PageOptions(shelf: shelf, page: page)
-                .padding(7)
+                .padding(6)
+                .padding(.trailing, layout.width - (layout.featureArtWidth ?? layout.width))
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var daily: Bool { page == shelf.today }
+
+    private var cover: some View {
+        let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
+        return PageImage(shelf: shelf, page: page)
+            .frame(height: layout.featureHeight)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.08)))
+    }
+
+    private var caption: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(daily ? "Today’s Page · Free" : page.groupName)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(page.title).font(.system(.title2, design: .serif, weight: .bold))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .multilineTextAlignment(.leading)
+    }
+
+    private var action: some View {
+        let status = shelf.catalog[page]
+        let label = status.needsReview ? "Review save" : (status.personal ? "Continue" : "Start coloring")
+        return HStack(spacing: 8) {
+            Text(label).font(.headline).fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "arrow.forward").font(.subheadline.bold())
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .frame(minHeight: 46)
+        .foregroundStyle(theme.background)
+        .background(theme.accent, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var stackedCaption: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            caption
+            action
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -208,7 +247,7 @@ struct GalleryCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.primary.opacity(0.08)))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(page.title).font(.subheadline.weight(.semibold))
+                        Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
                         if status.needsReview {
                             Label("Review save", systemImage: "exclamationmark.circle")
                                 .font(.caption).foregroundStyle(theme.accent)
@@ -278,7 +317,7 @@ struct SpecialPage: View {
     private var label: some View {
         HStack(spacing: 13) {
             PageImage(shelf: shelf, page: page)
-                .frame(width: 58, height: 70)
+                .frame(width: 49, height: 60)
                 .clipShape(RoundedRectangle(cornerRadius: 9))
             VStack(alignment: .leading, spacing: 2) {
                 Text(page.isBonus ? "Bonus page" : "Today’s Page · Free")
@@ -292,7 +331,7 @@ struct SpecialPage: View {
             Image(systemName: locked ? "lock" : "arrow.up.right")
                 .font(.body.weight(.semibold)).foregroundStyle(theme.accent)
         }
-        .padding(10)
+        .padding(.horizontal, 10).padding(.vertical, 8)
         .contentShape(Rectangle())
     }
 }

@@ -487,6 +487,39 @@ final class DappleUITests: XCTestCase {
         }
     }
 
+    func testCoverSearchAndEmptyStudioRoutes() {
+        app.launch()
+        XCTAssertEqual(find("gallery-heading").label, "Library")
+        let searchBox = find("search-drawings")
+        let cover = find("open-bakery")
+        XCTAssertLessThanOrEqual(searchBox.frame.maxY, cover.frame.minY)
+        XCTAssertLessThanOrEqual(find("levels").frame.maxY, cover.frame.minY)
+        search("nonexistent-drawing")
+        XCTAssertFalse(cover.exists)
+        reveal("reset-filters")
+        tap("reset-filters")
+        XCTAssertTrue(cover.waitForExistence(timeout: 3))
+
+        tap("tab-studio")
+        XCTAssertEqual(find("gallery-heading").label, "Studio")
+        XCTAssertFalse(item("open-bakery").exists)
+        reveal("browse-library")
+        tap("browse-library")
+        tap("open-bakery")
+        draw()
+        waitUntilEnabled("undo")
+        tap("close-editor")
+        tap("tab-studio")
+        XCTAssertEqual(find("drawing-count").label, "1 drawing")
+        search("bakery")
+        tap("open-bakery")
+        XCTAssertEqual(find("close-editor").label, "Back to Studio")
+        tap("close-editor")
+        XCTAssertEqual(find("search-drawings").value as? String, "bakery")
+        XCTAssertTrue(find("filter-in-progress").isSelected)
+        record("Studio after returning to a search")
+    }
+
     func testGalleryDockSelectionAndReselection() {
         app.launch()
         checkDock("Library")

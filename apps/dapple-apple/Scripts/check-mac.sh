@@ -46,6 +46,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
+        testCoverSearchAndEmptyStudioRoutes \
         testGalleryDockSelectionAndReselection testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \

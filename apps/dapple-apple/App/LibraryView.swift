@@ -200,7 +200,7 @@ private struct GalleryTabs: View {
                         }
                         .frame(width: bounds.width, height: bounds.height)
                         .position(x: bounds.midX, y: bounds.midY)
-                        .animation(reduceMotion ? nil : .smooth, value: selected)
+                        .animation(reduceMotion ? nil : GleamMotion.selection, value: selected)
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -219,10 +219,7 @@ private struct GalleryView: View {
         let display = GalleryPresentation(
             selection, catalog: shelf.catalog, today: shelf.today, offersTestAds: shelf.offersTestAds)
         VStack(alignment: .leading, spacing: 12) {
-            if selection.tab != .library {
-                Text(selection.tab.rawValue).galleryTitle()
-            }
-            GalleryHeader(shelf: shelf, layout: layout, page: display.featured)
+            GalleryHeader(shelf: shelf, layout: layout, page: display.featured, count: display.count)
             GalleryFilters(shelf: shelf)
             if let daily = display.daily {
                 SpecialPage(shelf: shelf, page: daily)
@@ -258,16 +255,35 @@ private struct GalleryView: View {
             }
             if display.count == 0 {
                 ContentUnavailableView {
-                    Label("No drawings here", systemImage: selection.tab == .favorites ? "heart" : "paintbrush")
+                    VStack(spacing: 22) {
+                        if emptyShelf {
+                            Image(decorative: selection.tab == .favorites ? "garden-anemones" : "tea-for-two")
+                                .resizable().scaledToFit()
+                                .frame(width: 88, height: 116)
+                                .padding(8)
+                                .background(Color(rgb: 0xFFFBF2), in: RoundedRectangle(cornerRadius: 8))
+                                .rotationEffect(.degrees(-6))
+                                .shadow(color: .black.opacity(0.11), radius: 8, y: 5)
+                                .accessibilityHidden(true)
+                        }
+                        Text(emptyTitle)
+                            .font(.system(.title2, design: .serif, weight: .bold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("empty-title")
+                    }
                 } description: {
                     Text(emptyMessage)
                 } actions: {
                     if !selection.query.isEmpty || selection.filter != selection.choices.first {
                         SecondaryAction(title: "Reset filters") { shelf.selection.resetSearch() }
+                            .accessibilityIdentifier("reset-filters")
                     } else {
                         SecondaryAction(title: "Browse Library") { shelf.selection.select(.library) }
+                            .accessibilityIdentifier("browse-library")
                     }
                 }
+                .frame(maxWidth: 375)
                 .frame(maxWidth: .infinity)
             }
             if selection.tab == .studio && display.count > 0 && !shelf.settingsIssue {
@@ -278,10 +294,22 @@ private struct GalleryView: View {
         }
     }
 
+    private var emptyShelf: Bool {
+        let selection = shelf.selection
+        return selection.query.isEmpty && selection.filter == selection.choices.first
+            && (selection.tab == .studio || selection.tab == .favorites)
+    }
+
+    private var emptyTitle: String {
+        if !shelf.selection.query.isEmpty { return "No matching drawings" }
+        if !emptyShelf { return "No drawings here" }
+        return shelf.selection.tab == .favorites ? "No favorites yet" : "No drawings in progress"
+    }
+
     private var emptyMessage: String {
         if !shelf.selection.query.isEmpty { return "Try a different subject, collection or title." }
         if shelf.selection.tab == .favorites && shelf.kit.favorites.isEmpty {
-            return "Use a drawing’s page menu to add it to Favorites."
+            return "Choose Add to Favorites from a drawing’s page menu."
         }
         switch shelf.selection.filter {
         case .finished: return "Choose Mark as finished in a drawing’s page menu."
