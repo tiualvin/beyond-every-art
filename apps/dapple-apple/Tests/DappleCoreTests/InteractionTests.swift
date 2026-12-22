@@ -39,6 +39,37 @@ final class InteractionTests: XCTestCase {
         XCTAssertFalse(engine.needsFit)
     }
 
+    func testAllPagesOpenAndRefitUprightAcrossOrientationChanges() throws {
+        let painting = try Painting(guide: Fixture.guide)
+        // Also exercise a wide sheet, even though today's catalog is portrait.
+        let sheets = Artwork.all.map(\.paper) + [CGRect(x: 0, y: 0, width: 540, height: 360)]
+        for sheet in sheets {
+            let phone = EditorLayout(size: small.frame.size, paper: sheet)
+            let landscape = EditorLayout(
+                size: CGSize(width: 1194, height: 834), insets: .init(top: 24, bottom: 20),
+                paper: sheet)
+            let engine = CanvasInput(painting: painting, layout: phone)
+            for layout in [phone, landscape, phone] {
+                engine.resize(layout)
+                XCTAssertFalse(engine.needsFit)
+                XCTAssertEqual(engine.pose.angle, 0)
+                let origin = engine.pose.screen(.zero)
+                let corner = engine.pose.screen(CGPoint(x: sheet.width, y: sheet.height))
+                XCTAssertTrue(layout.fitBounds.contains(origin))
+                XCTAssertTrue(layout.fitBounds.contains(corner))
+                equal(engine.pose.screen(CGPoint(x: sheet.width, y: 0)), CGPoint(x: corner.x, y: origin.y))
+                equal(engine.pose.screen(sheet.center), layout.fitBounds.center)
+                engine.display(engine.target(.rotateRight))
+                XCTAssertTrue(engine.needsFit)
+                XCTAssertEqual(engine.pose.angle, .pi / 12, accuracy: 0.0001)
+                XCTAssertEqual(engine.target(.straighten), layout.fitted)
+                XCTAssertEqual(engine.target(.fill).angle, 0)
+                engine.display(engine.target(.fit))
+                XCTAssertEqual(engine.pose, layout.fitted)
+            }
+        }
+    }
+
     func testViewportMatrixAllFittedCornersAndControlsClearInsets() {
         // Full viewport, then top, right, bottom and left safe-area insets.
         let frames: [[CGFloat]] = [
@@ -229,6 +260,7 @@ final class InteractionTests: XCTestCase {
         engine.begin(b, tools: tools, kit: kit)
         XCTAssertFalse(engine.drawing)
         engine.move(contact(2, 250, 270, 1.04))
+        XCTAssertGreaterThan(engine.pose.angle, 0)
         XCTAssertTrue(engine.needsFit)
         XCTAssertNil(engine.end(contact(2, 250, 270, 1.06)))
         engine.move(contact(1, 130, 220, 1.1))
@@ -236,6 +268,7 @@ final class InteractionTests: XCTestCase {
         XCTAssertEqual(snapshot, engine.painting.surface.copyPixels())
         XCTAssertFalse(engine.painting.document.canUndo)
         engine.display(engine.target(.fit))
+        XCTAssertEqual(engine.pose.angle, 0)
         XCTAssertFalse(engine.needsFit)
     }
 
@@ -270,6 +303,7 @@ final class InteractionTests: XCTestCase {
         let original = engine.pose.paper(pad.fitBounds.center)
         engine.resize(small)
         equal(engine.pose.paper(small.fitBounds.center), original)
+        XCTAssertEqual(engine.pose.angle, -.pi / 12, accuracy: 0.0001)
         XCTAssertTrue(engine.needsFit)
         var lines = kit
         lines.insideLines = true

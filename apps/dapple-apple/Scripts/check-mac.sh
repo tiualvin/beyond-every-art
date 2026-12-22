@@ -44,6 +44,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testClippedAwningAndColorAfterEraser testLargeTypeDarkControls \
         testAnchoredBrushStripColorShortcutAndHistory testMixColorAndResume \
         testWheelPreviewCommitsOnceBeforeDrawingSuspendingOrClosing \
+        testAllPagesOpenAndRefitUprightAcrossOrientationChanges testScenicPagesOpenInLandscapeAndReturnToFit \
         testFillDrawAboveControlsAndRestoreFit testSoftwareFillHasNoGapWithToolsVisible \
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
@@ -61,7 +62,7 @@ while IFS=$'\t' read -r kind identifier version name; do
             failed=1
         fi
     done
-    for test in testCompositeMatchesCPUAfterDirtyUploadEraseAndUndo testTiltedFitZoomAndEdgeToEdgeFill \
+    for test in testCompositeMatchesCPUAfterDirtyUploadEraseAndUndo testUprightFitRotationZoomAndEdgeToEdgeFill \
         testVectorPrintAndThemedDeskMatchCPU; do
         if grep -Ei "$test.*skipped" "$work/$kind.log" >/dev/null; then
             echo "$kind skipped $test. Metal validation is outstanding." >&2

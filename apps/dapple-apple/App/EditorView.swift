@@ -32,7 +32,7 @@ struct EditorView: View {
                 editor(
                     EditorLayout(
                         size: window.size, insets: insets, largeText: type >= .xxLarge,
-                        paper: studio.artwork.paper, tilt: studio.kit.fixed ? 0 : PaperPose.tilt))
+                        paper: studio.artwork.paper))
             }
             .ignoresSafeArea(.container, edges: .all)
         }
@@ -202,7 +202,6 @@ struct EditorView: View {
         } label: {
             Image(systemName: locked ? "lock" : "doc")
                 .font(.system(size: 20, weight: .medium))
-                .rotationEffect(.degrees(locked ? 0 : -13))
                 .frame(width: 49, height: 48)
                 .background {
                     if active {

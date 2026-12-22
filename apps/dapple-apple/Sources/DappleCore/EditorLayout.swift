@@ -15,7 +15,6 @@ struct EditorLayout: Equatable {
     }
 
     let paper: CGRect
-    let tilt: CGFloat
     let frame: CGRect
     let safeArea: CGRect
     let side: Bool
@@ -29,10 +28,9 @@ struct EditorLayout: Equatable {
 
     init(
         size: CGSize, insets: Insets = Insets(), largeText: Bool = false,
-        paper: CGRect = Artwork.bakeryNap.paper, tilt: CGFloat = PaperPose.tilt
+        paper: CGRect = Artwork.bakeryNap.paper
     ) {
         self.paper = paper
-        self.tilt = tilt
         frame = CGRect(origin: .zero, size: size)
         let left = max(0, insets.left), topInset = max(0, insets.top)
         let width = max(0, size.width - left - max(0, insets.right))
@@ -110,7 +108,15 @@ struct EditorLayout: Equatable {
         return CGRect(x: tray.minX, y: panelBottom - height, width: tray.width, height: height)
     }
 
-    var fitted: PaperPose { PaperPose.fit(in: fitBounds, angle: tilt, sheet: paper) }
+    /// Open and Fit share an upright page. Locking restricts gestures only.
+    var fitted: PaperPose {
+        let pad: CGFloat = min(fitBounds.width, fitBounds.height) >= 500 ? 20 : 8
+        let scale = min(
+            4, max(1, fitBounds.width - 2 * pad) / paper.width,
+            max(1, fitBounds.height - 2 * pad) / paper.height)
+        return PaperPose(center: fitBounds.center, scale: scale, angle: 0, sheet: paper)
+    }
+
     var minimumScale: CGFloat { min(0.4, fitted.scale) }
     var usable: Bool { fitBounds.width > 1 && fitBounds.height > 1 && safeArea.width > 1 && safeArea.height > 1 }
 
@@ -151,17 +157,6 @@ struct PaperPose: Equatable {
     var scale: CGFloat
     var angle: CGFloat
     var sheet: CGRect = Artwork.bakeryNap.paper
-    static let tilt: CGFloat = -.pi / 63
-
-    static func fit(in rect: CGRect, angle: CGFloat = tilt, sheet: CGRect = Artwork.bakeryNap.paper) -> PaperPose {
-        let c = abs(cos(angle)), s = abs(sin(angle))
-        let page = sheet
-        let w = page.width * c + page.height * s
-        let h = page.height * c + page.width * s
-        let pad: CGFloat = min(rect.width, rect.height) >= 500 ? 20 : 8
-        let zoom = min(4, max(1, rect.width - 2 * pad) / w, max(1, rect.height - 2 * pad) / h)
-        return PaperPose(center: rect.center, scale: zoom, angle: angle, sheet: sheet)
-    }
 
     func screen(_ p: CGPoint) -> CGPoint {
         let d = CGPoint(x: p.x - sheet.midX, y: p.y - sheet.midY)

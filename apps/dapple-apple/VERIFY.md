@@ -4,6 +4,14 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Upright canvas · 22 December 2026
+
+New and resumed drawings start at 0° in both Paper and Fixed modes. Fit and Center restore the same upright sheet. Turning the paper by hand still works in Paper mode. Changing device orientation preserves an intentional turn. Fill keeps its existing edge-to-edge crop. The change affects the viewport only. No drawing or save format changed.
+
+The new regression test reproduced the old −2.86° angle before the fix. On Linux, Swift 6.1.2 passed 102 portable tests in Debug, Release and AddressSanitizer builds with leak detection disabled. All 49 artwork files matched their checksums. A separate geometry check covered 3,360 combinations of viewport, safe area, text size and paper, including the 13 catalog pages and a synthetic wide sheet.
+
+To capture the real iPad screens, run **DappleUITests/testScenicPagesOpenInLandscapeAndReturnToFit** on a full-screen iPad Simulator in Xcode. It opens three scenic pages from Library search, attaches opening, Brushes and Fill screenshots and compares the restored Fit pixels. The separate Metal test checks upright and manually rotated rendering. Both need an Apple runtime. The preview renders used a 1194 × 834 point layout, simulated 24-point top and 20-point bottom insets, the Swift layout and CPU painting code, and reconstructed controls.
+
 ## Pinned Settings and inline filters · 22 December 2026
 
 Starting from `de43d9b2d322`, the browsing header sits above the scroll view. Settings stays in the same corner in Library, Favorites, Studio and Search. The subject and level rows share one space. Choosing a subject from the Themes tile also keeps the previous difficulty available when switching back.

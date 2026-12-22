@@ -214,14 +214,11 @@ final class DappleUITests: XCTestCase {
         tap("tool-brush")
         let bottom = find("brush-ink").frame.minY
         let height = bottom - top
-        let angle: CGFloat = -.pi / 63
-        let c = cos(angle), s = sin(angle)
         let pad: CGFloat = min(frame.width, height) >= 500 ? 20 : 8
-        let scale = min((frame.width - 2 * pad) / (360 * c - 535 * s), (height - 2 * pad) / (535 * c - 360 * s))
+        let scale = min((frame.width - 2 * pad) / 360, (height - 2 * pad) / 535)
         func awning(_ x: CGFloat) -> XCUICoordinate {
-            let dx = x - 180, dy: CGFloat = 36 - 267.5
-            let sx = frame.midX + scale * (dx * c - dy * s)
-            let sy = (top + bottom) / 2 + scale * (dx * s + dy * c)
+            let sx = frame.midX + scale * (x - 180)
+            let sy = (top + bottom) / 2 + scale * (36 - 267.5)
             // The open tray takes accessibility focus. Touch the exposed
             // paper through the app window without closing the tray first.
             return app.coordinate(
@@ -253,6 +250,39 @@ final class DappleUITests: XCTestCase {
         first.press(forDuration: 0.05, thenDragTo: neighbor)
         waitUntilEnabled("undo")
         XCTAssertNotEqual(try sample(neighbor), original)
+    }
+
+    func testScenicPagesOpenInLandscapeAndReturnToFit() throws {
+        app.launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        for (name, id) in [
+            ("Hillside cottages", "hillside-cottages"),
+            ("Coastal walk", "coastal-walk"),
+            ("Olive grove", "olive-grove"),
+        ] {
+            search(name)
+            reveal("open-" + id)
+            tap("open-" + id)
+            let canvas = find("paper")
+            XCTAssertTrue(canvas.label.contains(name))
+            XCTAssertGreaterThan(canvas.frame.width, canvas.frame.height)
+            XCTAssertTrue(find("fill-screen").isHittable)
+            let original = try paperPixels()
+            record("\(name) • Landscape opening")
+            tap("tool-brush")
+            XCTAssertTrue(find("brush-ink").isHittable)
+            record("\(name) • Brushes")
+            tap("close-tray")
+            tap("fill-screen")
+            XCTAssertTrue(find("show-tools").isHittable)
+            record("\(name) • Fill")
+            tap("show-tools")
+            tap("fit")
+            XCTAssertTrue(find("fill-screen").isHittable)
+            XCTAssertEqual(try paperPixels(), original)
+            tap("close-editor")
+            tap("close-search")
+        }
     }
 
     func testFillDrawAboveControlsAndRestoreFit() throws {
