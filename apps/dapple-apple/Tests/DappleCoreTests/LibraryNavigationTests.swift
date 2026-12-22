@@ -56,8 +56,9 @@ final class LibraryNavigationTests: XCTestCase {
             .init(filter: .allLevels), catalog: catalog, today: .lunaMoth, offersTestAds: true)
         XCTAssertEqual(levels.sections.flatMap(\.pages).count, 13)
         XCTAssertNil(levels.featured)
-        XCTAssertNil(levels.daily)
-        XCTAssertFalse(levels.bonus)
+        // Changing a filter below the rail never collapses the content above it.
+        XCTAssertEqual(levels.daily, .lunaMoth)
+        XCTAssertTrue(levels.bonus)
     }
 
     func testEveryPageFinishedStillLeavesAReachableLibrary() {
@@ -75,6 +76,63 @@ final class LibraryNavigationTests: XCTestCase {
         XCTAssertEqual(studio.pages(from: catalog).count, 13)
     }
 
+    func testFreshLibraryAndContinueOnlyForRealAvailableHistory() {
+        var shelf = GalleryCatalog()
+        let first = GalleryPresentation(.init(), catalog: shelf, today: .teaForTwo, offersTestAds: true)
+        XCTAssertNil(first.featured)
+        XCTAssertEqual(first.daily, .teaForTwo)
+        XCTAssertTrue(first.bonus)
+        XCTAssertEqual(first.sections.flatMap(\.pages), Artwork.free.filter { $0 != .teaForTwo })
+        XCTAssertEqual(GalleryTab.allCases, [.library, .favorites, .studio])
+
+        // A recovery or a newer finished drawing cannot displace a redo-only save.
+        shelf[.moonriseCove].history = 1
+        shelf[.moonriseCove].updatedAt = 400
+        shelf[.bakeryNap].history = 2
+        shelf[.bakeryNap].updatedAt = 300
+        shelf[.bakeryNap].needsReview = true
+        shelf[.pondPals].history = 1
+        shelf[.pondPals].updatedAt = 200
+        shelf[.pondPals].finished = true
+        shelf[.windowSeat].updatedAt = 150
+        XCTAssertNil(shelf.feature)
+        shelf[.teaForTwo].history = 3
+        shelf[.teaForTwo].updatedAt = 100
+        XCTAssertEqual(shelf[.teaForTwo].marks, 0)
+        let sameDay = GalleryPresentation(.init(), catalog: shelf, today: .teaForTwo, offersTestAds: true)
+        XCTAssertEqual(sameDay.featured, .teaForTwo)
+        XCTAssertNil(sameDay.daily)
+        XCTAssertTrue(sameDay.sections.flatMap(\.pages).contains(.bakeryNap))
+        shelf[.bakeryNap].needsReview = false
+        XCTAssertEqual(shelf.feature, .bakeryNap)
+        shelf.unlocked.insert(.moonriseCove)
+        XCTAssertEqual(shelf.feature, .moonriseCove)
+    }
+
+    func testSubjectsLevelsSearchAndCreditsPreserveTheEntireMatchingSet() {
+        var catalog = GalleryCatalog()
+        catalog[.flowerShop].history = 1
+        for filter in GalleryTab.library.filters + PageFilter.levels {
+            let selection = GallerySelection(filter: filter)
+            let expected = selection.pages(from: catalog)
+            let search = GalleryPresentation(
+                selection, catalog: catalog, today: .hillsideCottages, offersTestAds: true, searching: true)
+            XCTAssertNil(search.featured)
+            XCTAssertNil(search.daily)
+            XCTAssertFalse(search.bonus)
+            XCTAssertEqual(search.sections.flatMap(\.pages), expected)
+            let browsing = GalleryPresentation(
+                selection, catalog: catalog, today: .hillsideCottages, offersTestAds: true)
+            XCTAssertEqual(browsing.featured, .flowerShop)
+            XCTAssertEqual(browsing.daily, .hillsideCottages)
+            XCTAssertTrue(browsing.bonus)
+            if filter != .all { XCTAssertEqual(browsing.sections.flatMap(\.pages), expected) }
+        }
+        XCTAssertEqual(GallerySelection(query: "BEYOND every art").pages(from: catalog), Artwork.free)
+        XCTAssertEqual(GallerySelection(query: "beyond pond").pages(from: catalog), [.pondPals])
+        XCTAssertTrue(GallerySelection(query: "beyond cove").pages(from: catalog).isEmpty)
+    }
+
     func testResponsiveGridInCompactPortraitLandscapeSplitViewAndLargeType() {
         let cases: [(CGFloat, CGFloat, Int)] = [
             (320, 430, 2), (390, 684, 2), (430, 723, 2), (610, 236, 3), (744, 245, 3),
@@ -84,40 +142,55 @@ final class LibraryNavigationTests: XCTestCase {
             let size = CGSize(width: width, height: height)
             for tab in GalleryTab.allCases {
                 let metrics = GalleryLayout(viewport: size, tab: tab, accessibility: false, largeType: false)
-                XCTAssertEqual(metrics.columns, expected)
+                XCTAssertEqual(metrics.columns, tab == .library ? 2 : expected)
                 XCTAssertLessThanOrEqual(metrics.width, width - 32)
                 XCTAssertGreaterThan(metrics.tileHeight, 110)
-                XCTAssertGreaterThanOrEqual(metrics.featureHeight, 130)
-                XCTAssertLessThanOrEqual(metrics.featureHeight, 300)
-                if let image = metrics.featureArtWidth {
-                    XCTAssertGreaterThanOrEqual(metrics.width - image - 20, 210, "Room for a caption and action")
-                }
+                XCTAssertLessThanOrEqual(metrics.railHeight, height < 420 ? 180 : 266)
+                XCTAssertLessThanOrEqual(metrics.resumeWidth, metrics.width / 3)
+                XCTAssertGreaterThanOrEqual(metrics.dockHeight, 44)
+                let pill = metrics.tabBarWidth
+                XCTAssertGreaterThanOrEqual((pill - 6) / CGFloat(GalleryTab.allCases.count), 44)
                 let large = GalleryLayout(viewport: size, tab: tab, accessibility: true, largeType: true)
                 XCTAssertLessThanOrEqual(large.columns, 2)
-                XCTAssertNil(large.featureArtWidth)
-                XCTAssertFalse(large.inlineHeader)
                 if width < 520 { XCTAssertEqual(large.columns, 1) }
             }
         }
     }
 
-    func testCoverAndSearchReflowWithoutChangingTheGridOrDrawing() {
-        let phone = GalleryLayout(
-            viewport: CGSize(width: 390, height: 684), tab: .library, accessibility: false, largeType: false)
-        XCTAssertEqual(phone.featureHeight, 186)
-        XCTAssertNil(phone.featureArtWidth)
-        XCTAssertFalse(phone.inlineHeader)
-        XCTAssertEqual(phone.columns, 2)
-        for viewport in [CGSize(width: 750, height: 305), CGSize(width: 1194, height: 705)] {
-            let metrics = GalleryLayout(
-                viewport: viewport, tab: .library, accessibility: false, largeType: false)
-            XCTAssertNotNil(metrics.featureArtWidth)
-            XCTAssertTrue(metrics.inlineHeader)
-            XCTAssertLessThanOrEqual(metrics.featureHeight + 74, viewport.height)
-            let scaled = GalleryLayout(
-                viewport: viewport, tab: .library, accessibility: false, largeType: true)
-            XCTAssertNil(scaled.featureArtWidth)
-            XCTAssertFalse(scaled.inlineHeader)
+    func testLowDockSharesOneSafeAreaAndDoesNotStretchOnIPad() {
+        for (inset, expected) in [(0, 8), (20, 16), (21, 16), (34, 22)] {
+            let phone = GalleryLayout(
+                viewport: CGSize(width: 375, height: 734), tab: .library, accessibility: false,
+                largeType: false, bottomSafeArea: CGFloat(inset))
+            XCTAssertEqual(phone.dockBottom, CGFloat(expected))
+            XCTAssertEqual(phone.dockWidth, 343)
+            XCTAssertEqual(phone.dockHeight, 56)
+            XCTAssertEqual(phone.landingHeight + 8 + phone.dockHeight + phone.dockBottom, 734 + CGFloat(inset))
+        }
+        let pad = GalleryLayout(
+            viewport: CGSize(width: 1194, height: 790), tab: .library, accessibility: false,
+            largeType: false, bottomSafeArea: 20)
+        XCTAssertEqual(pad.dockWidth, 380)
+        XCTAssertEqual(pad.width, 700)
+        XCTAssertEqual(pad.columns, 2)
+        XCTAssertEqual(pad.dockBottom, 16)
+    }
+
+    func testDockSlotsDuringRotationAndInVeryNarrowWindows() {
+        for width: CGFloat in [0, 220, 260, 320, 375, 393, 430, 507, 744, 1194] {
+            for height: CGFloat in [0, 285, 430, 734, 812] {
+                for inset: CGFloat in [0, 20, 21, 34, 50] {
+                    let layout = GalleryLayout(
+                        viewport: CGSize(width: width, height: height), tab: .library,
+                        accessibility: true, largeType: true, bottomSafeArea: inset)
+                    XCTAssertGreaterThanOrEqual((layout.tabBarWidth - 6) / 3, 44)
+                    XCTAssertGreaterThanOrEqual(layout.dockHeight - 6, 44)
+                    XCTAssertGreaterThanOrEqual(layout.dockBottom, inset - 12)
+                    XCTAssertEqual(layout.tabBarWidth + GalleryLayout.dockGap + layout.dockHeight, layout.dockWidth)
+                    if width >= 220 { XCTAssertLessThanOrEqual(layout.dockWidth, width) }
+                    XCTAssertGreaterThanOrEqual(layout.landingHeight, 0)
+                }
+            }
         }
     }
 

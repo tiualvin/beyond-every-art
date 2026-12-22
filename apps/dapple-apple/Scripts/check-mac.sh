@@ -49,6 +49,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
         testCoverSearchAndEmptyStudioRoutes testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
+        testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
         testGalleryDockSelectionAndReselection testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \

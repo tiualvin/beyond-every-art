@@ -13,7 +13,6 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Settings").galleryTitle()
             VStack(alignment: .leading, spacing: 12) {
                 Text("Appearance").font(.headline).accessibilityAddTraits(.isHeader)
                 LazyVGrid(

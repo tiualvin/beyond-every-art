@@ -4,6 +4,21 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Curated Library · 22 December 2026
+
+This pass starts at `623c818bf2208804c8a9d8d451604e03dedabf97`. It keeps the same drawing engine, app identity, storage and test-ad receipts. The earlier sections record older layouts, including the former Settings tab and cover.
+
+On Linux, Swift 6.1.2 passed 94 portable tests before the change and 97 after it in both Debug and Release. All 49 artwork hashes matched. The separate ink check matched the scalar and vector output for 3,200 strokes with AddressSanitizer and UndefinedBehaviorSanitizer enabled. Coverage includes the fresh Library, redo-only work, recovery, duplicate daily and bonus routes, subjects, levels, credit search, and 250 combinations of window size and bottom inset. The layout tests use proposed dimensions. They cannot establish the rendered bounds of a system tab bar.
+
+### Apple checks for this version
+
+Run **⌘U** with the Dapple scheme, or run `bash Scripts/check-mac.sh` on a Mac with iPhone and iPad simulators installed. The UI tests use separate temporary books. Before using the device build, check the following.
+
+1. In a fresh Debug book, verify the top-right gear, free Today, Themes and Moonrise Cove in order. The first edit should introduce Continue. Undo that edit, relaunch, then redo it from Continue. When editing Today, look for a single Continue card marked Today.
+2. Choose **Themes → Animals**. Check that the Library scrolls to the subject filters. Choose **All** and **Levels**. Check the two-column layout, full illustrations, title and studio credit, then scroll until the last caption clears the dock. Open a drawing and return to the same filter.
+3. Search from Library, Favorites and Studio. Open and close a result, verify the query, then close Search and check the original list. Open Settings, change appearance and go back to the same tab. Try a skipped and a completed simulated ad for each reward.
+4. Check portrait, landscape, iPad Split View, large text, VoiceOver, Reduce Motion and Increase Contrast. The three tab targets and separate Search control must each be at least 44 pt. The pill and Search should share a centerline above the home indicator. Try the home gesture and verify that a tab change never slides or dissolves the page. Check the native iPhone bar and the iPad and iOS 17–18 fallback separately.
+
 ## Gleam design and interaction pass · 22 December 2026
 
 The baseline is `0e5b7aa9fbb14ad604cfa943710d320fe189870f`. Gleam keeps the Dapple scheme, bundle identifier and storage root. The PDF studies are concept renders. The following checks ran on Linux with Swift 6.1.2.

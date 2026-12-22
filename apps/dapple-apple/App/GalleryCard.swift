@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// A small gallery image is a composite of the print and the user's marks.
-/// Only the gallery crops this image. Every editor opens the entire sheet.
+/// The Library shows the complete sheet, straight and centered in its frame.
 struct PageImage: View {
     let shelf: Bookshelf
     let page: Artwork
+    var wholePage = false
     @State private var image: CGImage?
     @State private var loaded = ""
 
@@ -39,7 +40,7 @@ struct PageImage: View {
 
     private func picture(_ image: CGImage, size: CGSize) -> some View {
         let sx = size.width / CGFloat(image.width), sy = size.height / CGFloat(image.height)
-        let fit = page.kind == .drawing
+        let fit = wholePage || page.kind == .drawing
         let scale = fit ? min(sx, sy) : max(sx, sy)
         let height = CGFloat(image.height) * scale
         // Keep the sleeping tabby in view even on a shallow landscape cover.
@@ -107,6 +108,7 @@ private struct PageOptions: View {
     let shelf: Bookshelf
     let page: Artwork
     var floating = true
+    var placement = ""
 
     var body: some View {
         Menu {
@@ -124,7 +126,7 @@ private struct PageOptions: View {
                 .contentShape(Circle())
         }
         .accessibilityLabel("Page options for " + page.title)
-        .accessibilityIdentifier("options-" + page.id)
+        .accessibilityIdentifier(placement + "options-" + page.id)
     }
 }
 
@@ -132,10 +134,13 @@ private struct PageButton<Content: View>: View {
     let shelf: Bookshelf
     let page: Artwork
     var prefix = ""
+    var placement = ""
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         let status = shelf.catalog[page]
+        let state =
+            status.finished ? "Finished" : status.personal ? "Saved on this device" : page.difficulty.rawValue
         let action = status.needsReview ? "Review " : (status.personal ? "Continue " : "Start ")
         Button {
             shelf.open(page)
@@ -148,91 +153,176 @@ private struct PageButton<Content: View>: View {
         .contextMenu { PageActions(shelf: shelf, page: page) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(prefix + action + page.title)
-        .accessibilityValue(
-            status.finished ? "Finished" : status.personal ? "Saved on this device" : page.difficulty.rawValue
-        )
+        .accessibilityValue(state + ". " + page.artistCredit)
         .accessibilityHint(page.description + " Hold for page options.")
-        .accessibilityIdentifier(page == .bakeryNap ? "open-bakery" : "open-" + page.id)
+        .accessibilityIdentifier(
+            placement.isEmpty ? (page == .bakeryNap ? "open-bakery" : "open-" + page.id) : placement + page.id)
     }
 }
 
-struct FeaturedPage: View {
+private struct GalleryPaper: View {
+    let shelf: Bookshelf
+    let page: Artwork
+    var radius: CGFloat = 13
+    var inset: CGFloat = 5
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        PageImage(shelf: shelf, page: page, wholePage: true)
+            .padding(inset)
+            .background(Color(rgb: 0xFFFBF2))
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.black.opacity(0.10)))
+    }
+}
+
+private struct ContinueCard: View {
     let shelf: Bookshelf
     let page: Artwork
     let layout: GalleryLayout
     @Environment(\.dappleTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        // The image, caption and action are one accessible button. The menu is
-        // a sibling so it never triggers the underlying page.
-        ZStack(alignment: .topTrailing) {
-            PageButton(shelf: shelf, page: page, prefix: daily ? "Today’s Page. " : "") {
-                if let artWidth = layout.featureArtWidth {
-                    HStack(spacing: 20) {
-                        cover.frame(width: artWidth)
-                        stackedCaption
+        let today = page == shelf.today
+        let stacked = type.isAccessibilitySize || layout.columns == 1
+        let row =
+            stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: layout.width < 320 ? 8 : 15))
+        HStack(spacing: 0) {
+            PageButton(
+                shelf: shelf, page: page, prefix: today ? "Today’s free page. " : "", placement: "continue-"
+            ) {
+                row {
+                    GalleryPaper(shelf: shelf, page: page, radius: 14, inset: 3)
+                        .frame(width: layout.resumeWidth, height: layout.resumeWidth * 1.17)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Continue")
+                            .font(.system(layout.width < 320 ? .title2 : .title, design: .serif, weight: .bold))
+                            .padding(.bottom, 2)
+                        Text(page.title).font(.headline)
+                        Text(today ? "Today · Free" : page.groupName)
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
-                } else {
-                    VStack(alignment: .leading, spacing: 9) {
-                        cover
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 11).padding(.leading, 11)
+            }
+            PageOptions(shelf: shelf, page: page, floating: false, placement: "continue-")
+        }
+        .padding(.trailing, 5)
+        .background(theme.panel, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+struct LibraryPicks: View {
+    let shelf: Bookshelf
+    let display: GalleryPresentation
+    let layout: GalleryLayout
+    let chooseTheme: (PageFilter) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let page = display.featured {
+                ContinueCard(shelf: shelf, page: page, layout: layout)
+                    .padding(.top, 17)
+            }
+            if let daily = display.daily {
+                Text("Today & themes")
+                    .font(.system(.title2, design: .serif, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 23).padding(.bottom, 12)
+                let rail =
+                    layout.columns == 1
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: GalleryLayout.gap))
+                rail {
+                    today(daily)
+                    themes(compact: false)
+                }
+            } else {
+                // Continue already leads to today's one document.
+                themes(compact: true).padding(.top, 18)
+            }
+            if display.bonus {
+                BonusPage(shelf: shelf).padding(.top, 18)
+            }
+        }
+    }
+
+    private func today(_ page: Artwork) -> some View {
+        ZStack(alignment: .bottomTrailing) {
+            PageButton(shelf: shelf, page: page, prefix: "Today’s free page. ", placement: "today-") {
+                VStack(alignment: .leading, spacing: 8) {
+                    GalleryPaper(shelf: shelf, page: page).frame(height: layout.railHeight)
+                    VStack(alignment: .leading, spacing: 2) {
                         ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 10) {
-                                caption.fixedSize()
-                                Spacer(minLength: 0)
-                                action.fixedSize()
-                            }
-                            stackedCaption
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("Today").font(.system(.title3, design: .serif, weight: .bold))
+                                Text("Free").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            }.fixedSize()
+                            Text("Today · Free").font(.headline)
+                        }
+                        Text(page.title).font(.footnote).foregroundStyle(.secondary)
+                        if shelf.catalog[page].needsReview {
+                            Label("Review save", systemImage: "exclamationmark.circle").font(.caption)
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.trailing, 44)
                 }
+                .multilineTextAlignment(.leading)
             }
-            PageOptions(shelf: shelf, page: page)
-                .padding(6)
-                .padding(.trailing, layout.width - (layout.featureArtWidth ?? layout.width))
+            PageOptions(shelf: shelf, page: page, floating: false, placement: "today-")
         }
-        .frame(maxWidth: .infinity)
+        .frame(minWidth: 0, maxWidth: .infinity)
     }
 
-    private var daily: Bool { page == shelf.today }
-
-    private var cover: some View {
-        let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
-        return PageImage(shelf: shelf, page: page)
-            .frame(height: layout.featureHeight)
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.08)))
-    }
-
-    private var caption: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(daily ? "Today’s Page · Free" : page.groupName)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(page.title).font(.system(.title2, design: .serif, weight: .bold))
+    private func themes(compact: Bool) -> some View {
+        let preview: Artwork = display.featured == .pondPals ? .breadDay : .pondPals
+        let group =
+            compact
+            ? AnyLayout(HStackLayout(spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        return Menu {
+            ForEach(GalleryTab.library.filters, id: \.self) { filter in
+                Button {
+                    chooseTheme(filter)
+                } label: {
+                    if shelf.selection.filter == filter {
+                        Label(filter.rawValue, systemImage: "checkmark")
+                    } else {
+                        Text(filter.rawValue)
+                    }
+                }
+                .accessibilityIdentifier("theme-filter-" + filter.rawValue.lowercased())
+            }
+        } label: {
+            group {
+                GalleryPaper(shelf: shelf, page: preview, radius: compact ? 9 : 13)
+                    .frame(width: compact ? 56 : nil, height: compact ? 66 : layout.railHeight)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("Themes").font(.system(.title3, design: .serif, weight: .bold))
+                        Image(systemName: "chevron.forward").font(.caption.bold())
+                    }
+                    Text("Browse by subject").font(.footnote).foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .multilineTextAlignment(.leading)
-    }
-
-    private var action: some View {
-        let status = shelf.catalog[page]
-        let label = status.needsReview ? "Review save" : (status.personal ? "Continue" : "Start coloring")
-        return HStack(spacing: 8) {
-            Text(label).font(.headline).fixedSize(horizontal: false, vertical: true)
-            Image(systemName: "arrow.forward").font(.subheadline.bold())
-        }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .frame(minHeight: 46)
-        .foregroundStyle(theme.background)
-        .background(theme.accent, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    private var stackedCaption: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            caption
-            action
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Themes")
+        .accessibilityHint("Choose a subject to browse matching drawings.")
+        .accessibilityIdentifier("browse-themes")
     }
 }
 
@@ -244,55 +334,71 @@ struct GalleryCard: View {
 
     var body: some View {
         let status = shelf.catalog[page]
-        ZStack(alignment: .topTrailing) {
+        let library = shelf.selection.tab == .library
+        ZStack(alignment: library ? .bottomTrailing : .topTrailing) {
             PageButton(shelf: shelf, page: page) {
-                VStack(alignment: .leading, spacing: 6) {
-                    PageImage(shelf: shelf, page: page)
-                        .frame(height: height)
-                        .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.primary.opacity(0.08)))
+                VStack(alignment: .leading, spacing: 7) {
+                    if library {
+                        GalleryPaper(shelf: shelf, page: page).frame(height: height)
+                    } else {
+                        PageImage(shelf: shelf, page: page)
+                            .frame(height: height)
+                            .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.primary.opacity(0.08)))
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
+                        if library {
+                            Text(page.artistCredit).font(.caption).foregroundStyle(.secondary)
+                        }
                         if status.needsReview {
                             Label("Review save", systemImage: "exclamationmark.circle")
                                 .font(.caption).foregroundStyle(theme.accent)
                         } else if status.finished {
                             Label("Finished", systemImage: "checkmark.circle")
                                 .font(.caption).foregroundStyle(theme.accent)
-                        } else if shelf.selection.tab != .library || shelf.selection.byLevel {
+                        } else if !library {
                             Text(page.groupName).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 2)
+                    .frame(maxWidth: .infinity, minHeight: library ? 44 : nil, alignment: .leading)
+                    .padding(.leading, library ? 0 : 2)
+                    .padding(.trailing, library ? 44 : 2)
                 }
             }
-            HStack(spacing: 0) {
-                if shelf.selection.tab == .favorites {
-                    Button {
-                        shelf.editKit { $0.toggleFavorite(page) }
-                    } label: {
-                        Image(systemName: "heart.fill")
-                            .foregroundStyle(theme.accent)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(theme.background.opacity(0.93)).frame(width: 34, height: 34))
-                            .contentShape(Circle())
+            if library {
+                PageOptions(shelf: shelf, page: page, floating: false)
+            } else {
+                HStack(spacing: 0) {
+                    if shelf.selection.tab == .favorites {
+                        Button {
+                            shelf.editKit { $0.toggleFavorite(page) }
+                        } label: {
+                            Image(systemName: "heart.fill")
+                                .foregroundStyle(theme.accent)
+                                .frame(width: 44, height: 44)
+                                .background(
+                                    Circle().fill(theme.background.opacity(0.93)).frame(width: 34, height: 34)
+                                )
+                                .contentShape(Circle())
+                        }
+                        .accessibilityLabel("Remove \(page.title) from Favorites")
+                        .accessibilityIdentifier("unpin-" + page.id)
                     }
-                    .accessibilityLabel("Remove \(page.title) from Favorites")
-                    .accessibilityIdentifier("unpin-" + page.id)
+                    Spacer(minLength: 0)
+                    PageOptions(shelf: shelf, page: page)
                 }
-                Spacer(minLength: 0)
-                PageOptions(shelf: shelf, page: page)
+                .padding(2)
             }
-            .padding(2)
         }
     }
 }
 
-struct SpecialPage: View {
+private struct BonusPage: View {
     let shelf: Bookshelf
-    let page: Artwork
+    private let page: Artwork = .moonriseCove
     @Environment(\.dappleTheme) private var theme
 
     private var locked: Bool { !shelf.catalog.permits(page) }
@@ -306,37 +412,43 @@ struct SpecialPage: View {
                     label
                 }
                 .buttonStyle(PressFeedback())
-                .accessibilityLabel("Moonrise Cove. Preview rewarded ad test.")
+                .accessibilityLabel("Moonrise Cove. Unlock bonus page with a simulated ad.")
                 .accessibilityIdentifier("offer-moonrise-cove")
             } else {
-                PageButton(shelf: shelf, page: page, prefix: page.isBonus ? "Bonus page. " : "Today’s Page. ") {
+                PageButton(shelf: shelf, page: page, prefix: "Bonus page. ", placement: "bonus-") {
                     label
                 }
-                PageOptions(shelf: shelf, page: page, floating: false)
+                PageOptions(shelf: shelf, page: page, floating: false, placement: "bonus-")
             }
         }
         .padding(.trailing, 4)
-        .background(theme.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(theme.panel, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
     }
 
     private var label: some View {
-        HStack(spacing: 13) {
-            PageImage(shelf: shelf, page: page)
-                .frame(width: 49, height: 60)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
+        HStack(spacing: 12) {
+            GalleryPaper(shelf: shelf, page: page, radius: 9, inset: 2)
+                .frame(width: 45, height: 54)
             VStack(alignment: .leading, spacing: 2) {
-                Text(page.isBonus ? "Bonus page" : "Today’s Page · Free")
-                    .font(.caption.weight(.semibold)).foregroundStyle(theme.accent)
                 Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
-                if locked { Text("Simulated ad").font(.footnote).foregroundStyle(.secondary) }
+                Text(locked ? "Bonus page · Simulated ad" : "Bonus page · Unlocked")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if shelf.catalog[page].needsReview {
+                    Label("Review save", systemImage: "exclamationmark.circle").font(.caption)
+                }
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Image(systemName: locked ? "lock" : "arrow.up.right")
-                .font(.body.weight(.semibold)).foregroundStyle(theme.accent)
+            if locked {
+                HStack(spacing: 6) {
+                    Image(systemName: "lock")
+                    Image(systemName: "chevron.forward").font(.footnote.bold())
+                }
+                .foregroundStyle(theme.accent)
+            }
         }
-        .padding(.horizontal, 10).padding(.vertical, 8)
+        .padding(.horizontal, 9).padding(.vertical, 8)
         .contentShape(Rectangle())
     }
 }

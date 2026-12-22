@@ -40,6 +40,9 @@ struct Artwork: Identifiable, Hashable, Sendable {
     var isBonus: Bool { id == Self.moonriseCove.id }
     var groupName: String { collection ?? category }
 
+    // This edition credits the studio. Collection names are not artist names.
+    var artistCredit: String { "Beyond Every Art" }
+
     // The four examples have a stable order, below any actual edit date.
     var starterOrder: Int {
         switch id {

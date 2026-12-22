@@ -1,107 +1,165 @@
 import SwiftUI
 
 struct GalleryHeader: View {
-    @Bindable var shelf: Bookshelf
-    let layout: GalleryLayout
-    let page: Artwork?
+    let tab: GalleryTab
     let count: Int
+    let settings: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(tab.rawValue)
+                .font(.system(.largeTitle, design: .serif, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("gallery-heading")
+            Spacer(minLength: 0)
+            if count > 0 && tab != .library && type < .xxLarge {
+                Text(count == 1 ? "1 drawing" : "\(count) drawings")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("drawing-count")
+            }
+            Button(action: settings) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 21, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressFeedback())
+            .controlSurface(Circle(), interactive: true)
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("open-settings")
+            .accessibilityShowsLargeContentViewer { Label("Settings", systemImage: "gearshape") }
+        }
+        .frame(minHeight: 46)
+    }
+}
+
+struct GallerySearchBar: View {
+    @Binding var query: String
+    let busy: Bool
+    let close: () -> Void
     @FocusState private var focused: Bool
     @Environment(\.dappleTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        // The field keeps its identity as its results replace the cover.
-        let header =
-            layout.inlineHeader
-            ? AnyLayout(HStackLayout(spacing: 24))
-            : AnyLayout(VStackLayout(spacing: 12))
-        let searchBar =
-            type.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 6))
-            : AnyLayout(HStackLayout(spacing: 8))
-        header {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(shelf.selection.tab.rawValue)
-                    .font(.system(.largeTitle, design: .serif, weight: .bold))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("gallery-heading")
-                if !layout.inlineHeader { Spacer(minLength: 0) }
-                if count > 0 && shelf.selection.tab != .library && type < .xxLarge {
-                    Text(count == 1 ? "1 drawing" : "\(count) drawings")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .fixedSize()
-                        .accessibilityIdentifier("drawing-count")
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
+                TextField("Search drawings", text: $query)
+                    .textFieldStyle(.plain)
+                    .frame(minHeight: 44)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($focused)
+                    .onSubmit { focused = false }
+                    .accessibilityIdentifier("search-drawings")
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                        focused = true
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 17))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+                    .accessibilityIdentifier("clear-search")
                 }
             }
-            .layoutPriority(1)
-            searchBar {
-                search
-                if shelf.selection.tab == .library { levels } else { sort }
+            .padding(.leading, 14)
+            .padding(.trailing, query.isEmpty ? 12 : 0)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(theme.panel, in: Capsule())
+            .overlay {
+                if contrast == .increased {
+                    Capsule().strokeBorder(Color.primary.opacity(0.65), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
             }
+            Button {
+                focused = false
+                close()
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .background(theme.panel, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressFeedback())
+            .accessibilityLabel("Close search")
+            .accessibilityIdentifier("close-search")
         }
-        .onChange(of: shelf.busy) { _, busy in
-            if busy { focused = false }
+        .onAppear { focused = true }
+        .onChange(of: busy) { _, working in
+            if working { focused = false }
         }
-        if let page {
-            FeaturedPage(shelf: shelf, page: page, layout: layout)
+    }
+}
+
+struct GalleryFilters: View {
+    @Binding var selection: GallerySelection
+    let searching: Bool
+    @Environment(\.dappleTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if selection.tab == .library || searching {
+                let header =
+                    type.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                header {
+                    Text(searching ? "Results" : "Explore")
+                        .font(.system(.title2, design: .serif, weight: .bold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    if selection.tab == .library { levels } else { sort }
+                }
+            }
+            if selection.tab != .library && !searching {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        FilterRow(selection: $selection, spacing: 4)
+                        sort.fixedSize()
+                    }
+                    VStack(alignment: .trailing, spacing: 0) {
+                        sort
+                        row
+                    }
+                }
+            } else {
+                row
+            }
         }
     }
 
-    private var search: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").font(.body.weight(.medium))
-            TextField("Search drawings", text: $shelf.selection.query)
-                .textFieldStyle(.plain)
-                .frame(minHeight: 44)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($focused)
-                .onSubmit { focused = false }
-                .accessibilityIdentifier("search-drawings")
-            if !shelf.selection.query.isEmpty {
-                Button {
-                    shelf.selection.query = ""
-                    focused = false
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
-                .accessibilityIdentifier("clear-search")
+    private var row: some View {
+        ViewThatFits(in: .horizontal) {
+            FilterRow(selection: $selection, spacing: 4)
+            ScrollView(.horizontal) {
+                FilterRow(selection: $selection, spacing: 14)
             }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, shelf.selection.query.isEmpty ? 12 : 0)
-        .frame(maxWidth: .infinity, minHeight: 46)
-        .background(theme.panel, in: Capsule())
-        .overlay {
-            if contrast == .increased {
-                Capsule().strokeBorder(Color.primary.opacity(0.65), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
     }
 
     private var levels: some View {
-        let active = shelf.selection.byLevel
+        let active = selection.byLevel
         return Button {
-            focused = false
-            shelf.selection.filter = active ? .all : .allLevels
+            selection.filter = active ? .all : .allLevels
         } label: {
             Label("Levels", systemImage: active ? "checkmark" : "chart.bar")
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 13)
-                .frame(minHeight: 46)
+                .frame(minHeight: 44)
                 .foregroundStyle(theme.accent)
-                .background(theme.accent.opacity(active ? 0.14 : 0), in: Capsule())
-                .contentShape(Capsule())
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressFeedback())
-        .controlSurface(Capsule(), interactive: true)
         .accessibilityLabel(active ? "Show subjects" : "Show Easy, Medium and Hard levels")
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("levels")
@@ -109,42 +167,26 @@ struct GalleryHeader: View {
 
     private var sort: some View {
         Menu {
-            Picker("Sort by", selection: $shelf.selection.sort) {
+            Picker("Sort by", selection: $selection.sort) {
                 ForEach(GallerySort.allCases, id: \.self) { value in
                     Text(value.rawValue).tag(value)
                 }
             }
         } label: {
-            Label(shelf.selection.sort.rawValue, systemImage: "arrow.up.arrow.down")
+            Label(selection.sort.rawValue, systemImage: "arrow.up.arrow.down")
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 12).frame(minHeight: 46)
+                .frame(minHeight: 44)
                 .foregroundStyle(theme.accent)
-                .contentShape(Capsule())
+                .contentShape(Rectangle())
         }
-        .controlSurface(Capsule(), interactive: true)
         .accessibilityLabel("Sort drawings")
-        .accessibilityValue(shelf.selection.sort.rawValue)
+        .accessibilityValue(selection.sort.rawValue)
         .accessibilityIdentifier("sort-pages")
     }
 }
 
-struct GalleryFilters: View {
-    let shelf: Bookshelf
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            FilterRow(shelf: shelf, spacing: 4)
-            ScrollView(.horizontal) {
-                FilterRow(shelf: shelf, spacing: 14)
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        }
-    }
-}
-
 private struct FilterRow: View {
-    let shelf: Bookshelf
+    @Binding var selection: GallerySelection
     let spacing: CGFloat
     @Environment(\.dappleTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -152,10 +194,10 @@ private struct FilterRow: View {
 
     var body: some View {
         HStack(spacing: spacing) {
-            ForEach(shelf.selection.choices, id: \.self) { filter in
-                let active = shelf.selection.filter == filter
+            ForEach(selection.choices, id: \.self) { filter in
+                let active = selection.filter == filter
                 Button {
-                    shelf.selection.filter = filter
+                    selection.filter = filter
                 } label: {
                     Text(filter.rawValue)
                         .font(.subheadline.weight(active ? .bold : .medium))
@@ -178,6 +220,6 @@ private struct FilterRow: View {
                     "filter-" + filter.rawValue.lowercased().replacingOccurrences(of: " ", with: "-"))
             }
         }
-        .animation(reduceMotion ? nil : GleamMotion.selection, value: shelf.selection.filter)
+        .animation(reduceMotion ? nil : GleamMotion.selection, value: selection.filter)
     }
 }

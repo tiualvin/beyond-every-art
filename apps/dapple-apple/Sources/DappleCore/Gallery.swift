@@ -24,14 +24,13 @@ extension PageSummary {
 }
 
 enum GalleryTab: String, CaseIterable, Identifiable {
-    case library = "Library", favorites = "Favorites", studio = "Studio", settings = "Settings"
+    case library = "Library", favorites = "Favorites", studio = "Studio"
     var id: String { rawValue }
     var filters: [PageFilter] {
         switch self {
         case .library: return [.all, .cozy, .animals, .places]
         case .favorites: return [.allPages, .unstarted, .inProgress]
         case .studio: return [.inProgress, .finished, .collections]
-        case .settings: return []
         }
     }
 }
@@ -68,7 +67,8 @@ struct GallerySelection: Equatable {
     var query = ""
     var byLevel: Bool { PageFilter.levels.contains(filter) }
     var choices: [PageFilter] { byLevel ? PageFilter.levels : tab.filters }
-    var isHome: Bool { tab == .library && filter == .all && terms.isEmpty }
+    var hasQuery: Bool { !terms.isEmpty }
+    var isHome: Bool { tab == .library && filter == .all && !hasQuery }
 
     mutating func select(_ next: GalleryTab) {
         self = GallerySelection(tab: next, filter: next.filters.first ?? .all)
@@ -87,7 +87,6 @@ struct GallerySelection: Equatable {
     private var terms: [String] { normalize(query).split(whereSeparator: \.isWhitespace).map(String.init) }
 
     func pages(from catalog: GalleryCatalog) -> [Artwork] {
-        guard tab != .settings else { return [] }
         let terms = terms
         let pins = catalog.kit.favorites
         let pages = catalog.available.filter { page in
@@ -95,7 +94,10 @@ struct GallerySelection: Equatable {
                 filter.includes(page, status: catalog[page])
             else { return false }
             guard !terms.isEmpty else { return true }
-            let fields = [page.title, page.groupName, page.category, page.description, page.difficulty.rawValue]
+            let fields = [
+                page.title, page.artistCredit, page.groupName, page.category, page.description,
+                page.difficulty.rawValue,
+            ]
             let words = normalize((fields + page.keywords).joined(separator: " "))
             return terms.allSatisfy { words.contains($0) }
         }
@@ -145,12 +147,13 @@ struct GalleryCatalog: Sendable {
         set { status[page.id] = newValue }
     }
 
+    /// Only real, resumable work belongs in Continue. A saved Redo counts,
+    /// while an example, a cleared page and an unreviewed recovery do not.
     var feature: Artwork? {
-        let candidates = available.filter { !self[$0].finished && !self[$0].needsReview }
-        let personal = candidates.filter { self[$0].personal }
-        let covers = personal.isEmpty ? candidates.filter { self[$0].starter } : personal
-        return covers.max { self[$0].updatedAt < self[$1].updatedAt }
-            ?? candidates.first
+        available.filter {
+            let status = self[$0]
+            return status.personal && !status.finished && !status.needsReview
+        }.max { self[$0].updatedAt < self[$1].updatedAt }
     }
 
     func permits(_ page: Artwork) -> Bool { !page.isBonus || unlocked.contains(.moonriseCove) }
