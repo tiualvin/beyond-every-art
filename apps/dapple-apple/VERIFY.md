@@ -4,6 +4,32 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Gleam design and interaction pass · 22 December 2026
+
+The baseline is `0e5b7aa9fbb14ad604cfa943710d320fe189870f`. Gleam keeps the Dapple scheme, bundle identifier and storage root. The PDF studies are concept renders. The following checks ran on Linux with Swift 6.1.2.
+
+| Stage | Passing portable tests | Main check |
+| --- | ---: | --- |
+| Starting project | 87 | Baseline engine, storage and resources |
+| Identity and motion | 87 | Project membership, name, icon and 49 resource checksums |
+| Library, Favorites and Studio | 88 | Adaptive cover layout and browsing |
+| Editor | 91 | Preview cache, tray bounds, exposed ink and history |
+| Color | 94 | Wheel mapping, edge cases, checkmark contrast and touch targets |
+
+Run `bash Scripts/check-source.sh` for the Release suite. All 94 tests also passed with AddressSanitizer and leak detection off. The scalar and vector C paths matched over 3,200 synthetic strokes in `bash Scripts/check-ink.sh`. The CPU probe in `bash Scripts/profile-core.sh` reproduced the same pixels after cold redo. Its timings exclude Apple touch delivery, display and GPU work.
+
+Additional checks used disposable harnesses outside the app. Eight controller tests passed with substitutes for UIKit, the image loader, cover and GPU. They used the real controller, region map, drawing and save code. A geometry sweep checked 24,920 combinations of window, paper, tilt and text size. It covered fitted paper clearance, full-window Fill, control bounds and target sizes. It cannot establish SwiftUI text fit. The previous Dapple code wrote 39 marks across 13 pages. Gleam read the same pixels, redo history, completion state, preferences, favorites and simulated rewards. All 68 files remained byte-identical after opening.
+
+### First run on a Mac
+
+Extract the ZIP and open **Dapple.xcodeproj**. Choose **Dapple** and an iPhone 16e Simulator, then press **⌘R**. Repeat on iPad. For automated checks and screenshots, run `bash Scripts/check-mac.sh` from the extracted folder with iPhone and iPad runtimes installed. Tests use disposable books. Keep your existing installation if it contains drawings.
+
+1. Open Bakery Nap from Library. Look for a steady cover during loading and a short reveal when the editor is ready. Return from a search or a scrolled Studio and check the same position and filter. Tab destinations should change immediately.
+2. Switch among all five brushes, Adjust and Color. The page and Undo/Redo should stay put. Tap exposed paper to dismiss, then repeat with a stroke. Test Fill, Fit, rotate and reopen. Check the compact strip, the wide iPad list and Split View.
+3. Select a shade, drag from the wheel center past its rim and draw. Verify the first stroke, the readout, Recent and the color after relaunch. Repeat with a background interruption. Check the slider alternative at large text sizes and listen to VoiceOver labels.
+4. Check Light, Dark and Pastel over busy and empty paper, with Reduce Motion, Reduce Transparency and Increase Contrast. Check the material fallback on iOS 17–18 and native glass on iOS 26 or later.
+5. On physical hardware, compare rapid finger and Pencil marks with the trays closed and open. Check one response per changed preset and silence during wheel drags or with haptics off. Use a Release profile in Instruments for hitches and touch-to-ink observations. Record the model, OS and build.
+
 ## Gallery and editor fixes · 20 December 2026
 
 This pass starts at `6db1f54b1d3a` on `codex/dapple-gallery-dock`. Earlier results below describe their respective revisions. The starter filtering change intentionally supersedes the earlier gallery comparison. Page files and their history format are unchanged.

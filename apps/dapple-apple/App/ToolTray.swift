@@ -36,7 +36,7 @@ struct ToolTray<QuickTools: View>: View {
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .contain)
                 .position(x: rect.midX, y: rect.midY)
-                .transition(reduceMotion ? AnyTransition.identity : .opacity.combined(with: .offset(y: 7)))
+                .transition(reduceMotion ? AnyTransition.identity : .opacity.combined(with: .offset(x: 0, y: 7)))
             }
             ZStack {
                 if let tray {

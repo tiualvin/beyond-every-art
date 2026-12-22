@@ -93,6 +93,7 @@ private struct ControlSurface<S: Shape>: ViewModifier {
 
 struct PressFeedback: ButtonStyle {
     var pressedScale: CGFloat = 0.965
+    var dimsWhenDisabled = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var enabled
     @Environment(\.glassHandlesPress) private var glassHandlesPress
@@ -101,7 +102,7 @@ struct PressFeedback: ButtonStyle {
         // Native interactive glass already supplies its own press and release.
         let pressed = configuration.isPressed && enabled && !glassHandlesPress
         return configuration.label
-            .opacity(enabled ? (pressed ? 0.80 : 1) : 0.36)
+            .opacity(!enabled && dimsWhenDisabled ? 0.36 : (pressed ? 0.80 : 1))
             .scaleEffect(pressed && !reduceMotion ? pressedScale : 1)
             .animation(
                 reduceMotion ? nil : (pressed ? GleamMotion.press : GleamMotion.selection),

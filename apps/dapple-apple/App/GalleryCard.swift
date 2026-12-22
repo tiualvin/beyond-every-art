@@ -10,11 +10,14 @@ struct PageImage: View {
 
     var body: some View {
         let status = shelf.catalog[page]
-        let key = "\(page.id)-\(status.revision)-\(status.needsReview)"
+        // Leave the same drawing onscreen until its replacement pixels arrive.
+        // A different drawing or a changed recovery state must start clean.
+        let identity = "\(page.id)-\(status.needsReview)"
+        let key = "\(identity)-\(status.revision)"
         GeometryReader { frame in
             ZStack {
                 Color(rgb: 0xFFFBF2)
-                if loaded == key {
+                if loaded == identity {
                     if let image {
                         picture(image, size: frame.size)
                     } else {
@@ -29,7 +32,7 @@ struct PageImage: View {
             let result = await shelf.previews.thumbnail(for: page, summary: status)
             guard !Task.isCancelled else { return }
             image = result
-            loaded = key
+            loaded = identity
         }
         .accessibilityHidden(true)
     }
@@ -139,7 +142,9 @@ private struct PageButton<Content: View>: View {
         } label: {
             content().contentShape(Rectangle())
         }
-        .buttonStyle(PressFeedback(pressedScale: 0.985))
+        // The whole gallery becomes inert during opening. Keep the painting
+        // at full contrast behind the incoming editor.
+        .buttonStyle(PressFeedback(pressedScale: 0.985, dimsWhenDisabled: false))
         .contextMenu { PageActions(shelf: shelf, page: page) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(prefix + action + page.title)

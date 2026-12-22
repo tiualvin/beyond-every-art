@@ -62,7 +62,8 @@ private struct BookContent: View {
     @State private var clockRevision = 0
 
     var body: some View {
-        let editing = shelf.studio?.editing == true
+        // Keep the editor's safe area stable during the final cover refresh.
+        let editing = shelf.studio.map { $0.recovery == nil } ?? false
         ZStack {
             theme.background.ignoresSafeArea()
             // Keep the selected tab, filter and scroll position through a
@@ -81,7 +82,7 @@ private struct BookContent: View {
             }
             .animation(reduceMotion ? nil : GleamMotion.page, value: shelf.studio != nil)
             if shelf.busy && shelf.studio == nil {
-                PreparingPage()
+                PageActivity(label: "Preparing page")
             }
         }
         .statusBarHidden(editing)
@@ -129,16 +130,17 @@ private struct BookContent: View {
     }
 }
 
-/// Avoid a spinner flashing over a cached opening. The page itself never
-/// waits for this indicator, and SwiftUI cancels the task on removal.
-private struct PreparingPage: View {
+/// Avoid flashing a spinner over quick loads, history changes and saves.
+/// Only the indicator waits. SwiftUI cancels the task on removal.
+private struct PageActivity: View {
+    let label: String
     @State private var visible = false
 
     var body: some View {
         ZStack {
             if visible {
                 ProgressView().padding(18).controlSurface(Circle())
-                    .accessibilityLabel("Preparing page")
+                    .accessibilityLabel(Text(label))
             }
         }
         .task {
@@ -168,8 +170,7 @@ private struct OpenPage: View {
         }
         .overlay {
             if studio.busy || studio.closing {
-                ProgressView().padding(18).controlSurface(Circle())
-                    .accessibilityLabel(studio.closing ? "Saving drawing" : "Preparing page")
+                PageActivity(label: studio.closing ? "Saving drawing" : "Preparing page")
             }
         }
         .sheet(item: $studio.backup) { backup in
