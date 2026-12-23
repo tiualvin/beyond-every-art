@@ -6,6 +6,7 @@ import { buildConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'node:url'
 
+import { AppNotices, AppRequests } from './collections/AppSupport'
 import { AppWaitlist } from './collections/AppWaitlist'
 import { Apps } from './collections/Apps'
 import { Authors } from './collections/Authors'
@@ -155,6 +156,8 @@ export default buildConfig({
     Pages,
     Apps,
     AppWaitlist,
+    AppNotices,
+    AppRequests,
     Publications,
     PublicationPages,
     PublicationPageImages,

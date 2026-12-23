@@ -93,6 +93,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Test deploy receipt and readiness guards without SSH
+        run: python3 scripts/test-deploy-receipt.py
       # Automatic schema push is off in every environment, so the CI database
       # is built the same way production's is: by replaying the committed
       # migrations. Everything below that touches PostgreSQL depends on this.
@@ -603,89 +605,90 @@ jobs:
           fi
           git merge-base --is-ancestor "$DEPLOY_SHA" origin/main
           current_sha=$(git rev-parse HEAD)
+          already_running=0
+          expected_sha=$DEPLOY_SHA
           if git merge-base --is-ancestor "$DEPLOY_SHA" "$current_sha"; then
-            running_sha=$(docker compose exec -T app printenv SOURCE_COMMIT 2>/dev/null | tr -d '\r\n' || true)
-            if [ "$running_sha" != "$current_sha" ]; then
-              echo "Checkout is at $current_sha, but the running image identity could not be verified." >&2
-              exit 1
-            fi
-            echo "Skipping $DEPLOY_SHA; running image $running_sha is at least as new."
-            echo "Verified the running image was built from $running_sha"
-            echo "Verified requested commit $DEPLOY_SHA is present in running image $running_sha"
-            exit 0
-          fi
-          if ! git merge-base --is-ancestor "$current_sha" "$DEPLOY_SHA"; then
+            already_running=1
+            expected_sha=$current_sha
+            echo "Skipping mutations for $DEPLOY_SHA; verifying current checkout $expected_sha."
+          elif ! git merge-base --is-ancestor "$current_sha" "$DEPLOY_SHA"; then
             echo "Refusing a non-fast-forward deployment from $current_sha to $DEPLOY_SHA." >&2
             exit 1
           fi
-          git reset --hard "$DEPLOY_SHA"
-          echo "Deploying tested commit $(git rev-parse HEAD)"
+          if [ "$already_running" -eq 0 ]; then
+            git reset --hard "$DEPLOY_SHA"
+            echo "Deploying tested commit $(git rev-parse HEAD)"
 
-          # Read by `docker-compose.yml` and passed into the image builds, where
-          # it sits immediately above `COPY . .` so that layer changes with every
-          # commit. `COPY . .` is content-addressed and should invalidate on its
-          # own; on 1 Sep it did not. One deploy of b00266c copied the new tree
-          # in the `migrator` stage (`#12 DONE 23.0s`) and took the `builder`
-          # stage from cache (`#12 CACHED`), so `pnpm build` ran against the
-          # previous commit and shipped a bundle with a new build id and none of
-          # the change in it. The deploy reported success — containers recreated,
-          # health verified — and the admin panel stayed broken, because
-          # everything after a wrong `COPY` is built correctly from the wrong
-          # source. Nothing downstream can notice that.
-          export SOURCE_COMMIT="$DEPLOY_SHA"
+            # Read by `docker-compose.yml` and passed into the image builds, where
+            # it sits immediately above `COPY . .` so that layer changes with every
+            # commit. `COPY . .` is content-addressed and should invalidate on its
+            # own; on 1 Sep it did not. One deploy of b00266c copied the new tree
+            # in the `migrator` stage (`#12 DONE 23.0s`) and took the `builder`
+            # stage from cache (`#12 CACHED`), so `pnpm build` ran against the
+            # previous commit and shipped a bundle with a new build id and none of
+            # the change in it. The deploy reported success — containers recreated,
+            # health verified — and the admin panel stayed broken, because
+            # everything after a wrong `COPY` is built correctly from the wrong
+            # source. Nothing downstream can notice that.
+            export SOURCE_COMMIT="$DEPLOY_SHA"
 
-          # Schema migrations run to completion before any container is
-          # replaced. A migration that fails then leaves the previous release
-          # serving an unchanged database, instead of starting a new release
-          # against a schema it does not match. `run` starts the postgres
-          # dependency and waits for its health check on its own.
-          stage="building the migrator"
-          docker compose build migrate
-          stage="running schema migrations"
-          docker compose run --rm migrate
+            # Schema migrations run to completion before any container is
+            # replaced. A migration that fails then leaves the previous release
+            # serving an unchanged database, instead of starting a new release
+            # against a schema it does not match. `run` starts the postgres
+            # dependency and waits for its health check on its own.
+            stage="building the migrator"
+            docker compose build migrate
+            stage="running schema migrations"
+            docker compose run --rm migrate
 
-          # Caddy is pulled rather than built: compiling it here is what
-          # killed the 2026-08-27 deploy, seventeen minutes into a Go link step
-          # on a 4GB box. A failure here is survivable — the compose file keeps
-          # the Dockerfile, so `up` builds it instead — but it is not silent,
-          # because the fallback is the slow path this change exists to avoid
-          # and "the deploy got mysteriously slower" is not a diagnosis.
-          #
-          # The most likely cause by far is package visibility: images published
-          # to GHCR are private until someone makes them public, and this host
-          # pulls anonymously. See docs/EDGE_PROTECTION.md.
-          if ! docker compose pull caddy; then
-            echo "WARNING: could not pull the Caddy image; falling back to" \
-              "building it here, which takes ~17 minutes on this machine." >&2
-            echo "Check that ghcr.io/tiualvin/beyond-every-art-caddy is" \
-              "public, or that this host is authenticated to ghcr.io." >&2
+            # Caddy is pulled rather than built: compiling it here is what
+            # killed the 2026-08-27 deploy, seventeen minutes into a Go link step
+            # on a 4GB box. A failure here is survivable — the compose file keeps
+            # the Dockerfile, so `up` builds it instead — but it is not silent,
+            # because the fallback is the slow path this change exists to avoid
+            # and "the deploy got mysteriously slower" is not a diagnosis.
+            #
+            # The most likely cause by far is package visibility: images published
+            # to GHCR are private until someone makes them public, and this host
+            # pulls anonymously. See docs/EDGE_PROTECTION.md.
+            if ! docker compose pull caddy; then
+              echo "WARNING: could not pull the Caddy image; falling back to" \
+                "building it here, which takes ~17 minutes on this machine." >&2
+              echo "Check that ghcr.io/tiualvin/beyond-every-art-caddy is" \
+                "public, or that this host is authenticated to ghcr.io." >&2
+            fi
+
+            # Everything that genuinely has to be built from this checkout. The
+            # app carries the commit's code, and `backup` carries the scripts the
+            # nightly job and the restore drill run. Named explicitly rather than
+            # left to `up --build`, which would rebuild Caddy too and put the Go
+            # toolchain back in front of every deploy.
+            #
+            # One at a time, deliberately. Naming both in a single invocation lets
+            # Compose hand them to bake, which builds them in parallel — and this
+            # machine has 3.7GB of RAM, no swap at all, and about 2GB actually
+            # available with the stack running. The Next.js production build alone
+            # gets close to that; a second build alongside it went over on
+            # 2026-08-27 and the kernel killed the whole thing
+            # (`failed to execute bake: signal: killed`).
+            #
+            # Sequential costs about twenty seconds and halves the peak. It is not
+            # a substitute for swap on this box, which is the actual fix — see
+            # docs/DEPLOYMENT_STATUS.md — but it stops the deploy being the thing
+            # that discovers the ceiling.
+            stage="building the app image"
+            docker compose build app
+            docker compose build backup
+
+            stage="starting the containers"
+            docker compose up -d --wait --wait-timeout 180
+            docker compose ps --all
           fi
 
-          # Everything that genuinely has to be built from this checkout. The
-          # app carries the commit's code, and `backup` carries the scripts the
-          # nightly job and the restore drill run. Named explicitly rather than
-          # left to `up --build`, which would rebuild Caddy too and put the Go
-          # toolchain back in front of every deploy.
-          #
-          # One at a time, deliberately. Naming both in a single invocation lets
-          # Compose hand them to bake, which builds them in parallel — and this
-          # machine has 3.7GB of RAM, no swap at all, and about 2GB actually
-          # available with the stack running. The Next.js production build alone
-          # gets close to that; a second build alongside it went over on
-          # 2026-08-27 and the kernel killed the whole thing
-          # (`failed to execute bake: signal: killed`).
-          #
-          # Sequential costs about twenty seconds and halves the peak. It is not
-          # a substitute for swap on this box, which is the actual fix — see
-          # docs/DEPLOYMENT_STATUS.md — but it stops the deploy being the thing
-          # that discovers the ceiling.
-          stage="building the app image"
-          docker compose build app
-          docker compose build backup
-
-          stage="starting the containers"
-          docker compose up -d --wait --wait-timeout 180
-          docker compose ps --all
+          # Both newly deployed and already-running releases must pass the
+          # same read-only readiness checks before emitting a receipt.
+          stage="verifying Caddy state and mounted files"
 
           # `--wait` cannot speak for Caddy. The service has no healthcheck, and
           # for a service without one Compose treats "running" as ready — which
@@ -741,14 +744,19 @@ jobs:
           # certificates and config live in named volumes, and the cost is a
           # sub-second blip against a change silently not shipping.
           caddy_file_stale() {
-            host_sum=$(sha256sum "$1" | cut -d' ' -f1)
-            container_sum=$(docker compose exec -T caddy sha256sum "$2" 2>/dev/null \
-              | awk '{print $1}')
-            [ "$host_sum" != "$container_sum" ]
+            host_output=$(sha256sum "$1") || return 0
+            container_output=$(docker compose exec -T caddy sha256sum "$2" 2>/dev/null) || return 0
+            host_sum=$(printf '%s\n' "$host_output" | awk '{print $1}')
+            container_sum=$(printf '%s\n' "$container_output" | awk '{print $1}')
+            [ -z "$host_sum" ] || [ -z "$container_sum" ] || [ "$host_sum" != "$container_sum" ]
           }
 
           if caddy_file_stale Caddyfile /etc/caddy/Caddyfile \
             || caddy_file_stale ads.txt /srv/ads.txt; then
+            if [ "$already_running" -eq 1 ]; then
+              echo "Already-running release has stale or unreadable mounted files; refusing to repair it in a skip check." >&2
+              exit 1
+            fi
             echo "Caddy is serving a stale bind-mounted file; recreating it."
             docker compose up -d --force-recreate caddy
             sleep 10
@@ -762,6 +770,7 @@ jobs:
             docker compose logs --no-color --tail=50 caddy >&2
             exit 1
           fi
+          stage="verifying internal app health"
           docker compose exec -T app node -e '
             fetch("http://127.0.0.1:3000/health/", {
               signal: AbortSignal.timeout(10000),
@@ -793,13 +802,16 @@ jobs:
           # The image is stamped with the commit it was built from, so this is
           # a direct comparison. A deploy that ships the wrong source now fails
           # here instead of reporting success.
+          stage="verifying running image identity"
           running_sha=$(docker compose exec -T app printenv SOURCE_COMMIT 2>/dev/null | tr -d '\r\n' || true)
-          if [ "$running_sha" != "$DEPLOY_SHA" ]; then
-            echo "The running image was built from '${running_sha:-<unset>}', not $DEPLOY_SHA." >&2
-            echo "The deploy completed but shipped the wrong sources; check for a cached COPY in the app image build." >&2
+          if [ "$running_sha" != "$expected_sha" ]; then
+            echo "The running image was built from '${running_sha:-<unset>}', not $expected_sha." >&2
             exit 1
           fi
-          echo "Verified the running image was built from $DEPLOY_SHA"
+          echo "Verified the running image was built from $running_sha"
+          if [ "$expected_sha" != "$DEPLOY_SHA" ]; then
+            echo "Verified requested commit $DEPLOY_SHA is present in running image $running_sha"
+          fi
           trap - EXIT
           REMOTE
           # A clean SSH exit is not enough: truncated stdin can silently skip the checks.

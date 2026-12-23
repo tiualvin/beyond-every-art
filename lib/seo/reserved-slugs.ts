@@ -20,6 +20,7 @@ export const RESERVED_ROOT_SLUGS = [
   'apps',
   'author',
   'csp-report',
+  'gleam',
   'health',
   // `app/icon.png` is a metadata file, not a page, but Next still answers
   // `/icon.png` from it — the same way `robots.txt` and `sitemap.xml` below
