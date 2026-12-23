@@ -51,7 +51,12 @@ while IFS=$'\t' read -r kind identifier version name; do
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
-        testCoverSearchAndEmptyStudioRoutes testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
+        testHomeAndVisualStudioRoutes testDraftSaveAndDiscardWaitForInFlightAutosave \
+        testJournalAndBookUseOneDrawingWithProtectedNotesAcrossLaunch \
+        testTodayHonorsTheLinkedDrawingAndNeverSubstitutesALockedOrMissingPage \
+        testPortfolioExportRequiresPreviewAndKeepsPageCount testTodayJournalDrawReviewColdReturnEditAndDelete \
+        testHighlightedBookPreviewTurnRotateAndColdReturn testPaletteAndPremiumPreviewReturnToFree \
+        testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
         testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
         testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningLibraryFillsSpaceAboveTheDock \
         testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
@@ -77,7 +82,7 @@ while IFS=$'\t' read -r kind identifier version name; do
     done
 done < "$work/targets.tsv"
 echo "Review the .xcresult reports in $work"
-if [ "$phone" = 0 ]; then echo "iOS 26+ iPhone system tab bar check outstanding." >&2; fi
+if [ "$phone" = 0 ]; then echo "iOS 26+ iPhone dock check outstanding." >&2; fi
 if [ "$legacy" = 0 ]; then echo "iOS 17–18 iPhone fallback check outstanding." >&2; fi
 if [ "$pad" = 0 ] || [ $((phone + legacy)) = 0 ]; then
     echo "The full check needs an available iPhone and iPad Simulator running iOS 17 or later." >&2

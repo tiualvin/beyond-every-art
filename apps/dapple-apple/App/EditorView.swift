@@ -8,7 +8,7 @@ typealias EditorFocusBinding = AccessibilityFocusState<EditorFocus?>.Binding
 
 struct EditorView: View {
     let studio: Studio
-    let origin: GalleryTab
+    let origin: String
     @Environment(\.colorScheme) private var scheme
     @Environment(\.layoutDirection) private var direction
     @Environment(\.dynamicTypeSize) private var type
@@ -139,7 +139,7 @@ struct EditorView: View {
     @ViewBuilder
     private func header(_ layout: EditorLayout) -> some View {
         Button(action: studio.close) {
-            Label("Back to \(origin.rawValue)", systemImage: "chevron.left")
+            Label("Back to \(origin)", systemImage: "chevron.left")
                 .labelStyle(.iconOnly)
                 .font(.system(size: 21, weight: .semibold))
                 .frame(width: 48, height: 48).contentShape(Circle())

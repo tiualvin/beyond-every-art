@@ -24,13 +24,13 @@ extension PageSummary {
 }
 
 enum GalleryTab: String, CaseIterable, Identifiable {
-    case library = "Library", favorites = "Favorites", studio = "Studio"
+    case home = "Home", library = "Library", studio = "Studio"
     var id: String { rawValue }
     var filters: [PageFilter] {
         switch self {
-        case .library: return [.all, .cozy, .animals, .places]
-        case .favorites: return [.allPages, .unstarted, .inProgress]
-        case .studio: return [.inProgress, .finished, .collections]
+        case .home: return [.all, .cozy, .animals, .places]
+        case .library: return [.allPages, .unstarted, .inProgress]
+        case .studio: return []
         }
     }
 }
@@ -61,26 +61,35 @@ enum PageFilter: String, Hashable {
 enum GallerySort: String, CaseIterable { case recent = "Recent", oldest = "Oldest", title = "A–Z" }
 
 struct GallerySelection: Equatable {
-    var tab: GalleryTab = .library
+    var tab: GalleryTab = .home
     var filter: PageFilter = .all
     var sort: GallerySort = .recent
     var query = ""
+    private(set) var projects = false
+    var savedOnly: Bool { tab == .library && !projects }
+    static let projectFilters: [PageFilter] = [.inProgress, .finished, .collections]
     private(set) var lastSubject: PageFilter = .all
     private(set) var lastLevel: PageFilter = .allLevels
 
     var byLevel: Bool { PageFilter.levels.contains(filter) }
-    var choices: [PageFilter] { byLevel ? PageFilter.levels : tab.filters }
+    var choices: [PageFilter] { projects ? Self.projectFilters : (byLevel ? PageFilter.levels : tab.filters) }
     var hasQuery: Bool { !terms.isEmpty }
-    var isHome: Bool { tab == .library && filter == .all && !hasQuery }
+    var isHome: Bool { tab == .home && filter == .all && !hasQuery }
 
     mutating func select(_ next: GalleryTab) {
         self = GallerySelection(tab: next, filter: next.filters.first ?? .all)
     }
 
+    mutating func selectProjects(_ enabled: Bool = true) {
+        select(.library)
+        projects = enabled
+        filter = enabled ? .inProgress : .allPages
+    }
+
     // These are two views of the same row. Keep their selections local to
-    // this browsing session, including when a search starts with a copy.
+    // this browsing session.
     mutating func toggleLevels() {
-        guard tab == .library else { return }
+        guard tab == .home else { return }
         if byLevel {
             chooseSubject(lastSubject)
         } else {
@@ -91,7 +100,7 @@ struct GallerySelection: Equatable {
 
     // The Themes tile can leave the level row just like the inline button.
     mutating func chooseSubject(_ subject: PageFilter) {
-        guard tab == .library, tab.filters.contains(subject) else { return }
+        guard tab == .home, tab.filters.contains(subject) else { return }
         if byLevel { lastLevel = filter }
         filter = subject
     }
@@ -111,10 +120,11 @@ struct GallerySelection: Equatable {
     private var terms: [String] { normalize(query).split(whereSeparator: \.isWhitespace).map(String.init) }
 
     func pages(from catalog: GalleryCatalog) -> [Artwork] {
+        guard tab != .studio else { return [] }
         let terms = terms
         let pins = catalog.kit.favorites
         let pages = catalog.available.filter { page in
-            guard tab != .favorites || pins.contains(page.id),
+            guard !savedOnly || pins.contains(page.id),
                 filter.includes(page, status: catalog[page])
             else { return false }
             guard !terms.isEmpty else { return true }
@@ -125,11 +135,11 @@ struct GallerySelection: Equatable {
             let words = normalize((fields + page.keywords).joined(separator: " "))
             return terms.allSatisfy { words.contains($0) }
         }
-        if tab == .library {
+        if tab == .home {
             return byLevel ? pages.sorted { $0.difficulty.order < $1.difficulty.order } : pages
         }
         func order(_ page: Artwork) -> Double {
-            if tab == .favorites { return -Double(pins.firstIndex(of: page.id) ?? pins.count) }
+            if savedOnly { return -Double(pins.firstIndex(of: page.id) ?? pins.count) }
             return catalog[page].updatedAt
         }
         return pages.sorted {
@@ -178,6 +188,14 @@ struct GalleryCatalog: Sendable {
             let status = self[$0]
             return status.personal && !status.finished && !status.needsReview
         }.max { self[$0].updatedAt < self[$1].updatedAt }
+    }
+
+    /// Studio and the Journal use one link. Suggest today's free page only
+    /// for an unlinked entry, never in place of an unavailable drawing.
+    func journalDrawing(for entry: JournalEntry?, daily: Artwork) -> Artwork? {
+        let id = entry?.pageID ?? daily.id
+        guard let page = Artwork.page(id: id), permits(page) else { return nil }
+        return page
     }
 
     func permits(_ page: Artwork) -> Bool { !page.isBonus || unlocked.contains(.moonriseCove) }

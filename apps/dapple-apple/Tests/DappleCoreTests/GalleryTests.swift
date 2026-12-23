@@ -40,11 +40,11 @@ final class GalleryTests: XCTestCase {
     func testStarterColorsAreNotPersonalProgressAndUndoKeepsResume() {
         var shelf = GalleryCatalog()
         var gallery = GallerySelection()
-        gallery.select(.studio)
+        gallery.selectProjects()
         XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
         gallery.filter = .collections
         XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
-        gallery.select(.favorites)
+        gallery.select(.library)
         gallery.filter = .inProgress
         XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
 
@@ -53,7 +53,7 @@ final class GalleryTests: XCTestCase {
         shelf[.bakeryNap].history = 1
         shelf[.bakeryNap].marks = 0
         XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap])
-        gallery.select(.studio)
+        gallery.selectProjects()
         XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap])
         gallery.filter = .finished
         XCTAssertEqual(gallery.pages(from: shelf), [.pondPals])
@@ -68,7 +68,7 @@ final class GalleryTests: XCTestCase {
     func testPinOrderFiltersCompletionAndLastUnfinished() {
         var shelf = GalleryCatalog()
         var gallery = GallerySelection()
-        gallery.select(.favorites)
+        gallery.select(.library)
         XCTAssertEqual(gallery.pages(from: shelf).map(\.id), shelf.kit.favorites)
         gallery.filter = .unstarted
         XCTAssertEqual(gallery.pages(from: shelf), [.moonlitStory, .bakeryNap, .flowerShop, .windowSeat])
@@ -89,7 +89,7 @@ final class GalleryTests: XCTestCase {
         gallery.filter = .allPages
         gallery.sort = .title
         XCTAssertEqual(gallery.pages(from: shelf).first, .bakeryNap)
-        gallery.select(.studio)
+        gallery.selectProjects()
         gallery.filter = .finished
         XCTAssertEqual(gallery.pages(from: shelf), [.windowSeat])
         shelf.kit.toggleFavorite(.gardenAnemones)

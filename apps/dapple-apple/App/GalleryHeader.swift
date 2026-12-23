@@ -3,19 +3,12 @@ import SwiftUI
 struct GalleryHeader: View {
     @Binding var selection: GallerySelection
     let count: Int
-    let searching: Bool
-    let busy: Bool
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            if searching {
-                GallerySearchBar(query: $selection.query, busy: busy) { dismiss() }
-            } else {
-                title
-            }
+            title
             NavigationLink(value: GalleryDestination.settings) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 21, weight: .medium))
@@ -40,7 +33,7 @@ struct GalleryHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("gallery-heading")
             Spacer(minLength: 0)
-            if count > 0 && selection.tab != .library && type < .xxLarge {
+            if count > 0 && selection.tab == .library && type < .xxLarge {
                 Text(count == 1 ? "1 drawing" : "\(count) drawings")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("drawing-count")
@@ -50,85 +43,52 @@ struct GalleryHeader: View {
     }
 }
 
-private struct GallerySearchBar: View {
-    @Binding var query: String
-    let busy: Bool
-    let close: () -> Void
-    @FocusState private var focused: Bool
-    @State private var hasFocused = false
-    @Environment(\.dappleTheme) private var theme
-    @Environment(\.colorSchemeContrast) private var contrast
+struct LibraryScopePicker: View {
+    @Binding var selection: GallerySelection
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button {
-                focused = false
-                close()
-            } label: {
-                Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .background(theme.panel, in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PressFeedback())
-            .accessibilityLabel("Close search")
-            .accessibilityIdentifier("close-search")
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
-                TextField("Search drawings", text: $query)
-                    .textFieldStyle(.plain)
-                    .frame(minHeight: 44)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .focused($focused)
-                    .onSubmit { focused = false }
-                    .accessibilityIdentifier("search-drawings")
-                if !query.isEmpty {
-                    Button {
-                        query = ""
-                        focused = true
-                    } label: {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 17))
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
-                    .accessibilityIdentifier("clear-search")
-                }
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, query.isEmpty ? 12 : 0)
-            .frame(maxWidth: .infinity, minHeight: GalleryLayout.headerHeight)
-            .background(theme.panel, in: Capsule())
-            .overlay {
-                if contrast == .increased {
-                    Capsule().strokeBorder(Color.primary.opacity(0.65), lineWidth: 1)
-                        .allowsHitTesting(false)
-                }
-            }
+        let layout =
+            type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        layout {
+            scope("Saved", projects: false, icon: "heart")
+            scope("Projects", projects: true, icon: "paintbrush")
+        }
+        .padding(4)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Library sections")
+    }
 
+    private func scope(_ title: String, projects: Bool, icon: String) -> some View {
+        let active = selection.projects == projects
+        return Button {
+            if !active { selection.selectProjects(projects) }
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(active ? .bold : .regular))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(
+                    active ? Color(uiColor: .systemBackground) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 16)
+                )
+                .contentShape(Rectangle())
         }
-        .onAppear {
-            guard !hasFocused else { return }
-            hasFocused = true
-            focused = true
-        }
-        .onDisappear { focused = false }
-        .onChange(of: busy) { _, working in
-            if working { focused = false }
-        }
+        .buttonStyle(PressFeedback())
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier(projects ? "library-projects" : "library-saved")
     }
 }
 
 struct GalleryFilters: View {
     @Binding var selection: GallerySelection
-    let searching: Bool
     @Environment(\.dappleTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var type
+    @State private var filtering = false
+    @FocusState private var focused: Bool
 
     var body: some View {
-        if selection.tab == .library {
+        if selection.tab == .home {
             // The mode switch stays reachable even when the subject names
             // need to scroll. Remove the decorative symbol before any text.
             ViewThatFits(in: .horizontal) {
@@ -139,31 +99,42 @@ struct GalleryFilters: View {
                     modeSwitch(symbol: false)
                 }
             }
-        } else if searching {
-            VStack(alignment: .leading, spacing: 1) {
-                let header =
-                    type.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                    : AnyLayout(HStackLayout(spacing: 8))
-                header {
-                    Text("Results")
-                        .font(.system(.title2, design: .serif, weight: .bold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityAddTraits(.isHeader)
-                    sort
-                }
-                row
-            }
         } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    FilterRow(selection: $selection, spacing: 4)
-                    sort.fixedSize()
+            VStack(spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        FilterRow(selection: $selection, spacing: 4)
+                        sort.fixedSize()
+                    }
+                    VStack(alignment: .trailing, spacing: 0) {
+                        sort
+                        row
+                    }
                 }
-                VStack(alignment: .trailing, spacing: 0) {
-                    sort
-                    row
+                if filtering || selection.hasQuery {
+                    HStack(spacing: 6) {
+                        TextField("Filter by title, artist or subject", text: $selection.query)
+                            .autocorrectionDisabled().textInputAutocapitalization(.never)
+                            .focused($focused).submitLabel(.done)
+                            .onSubmit { focused = false }
+                            .frame(minHeight: 44).padding(.leading, 12)
+                            .accessibilityIdentifier("library-filter")
+                        Button {
+                            focused = false
+                            selection.query = ""
+                            filtering = false
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("Clear and close filter")
+                    }
+                    .background(theme.panel, in: RoundedRectangle(cornerRadius: 14))
+                    .onAppear { focused = true }
                 }
+            }
+            .onChange(of: selection.projects) { _, _ in
+                filtering = false
+                focused = false
             }
         }
     }
@@ -228,6 +199,13 @@ struct GalleryFilters: View {
                     Text(value.rawValue).tag(value)
                 }
             }
+            Button {
+                filtering = true
+                focused = true
+            } label: {
+                Label("Filter by text", systemImage: "line.3.horizontal.decrease.circle")
+            }
+            .accessibilityIdentifier("filter-by-text")
         } label: {
             Label(selection.sort.rawValue, systemImage: "arrow.up.arrow.down")
                 .font(.subheadline.weight(.semibold))
@@ -235,7 +213,7 @@ struct GalleryFilters: View {
                 .foregroundStyle(theme.accent)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Sort drawings")
+        .accessibilityLabel("Sort and filter drawings")
         .accessibilityValue(selection.sort.rawValue)
         .accessibilityIdentifier("sort-pages")
     }

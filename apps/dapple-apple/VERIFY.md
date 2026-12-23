@@ -4,6 +4,25 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Home, Library and personal Studio · 23 December 2026
+
+This change starts at `50c105b9e5a2`. The older sections below describe previous builds. The current app has Home, Library and Studio. There is no separate Search screen.
+
+Swift 6.1.2 on Linux passed 120 tests in both Debug and Release. All 49 artwork checksums matched. A separate sanitizer run compared 3,200 strokes across the five brushes. The Linux checks cover the Swift engine, atomic Studio files, local calendar calculations, color sampling, entitlement changes, legacy saves, responsive layout calculations and the Xcode source inventory. `bash Scripts/check-source.sh` checks the project, parses Swift, verifies artwork checksums, runs strict concurrency checks on the engine and runs Release tests. Use `swift test` for Debug and `bash Scripts/check-ink.sh` for the vector and scalar drawing comparison.
+
+A separate Linux harness passed 14 controller tests. It exercised the actual `Bookshelf`, `PersonalStore` and `Studio` controllers with the bundled guides. It substituted a blank print and stand-ins for UIKit, the image display and GPU. It covered opening from a private draft, saving, returning, cold reopening, removing the containing book and entry without erasing marks, and ordering draft autosave before explicit discard or save. The harness was kept outside the app. Its results do not validate Apple frameworks.
+
+### First Mac pass
+
+Run `bash Scripts/check-mac.sh` here with iPhone and iPad Simulators installed. It builds the Release Simulator app and runs the Dapple scheme in Debug with disposable test directories. The UI tests save screenshots in the result bundles. To check one device, open **Dapple.xcodeproj**, select **Dapple** and that Simulator, and press **⌘U**.
+
+1. On a compact iPhone and a landscape iPad, verify the single three-tab dock, instant content switches, the fixed gear and the bottom of the scroll view. Repeat with large text, VoiceOver, Reduce Motion and increased contrast. Check Light, Dark and Pastel.
+2. Save and remove a favorite. A drawing with personal history must remain in Library → Projects. Change a filter, draw, close, undo to zero, close, relaunch and check Redo.
+3. Open Today, add an entry, choose colors, attach a drawing and color it. Return to the draft. Review and save, edit and delete. Check Calendar, Look back, the app switcher privacy mask, and the original drawing after deletion. The Simulator checks the backup exclusion. The file protection assertion runs only on physical hardware. Use a locked device with a passcode to verify it.
+4. Create a book, reorder its pages, try a custom cover, restore a standard cover and save. Highlight it. Rotate while reading. Turn on the Debug Premium preview, save a third book and a custom exhibition, then turn it off. Open the existing content and verify that editing a title or removing a book still works.
+5. Reuse a saved palette in the editor and try sampling completed artwork. Check exported PDF page order and colors, and the year print without reflection text. The test preview must never start checkout or deliver a live ad.
+6. On hardware check finger and Pencil drawing, haptics, tray transitions, clipping, Fill, Fit, zoom and history in a Release-style run. Use Instruments for touch-to-ink and hitches. The earlier UIKit color warning has no confirmed cause.
+
 ## Library and dock spacing · 23 December 2026
 
 The phone screenshot showed labels and symbols colliding inside the tab bar and filters visible behind it. iPhone and iPad now use the same SwiftUI controls. The scrolling region ends above the dock. A returning Library uses available height for the cover and two preview tiles.

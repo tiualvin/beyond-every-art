@@ -6,7 +6,7 @@ Gleam is an offline coloring book from Beyond Every Art. This native project inc
 
 1. Extract the entire ZIP into a new folder and open **Dapple.xcodeproj**.
 2. Select the **Dapple** scheme and an installed **iPhone 16e** or **iPad** Simulator running iOS or iPadOS 17 or later.
-3. Press **⌘R**. In the Library, scroll past **Today & themes** to the grid and tap **Bakery Nap**. Draw, undo, redo and return with the back arrow. Quit and reopen to check **Continue**.
+3. Press **⌘R**. On Home, scroll past **Today & themes** to the grid and tap **Bakery Nap**. Draw, undo, redo and return with the back arrow. Quit and reopen to check **Continue**.
 4. Tap **Fill**. Only the floating brush should remain. Draw through the old toolbar position, tap the brush to restore controls, then tap **Fit**.
 
 Use Xcode 16.2 or later. Native Liquid Glass needs Xcode 26 or later and iOS or iPadOS 26 or later. Earlier combinations use a frosted material. Reduce Transparency or Increase Contrast selects solid surfaces. If the Metal compiler is missing, check Xcode → Settings → Components → Metal Toolchain.
@@ -17,27 +17,48 @@ The Simulator needs no development team, Apple account, package installation or 
 
 Run the default **Debug** scheme. Both offers use the earlier simulated rewarded-ad flow. They work offline.
 
-| What you want | Where to find it                                  | After completing the test                               |
-| ------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| Moonrise Cove | Library → **Bonus page** beneath Today and Themes | Open Moonrise Cove and color it like any other drawing. |
-| Dawn and Dusk | Top-right gear → Appearance → a locked theme      | Choose either theme. Both remain available in Settings. |
+| What you want | Where to find it                               | After completing the test                               |
+| ------------- | ---------------------------------------------- | ------------------------------------------------------- |
+| Moonrise Cove | Home → **Bonus page** beneath Today and Themes | Open Moonrise Cove and color it like any other drawing. |
+| Dawn and Dusk | Top-right gear → Appearance → a locked theme   | Choose either theme. Both remain available in Settings. |
 
 Choose **Start test ad** and then **Complete test ad**. One completion earns only the selected reward. **Skip**, **Simulate error**, dismissal, leaving the foreground and a failed receipt write keep it locked. You can retry. Relaunch with the same book to verify access persists. There are no live ads, purchases, tracking, accounts or payment SDKs.
 
 A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release also hides them. Both can reopen test content previously earned in that book, so existing work remains reachable. Test receipts are local fixtures. Any commercial entitlement system would need separate verification.
 
-## Browse and customize
+## Home, Library and Studio
 
-- **Library**, **Favorites** and **Studio** share a floating SwiftUI dock on iPhone and iPad. Tap a tab or slide across the pill and release. Only the indicator moves. Reselecting a tab keeps your position. Search sits beside the tabs, and the gallery scrolls above both controls.
-- **Continue** opens your latest unfinished drawing. A page with only saved Redo history qualifies. The card is absent on a fresh book and excludes finished pages and saves waiting for review.
-- On taller phones, **Continue**, **Today** and **Themes** use the space above the bonus page for larger previews. Short windows and larger text sizes let the content scroll.
-- **Today** features one free drawing from the six-page rotation at local midnight. When it is also your most recent drawing, **Continue** shows **Today · Free** and opens the same document.
-- **Themes** jumps straight to Cozy, Animals or Places. In the filter row, tap **Levels** to browse Easy, Medium and Hard, then **Themes** to switch back. Each mode remembers your last choice while you stay in the same section. At standard text sizes the Library uses two columns. A narrow window with large type can use one.
-- The separate **Search** button starts with the current section and filters. Search by title, artist credit, subject or collection. Opening a drawing preserves the search. Closing Search takes you back to the original list. The supplied catalog credits Beyond Every Art and has no individual artist names.
-- **Page options** are available by holding a drawing or tapping its three dots. Add or remove a favorite, mark a page finished, change the starter colors or view the credit. After closing a page, **About this page** shows whether the last session used Metal or the software fallback.
-- **Favorites** supports search, filtering and sorting by pin date or title. **Studio** groups saved work by progress or collection. Editing a finished page returns it to In progress.
-- The **Settings** gear stays at the upper right as you scroll in Library, Favorites, Studio and Search. Use it to choose System, Light, Dark or Pastel for free. You can also choose Paper or Fixed as the opening mode, toggle gesture tips and haptics, and select a starting palette. Appearances change the interface and drawing desk. Printed lines and pigments retain their colors.
-- A fresh book includes four starter examples and four favorites. **In progress** starts with your first edit and keeps pages with saved Redo history. Untouched examples remain available in Library and under **Unstarted** when favorited. **Hide starter colors** keeps your strokes and eraser marks. Moonlit Story has an example cover and opens as line art.
+The dock has three monochrome tabs. Tap a tab or slide across the pill and release. Only the selection moves. Reselecting a tab keeps your position. Opening a book, Journal, Settings or the editor hides the dock. The upper-right gear stays in place on the three main screens.
+
+- **Home** has the free daily drawing, theme picker, optional bonus and discovery grid. Tap **Today** to open Color Journal. **Tap to color** opens the drawing linked to your latest entry for today, or the free daily page. If they differ, the daily page appears directly below. The daily drawing changes at local midnight. When it is your latest unfinished work, Home shows one **Continue** card and a link to Today’s journal. A redo-only save qualifies. A finished page, starter example or save awaiting recovery does not.
+- **Themes** jumps to Cozy, Animals or Places. Tap **Levels** to browse Easy, Medium and Hard. Tap **Themes** to go back. Each row remembers your choice. A narrow window with large text can use one column.
+- **Library → Saved** keeps your existing favorites, including their order. Hold a page or tap its three dots to save or remove it. The sort menu includes an inline text filter. **Library → Projects** includes all personal work, even pages you haven’t saved to your collection. Browse **In progress**, **Finished** or **Collections**. Mark a page finished through its menu. Drawing on it again returns it to In progress.
+- **Studio** opens with Today’s mood and thoughts, a coloring shortcut and **Add Entry**. The shelf below it shows up to three books you’ve highlighted. Tap the covers to open **My Bookshelf**. There are no separate Journey, Gallery or Atelier tabs.
+
+## Color Journal
+
+Open **Today → Add Entry**. Pick or write a mood, choose up to five colors, link a new or existing drawing or write a thought. Any one of those is enough. **Tap to color** in the composer saves a private draft before opening the same editor. Return to review and save the entry. Cancel to keep or discard the draft. Saving a drawing is independent of saving a reflection.
+
+- **Entries** lists drafts and history. Open an entry to edit or delete it. Deleting it leaves your drawing intact.
+- **Calendar** lets you select a day and add an entry there. Multiple entries per day are supported.
+- **Look back** groups entries and artwork by month and year. Work is dated after a verified editing session or an explicit finish. Gleam leaves older sessions undated. Linked artwork shows its current colors. A year print contains the visible artwork and color ribbon without any written reflections.
+
+The journal is local to this installation. Its directory is excluded from device backup and uses complete file protection on iOS. The app masks journal views while inactive. There is no ad or analytics path for entries. If you delete the app, journal content can be lost.
+
+## My Bookshelf
+
+1. Choose **Create a book** or **+**, name it and select pages. Use **Arrange** to move or remove pages. Each page links to its original document and undo history.
+2. Design a cover, preview the book, optionally turn on **Highlight in Studio**, then save. A star highlights or unhighlights a book. With three highlighted, choose which one to replace. Hold a book to change its position.
+3. Tap a cover to open its pages. Tap a page to color or use **Preview** to read. Wide windows show a two-page spread. Rotation keeps the active drawing in view.
+4. Open **Finished artwork** to view completed work. Choose **Design an exhibition** to try different arrangements, frames and backgrounds. Existing collections stay accessible below the finished art. Removing a book or exhibition leaves its drawings alone.
+
+## Palettes and Premium testing
+
+- **Settings → My palettes** creates named palettes of up to seven swatches. Mix, reorder or remove colors. The editor’s palette menu includes them alongside the built-in choices. Existing starting palettes, recent colors and the mixer stay available.
+- Free access includes two books with standard covers, three personal palettes, all basic journal actions and history, and the finished-art viewer. These are test limits.
+- In Debug, **Settings → Try Premium** or an interactive preview enables Premium for this process. Try unlimited books and palettes, cover materials, artwork and type, shelf finishes, journal appearances and prompts, harmonies, sampling a finished drawing, exhibitions and export. Disable it or relaunch to test expiry. Existing books, artwork, styles, exhibitions, history and palettes stay accessible. Only new premium choices are gated.
+- Release has no test switch or store connection. There are no live subscriptions. The two offline rewarded-ad tests are independent of Premium.
+- To export a presentation, use the share button in the full-screen viewer. The PDF uses the app’s preview images and includes artwork credits. It is intended for screen viewing. A year print is a separate PNG saved to Files on request.
 
 ## Color and move the paper
 
@@ -54,6 +75,8 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 ## Local storage
 
 The bundle ID is `local.dapple.apple.pilot`. Page folders live under `Application Support/DappleApple-v1/<page-id>`. Existing native Bakery Nap saves and preferences remain readable. Opening a version-one native drawing leaves it unchanged. The next edit writes the new checked index with completion status. The app never reads or changes Expo saves. Removing the app or erasing its Simulator can remove your work.
+
+Studio adds separate versioned files under `CreativeShelf/data.json` and `PrivateJournal/data.json` inside this root. They reference bundled page IDs. Opening the update does not migrate or rewrite drawings, pins, tool preferences or reward receipts. Unreadable or newer files stay untouched.
 
 The serial writer saves immutable mark files, a checked index, starter state, history cursor and a previous generation. If saving fails, the editor stays open. Retry or use **Save a copy to Files** for a separate native folder. There is no import screen. A recovery preview lets you leave the original files alone or choose **Keep recovered copy** to archive them under `DappleApple-v1/Recovery` before continuing.
 

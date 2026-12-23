@@ -23,7 +23,7 @@ struct BookRoot: View {
                     .tint(shelf.kit.appearance.accent)
             } else if failed {
                 ContentUnavailableView {
-                    Label("Couldn’t open the Library", systemImage: "doc.badge.ellipsis")
+                    Label("Couldn’t open Gleam", systemImage: "doc.badge.ellipsis")
                 } description: {
                     Text("Check the available storage on this device. Your existing files are unchanged.")
                 } actions: {
@@ -36,7 +36,7 @@ struct BookRoot: View {
             } else {
                 VStack(spacing: 20) {
                     GleamMark()
-                    ProgressView("Opening Library")
+                    ProgressView("Opening Gleam")
                 }
             }
         }
@@ -57,39 +57,20 @@ struct BookRoot: View {
 private struct BookContent: View {
     @Bindable var shelf: Bookshelf
     @Environment(\.scenePhase) private var scene
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dappleTheme) private var theme
     @State private var clockRevision = 0
 
     var body: some View {
-        // Keep the editor's safe area stable during the final cover refresh.
-        let editing = shelf.studio.map { $0.recovery == nil } ?? false
-        ZStack {
-            theme.background.ignoresSafeArea()
-            // Keep the selected tab, filter and scroll position through a
-            // drawing session. The gallery never intercepts editor touches.
+        EditorStage(shelf: shelf, active: shelf.composing == nil) {
             LibraryView(shelf: shelf)
-                .allowsHitTesting(!shelf.busy && shelf.studio == nil)
-                .disabled(shelf.busy || shelf.studio != nil)
-                .accessibilityHidden(shelf.studio != nil)
-            // Cross the ready, opaque editor over a stationary gallery. Never
-            // animate scroll position, tab content, or paper coordinates.
-            ZStack {
-                if let studio = shelf.studio {
-                    OpenPage(studio: studio, shelf: shelf)
-                        .transition(reduceMotion ? AnyTransition.identity : .opacity)
-                }
-            }
-            .animation(reduceMotion ? nil : GleamMotion.page, value: shelf.studio != nil)
-            if shelf.busy && shelf.studio == nil {
-                PageActivity(label: "Preparing page")
-            }
         }
-        .statusBarHidden(editing)
-        .persistentSystemOverlays(editing ? .hidden : .automatic)
-        .alert(item: $shelf.problem) { problem in
-            Alert(title: Text(problem.title), message: Text(problem.detail), dismissButton: .default(Text("OK")))
+        .fullScreenCover(item: $shelf.composing) { seed in
+            EditorStage(shelf: shelf, active: true) {
+                JournalComposer(shelf: shelf, seed: seed)
+            }
+            .interactiveDismissDisabled()
+            .preferredColorScheme(shelf.kit.appearance.scheme)
         }
+        .task { await shelf.collection.load() }
         .sheet(item: $shelf.details) { page in
             PageDetails(shelf: shelf, page: page)
                 .presentationDetents([.medium, .large])
@@ -130,6 +111,53 @@ private struct BookContent: View {
     }
 }
 
+/// The journal composer is a true full-screen task. Its own editor host
+/// keeps the draft under the drawing without creating a second canvas.
+private struct EditorStage<Content: View>: View {
+    let shelf: Bookshelf
+    let active: Bool
+    @ViewBuilder let content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dappleTheme) private var theme
+
+    var body: some View {
+        // Keep the editor's safe area stable during the final cover refresh.
+        let activeEditor = active ? shelf.studio : nil
+        let editing = activeEditor.map { $0.recovery == nil } ?? false
+        ZStack {
+            theme.background.ignoresSafeArea()
+            // Keep the selected tab, filter and scroll position through a
+            // drawing session. The gallery never intercepts editor touches.
+            content()
+                .allowsHitTesting(!shelf.busy && shelf.studio == nil)
+                .disabled(shelf.busy || shelf.studio != nil)
+                .accessibilityHidden(shelf.studio != nil)
+            // Cross the ready, opaque editor over a stationary gallery. Never
+            // animate scroll position, tab content, or paper coordinates.
+            ZStack {
+                if let studio = activeEditor {
+                    OpenPage(studio: studio, shelf: shelf)
+                        .transition(reduceMotion ? AnyTransition.identity : .opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : GleamMotion.page, value: activeEditor != nil)
+            if shelf.busy && shelf.studio == nil {
+                PageActivity(label: "Preparing page")
+            }
+        }
+        .statusBarHidden(editing)
+        .persistentSystemOverlays(editing ? .hidden : .automatic)
+        .alert(
+            item: Binding<Bookshelf.Problem?>(
+                get: { active ? shelf.problem : nil },
+                set: { if active { shelf.problem = $0 } }
+            )
+        ) { problem in
+            Alert(title: Text(problem.title), message: Text(problem.detail), dismissButton: .default(Text("OK")))
+        }
+    }
+}
+
 /// Avoid flashing a spinner over quick loads, history changes and saves.
 /// Only the indicator waits. SwiftUI cancels the task on removal.
 private struct PageActivity: View {
@@ -159,9 +187,10 @@ private struct OpenPage: View {
         ZStack {
             (studio.kit.appearance.deskColor.map { Color(rgb: $0) } ?? Color.desk(scheme)).ignoresSafeArea()
             if let recovery = studio.recovery {
-                RecoveryView(studio: studio, issue: recovery, cancel: shelf.cancelRecovery)
+                RecoveryView(
+                    studio: studio, issue: recovery, origin: shelf.editorOrigin, cancel: shelf.cancelRecovery)
             } else {
-                EditorView(studio: studio, origin: shelf.selection.tab)
+                EditorView(studio: studio, origin: shelf.editorOrigin)
             }
         }
         .disabled(studio.busy || studio.closing || shelf.busy)
@@ -233,6 +262,7 @@ struct SaveWarning: View {
 private struct RecoveryView: View {
     let studio: Studio
     let issue: OpenedPage.Recovery
+    let origin: String
     let cancel: () -> Void
 
     var body: some View {
@@ -259,7 +289,7 @@ private struct RecoveryView: View {
                 }
                 .buttonStyle(PressFeedback())
                 .accessibilityIdentifier("accept-recovery")
-                SecondaryAction(title: "Return to Library", action: cancel)
+                SecondaryAction(title: "Return to " + origin, action: cancel)
                     .accessibilityIdentifier("cancel-recovery")
             }
             .multilineTextAlignment(.center)

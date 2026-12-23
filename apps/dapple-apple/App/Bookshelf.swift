@@ -12,10 +12,21 @@ final class Bookshelf {
     }
 
     let storage: LibraryStorage
+    let collection: PersonalStore<CreativeShelf>
+    let journal: PersonalStore<ColorJournal>
+    var composing: JournalDraft?
+    private(set) var editorOrigin = "Home"
+    #if DEBUG
+        var previewPremium = false
+        var access: CreativeAccess { CreativeAccess(premium: previewPremium) }
+    #else
+        var access: CreativeAccess { CreativeAccess() }
+    #endif
     let previews: PagePreviews
     let offersTestAds: Bool
     private(set) var catalog: GalleryCatalog
     private(set) var today = DailyPage.page(on: Date())
+    private(set) var localDay = LocalDay()
     private(set) var studio: Studio?
     private(set) var busy = false
     private(set) var settingsIssue = false
@@ -31,6 +42,9 @@ final class Bookshelf {
     init(storage: LibraryStorage, catalog: GalleryCatalog, arguments: [String] = ProcessInfo.processInfo.arguments)
     {
         self.storage = storage
+        let files = CreativeFiles(root: storage.root)
+        collection = PersonalStore(files.shelf, initial: CreativeShelf())
+        journal = PersonalStore(files.journal, initial: ColorJournal())
         self.catalog = catalog
         previews = PagePreviews(library: storage)
         #if DEBUG
@@ -43,7 +57,9 @@ final class Bookshelf {
     var kit: BrushKit { catalog.kit }
 
     func refreshDay() {
-        today = DailyPage.page(on: Date())
+        let date = Date()
+        today = DailyPage.page(on: date)
+        localDay = LocalDay(date)
     }
 
     func editKit(_ edit: (inout BrushKit) -> Void) {
@@ -75,8 +91,9 @@ final class Bookshelf {
         }
     }
 
-    func open(_ page: Artwork) {
+    func open(_ page: Artwork, from origin: String? = nil) {
         guard !busy, studio == nil, catalog.permits(page) else { return }
+        editorOrigin = origin ?? selection.tab.rawValue
         busy = true
         Task {
             defer { busy = false }
@@ -86,7 +103,9 @@ final class Bookshelf {
                 let book = try await Task.detached(priority: .userInitiated) {
                     try OpenBook.load(page, from: library, kit: tools)
                 }.value
-                let editor = Studio(book)
+                // A quick first tap can land before the launch task finishes.
+                if !collection.loaded && !collection.unavailable { await collection.load() }
+                let editor = Studio(book, personalPalettes: collection.value.palettes)
                 if book.recovery == nil { editor.open() }
                 studio = editor
             } catch {
@@ -109,25 +128,35 @@ final class Bookshelf {
             if summary != catalog[page] {
                 await previews.refresh(page, summary: summary, cover: editor.cover)
             }
+            let previous = catalog[page]
             catalog[page] = summary
             lastDisplays[page.id] = editor.gpu == nil || editor.softwareDisplay ? "Software" : "Metal"
             catalog.kit = editor.kit
             studio = nil
             busy = false
             if settingsIssue { saveSettings() }
+            if editor.changedMarks && previous.revision != summary.revision {
+                let day = LocalDay()
+                await collection.change { $0.record(page, before: previous, after: summary, day: day) }
+            }
         }
     }
 
     func change(_ page: Artwork, _ edit: LibraryStorage.PageEdit) {
         guard !busy, studio == nil, catalog.permits(page) else { return }
         busy = true
-        let library = storage, revision = catalog[page].revision
+        let library = storage, previous = catalog[page]
+        let revision = previous.revision
         Task {
             defer { busy = false }
             do {
                 catalog[page] = try await Task.detached(priority: .userInitiated) {
                     try library.change(edit, guide: ArtResources.guide(for: page), revision: revision)
                 }.value
+                if edit == .finished(true) {
+                    let result = catalog[page], day = LocalDay()
+                    await collection.change { $0.record(page, before: previous, after: result, day: day) }
+                }
             } catch {
                 catalog[page] = await Task.detached { library.summary(page) }.value
                 showProblem(error, page: page)

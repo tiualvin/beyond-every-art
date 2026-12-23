@@ -52,6 +52,7 @@ struct ToolTray<QuickTools: View>: View {
         .frame(width: layout.frame.width, height: layout.frame.height)
         .animation(reduceMotion ? nil : GleamMotion.disclosure, value: tray)
         .onChange(of: tray) { _, next in
+            if case .personal = colorMode { return }
             if next != .color { colorMode = .palette }
         }
     }

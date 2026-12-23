@@ -6,7 +6,6 @@ struct GalleryLayout {
     static let headerTop: CGFloat = 8
     static let headerHeight: CGFloat = 46
     static let gap: CGFloat = 12
-    static let dockGap: CGFloat = 12
     static let dockInset: CGFloat = 4
     static let dockTop: CGFloat = 12
     let headerWidth: CGFloat
@@ -18,7 +17,7 @@ struct GalleryLayout {
     private let canFitPicks: Bool
     let dockWidth: CGFloat
     let dockHeight: CGFloat
-    var tabBarWidth: CGFloat { dockWidth - dockHeight - Self.dockGap }
+    var tabBarWidth: CGFloat { dockWidth }
     var tabWidth: CGFloat { (tabBarWidth - 2 * Self.dockInset) / CGFloat(GalleryTab.allCases.count) }
     var tabHeight: CGFloat { dockHeight - 2 * Self.dockInset }
     let dockBottom: CGFloat
@@ -28,30 +27,30 @@ struct GalleryLayout {
         bottomSafeArea: CGFloat = 0
     ) {
         let margin: CGFloat = viewport.width >= 700 ? 30 : 16
-        let library = tab == .library
+        let home = tab == .home
         // Align Settings to the safe window edge even when the grid is
         // narrower on iPad or changes width as the user switches tabs.
         headerWidth = max(1, viewport.width - margin * 2)
-        width = min(library ? 700 : 900, headerWidth)
+        width = min(home ? 700 : 900, headerWidth)
         if accessibility {
             columns = width < 540 ? 1 : 2
         } else if (largeType && width < 365) || width < 260 {
             columns = 1
         } else {
-            columns = library ? 2 : width >= 700 ? 4 : width >= 540 ? 3 : 2
+            columns = home ? 2 : width >= 700 ? 4 : width >= 540 ? 3 : 2
         }
         let tile = (width - CGFloat(columns - 1) * Self.gap) / CGFloat(columns)
-        let ratio: CGFloat = library ? 1.25 : tab == .favorites ? 1.22 : 1.17
+        let ratio: CGFloat = home ? 1.25 : tab == .home ? 1.22 : 1.17
         tileHeight = max(112, min(440, tile * ratio))
         resumeWidth = min(130, floor(width / 3))
         let shallow = viewport.height < 420
         railHeight = min(shallow ? 180 : 266, max(112, tile * 1.25))
-        canFitPicks = library && !shallow && !largeType && !accessibility && columns == 2
+        canFitPicks = home && !shallow && !largeType && !accessibility && columns == 2
 
-        // Use one inset for both controls. Do not add a second home-indicator
+        // Use one inset for the tab pill. Do not add a second home-indicator
         // inset to a floating bar already laid out from the bottom edge.
         dockHeight = shallow ? 52 : 64
-        let minimum = CGFloat(GalleryTab.allCases.count) * 44 + 2 * Self.dockInset + Self.dockGap + dockHeight
+        let minimum = CGFloat(GalleryTab.allCases.count) * 44 + 2 * Self.dockInset
         // Rotation can transiently propose zero width. Keep every slot finite
         // and positive, even before the window has its final bounds.
         dockWidth = min(424, max(minimum, viewport.width - 32))
@@ -120,7 +119,7 @@ struct GalleryPickSizes {
 
 /// Curated items stay above the filters while browsing. An explicit subject,
 /// level or search must include *all* matching pages, even today's drawing.
-/// The default Library gives each available drawing exactly one place.
+/// The default Home screen gives each available drawing exactly one place.
 struct GalleryPresentation {
     let featured: Artwork?
     let daily: Artwork?
@@ -129,12 +128,11 @@ struct GalleryPresentation {
     let count: Int
 
     init(
-        _ selection: GallerySelection, catalog: GalleryCatalog, today: Artwork, offersTestAds: Bool,
-        searching: Bool = false
+        _ selection: GallerySelection, catalog: GalleryCatalog, today: Artwork, offersTestAds: Bool
     ) {
         let pages = selection.pages(from: catalog)
         count = pages.count
-        let landing = selection.tab == .library && !searching && !selection.hasQuery
+        let landing = selection.tab == .home && !selection.hasQuery
         let cover = landing ? catalog.feature : nil
         let currentDay = landing && today != cover ? today : nil
         let offersBonus = landing && cover != .moonriseCove && (offersTestAds || catalog.permits(.moonriseCove))
@@ -146,5 +144,28 @@ struct GalleryPresentation {
             pages.filter {
                 !omitCurated || ($0 != cover && $0 != currentDay && !(offersBonus && $0.isBonus))
             })
+    }
+}
+
+/// Budget the two visual subjects together. When type grows or a viewport
+/// becomes short, the landing page scrolls instead of clipping its controls.
+struct StudioLayout {
+    let contentWidth: CGFloat
+    let bookWidth: CGFloat
+    let drawingWidth: CGFloat
+    let roomy: Bool
+
+    init(viewport: CGSize, count: Int, accessibility: Bool) {
+        contentWidth = max(0, min(800, viewport.width - 32))
+        roomy = contentWidth >= 590 && !accessibility
+        drawingWidth = roomy ? (viewport.height < 760 ? 142 : 168) : (contentWidth < 320 ? 90 : 106)
+        let count = CGFloat(max(1, min(3, count)))
+        let available = max(0, contentWidth - 28 - (count - 1) * 14)
+        let byColumn = available / count
+        // Include the print caption, action buttons, heading and ledge. This
+        // is an upper bound on cover size, never a fixed height for text.
+        let reserved: CGFloat = roomy ? 290 : 250
+        let byHeight = max(108, (viewport.height - reserved - drawingWidth / 0.76) * 0.72)
+        bookWidth = min(172, byColumn, byHeight)
     }
 }

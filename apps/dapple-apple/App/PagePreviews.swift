@@ -91,3 +91,31 @@ actor PagePreviews {
         return context.makeImage()
     }
 }
+
+extension PagePreviews {
+    /// Work on the preview actor, never the editor surface or its input queue.
+    func palette(for page: Artwork, summary: PageSummary) -> [UInt32] {
+        guard summary.finished, !summary.needsReview, let image = thumbnail(for: page, summary: summary),
+            let space = CGColorSpace(name: CGColorSpace.sRGB)
+        else { return [] }
+        let side = 80
+        var bytes = Array(repeating: UInt8(255), count: side * side * 4)
+        return bytes.withUnsafeMutableBytes { (data: UnsafeMutableRawBufferPointer) -> [UInt32] in
+            let bitmap = CGBitmapInfo.byteOrder32Big.union(
+                CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))
+            guard let buffer = data.baseAddress,
+                let context = CGContext(
+                    data: buffer, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                    space: space, bitmapInfo: bitmap.rawValue)
+            else { return [] }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            let pixels: [UInt32] = stride(from: 0, to: data.count, by: 4).map { i in
+                let red = UInt32(data[i]) << 16
+                let green = UInt32(data[i + 1]) << 8
+                return red | green | UInt32(data[i + 2])
+            }
+            return PaletteWorkshop.extract(pixels)
+        }
+    }
+}

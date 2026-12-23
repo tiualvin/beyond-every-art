@@ -69,7 +69,18 @@ struct SettingsView: View {
                 .accessibilityIdentifier("haptic-feedback")
             }
 
-            group("Studio") {
+            group("Color tools") {
+                NavigationLink(value: GalleryDestination.palettes) {
+                    HStack {
+                        Label("My palettes", systemImage: "swatchpalette")
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote.bold())
+                    }
+                    .frame(minHeight: 54)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("my-palettes")
+                Divider()
                 Button {
                     palettes = true
                 } label: {
@@ -106,6 +117,21 @@ struct SettingsView: View {
                 }
                 .frame(minHeight: 54)
             }
+
+            #if DEBUG
+                group("Premium preview") {
+                    Toggle(isOn: Binding(get: { shelf.previewPremium }, set: { shelf.previewPremium = $0 })) {
+                        Label("Try Premium", systemImage: "paintbrush.pointed")
+                    }
+                    .frame(minHeight: 54)
+                    .accessibilityIdentifier("preview-premium")
+                    Text(
+                        "Test for this session only, with no purchase. Free includes two books, three palettes, journal history and finished art. Turning this off keeps everything you made."
+                    )
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
+                }
+            #endif
 
             Button {
                 about = true
@@ -236,7 +262,7 @@ struct ThemePreview: View {
     // the currently selected appearance. System shows both halves together.
     private func sample(_ theme: Appearance) -> some View {
         VStack(spacing: 5) {
-            Image(systemName: "magnifyingglass")
+            Image(systemName: "house.fill")
                 .font(.system(size: 8, weight: .semibold))
                 .foregroundStyle(theme.accent)
                 .padding(.leading, 5)
@@ -324,7 +350,7 @@ private struct AboutGleam: View {
                     )
                     Text("Your Library").font(.headline).accessibilityAddTraits(.isHeader)
                     Text(
-                        "Choose Levels to browse by difficulty. Hold a drawing or tap its three dots to save it to Favorites, hide starter colors or mark it finished. Drawing again moves it back to In progress."
+                        "Choose Levels to browse by difficulty. Hold a drawing or tap its three dots to save it to Library, hide starter colors or mark it finished. Find unfinished and completed work under Library → Projects."
                     )
                     Text("On the page").font(.headline).accessibilityAddTraits(.isHeader)
                     Text(

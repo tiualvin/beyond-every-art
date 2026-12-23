@@ -72,7 +72,9 @@ final class LibraryNavigationTests: XCTestCase {
         XCTAssertEqual(home.daily, .lunaMoth)
         XCTAssertTrue(home.bonus)
         XCTAssertEqual(home.sections.flatMap(\.pages).count, 11)
-        let studio = GallerySelection(tab: .studio, filter: .finished)
+        var studio = GallerySelection()
+        studio.selectProjects()
+        studio.filter = .finished
         XCTAssertEqual(studio.pages(from: catalog).count, 13)
     }
 
@@ -83,7 +85,7 @@ final class LibraryNavigationTests: XCTestCase {
         XCTAssertEqual(first.daily, .teaForTwo)
         XCTAssertTrue(first.bonus)
         XCTAssertEqual(first.sections.flatMap(\.pages), Artwork.free.filter { $0 != .teaForTwo })
-        XCTAssertEqual(GalleryTab.allCases, [.library, .favorites, .studio])
+        XCTAssertEqual(GalleryTab.allCases, [.home, .library, .studio])
 
         // A recovery or a newer finished drawing cannot displace a redo-only save.
         shelf[.moonriseCove].history = 1
@@ -112,11 +114,12 @@ final class LibraryNavigationTests: XCTestCase {
     func testSubjectsLevelsSearchAndCreditsPreserveTheEntireMatchingSet() {
         var catalog = GalleryCatalog()
         catalog[.flowerShop].history = 1
-        for filter in GalleryTab.library.filters + PageFilter.levels {
+        for filter in GalleryTab.home.filters + PageFilter.levels {
             let selection = GallerySelection(filter: filter)
             let expected = selection.pages(from: catalog)
             let search = GalleryPresentation(
-                selection, catalog: catalog, today: .hillsideCottages, offersTestAds: true, searching: true)
+                GallerySelection(filter: filter, query: "beyond every art"), catalog: catalog,
+                today: .hillsideCottages, offersTestAds: true)
             XCTAssertNil(search.featured)
             XCTAssertNil(search.daily)
             XCTAssertFalse(search.bonus)
@@ -142,7 +145,7 @@ final class LibraryNavigationTests: XCTestCase {
             let size = CGSize(width: width, height: height)
             for tab in GalleryTab.allCases {
                 let metrics = GalleryLayout(viewport: size, tab: tab, accessibility: false, largeType: false)
-                XCTAssertEqual(metrics.columns, tab == .library ? 2 : expected)
+                XCTAssertEqual(metrics.columns, tab == .home ? 2 : expected)
                 XCTAssertLessThanOrEqual(metrics.width, width - 32)
                 XCTAssertGreaterThan(metrics.tileHeight, 110)
                 XCTAssertLessThanOrEqual(metrics.railHeight, height < 420 ? 180 : 266)
@@ -159,16 +162,16 @@ final class LibraryNavigationTests: XCTestCase {
     func testLowDockSharesOneSafeAreaAndDoesNotStretchOnIPad() {
         for (inset, expected) in [(0, 8), (20, 16), (21, 16), (34, 22)] {
             let phone = GalleryLayout(
-                viewport: CGSize(width: 375, height: 734), tab: .library, accessibility: false,
+                viewport: CGSize(width: 375, height: 734), tab: .home, accessibility: false,
                 largeType: false, bottomSafeArea: CGFloat(inset))
             XCTAssertEqual(phone.dockBottom, CGFloat(expected))
             XCTAssertEqual(phone.dockWidth, 343)
             XCTAssertEqual(phone.dockHeight, 64)
             XCTAssertEqual(phone.tabHeight, 56)
-            XCTAssertEqual(phone.tabWidth, 259 / 3, accuracy: 0.01)
+            XCTAssertEqual(phone.tabWidth, 335 / 3, accuracy: 0.01)
         }
         let pad = GalleryLayout(
-            viewport: CGSize(width: 1194, height: 790), tab: .library, accessibility: false,
+            viewport: CGSize(width: 1194, height: 790), tab: .home, accessibility: false,
             largeType: false, bottomSafeArea: 20)
         XCTAssertEqual(pad.dockWidth, 424)
         XCTAssertEqual(pad.width, 700)
@@ -187,14 +190,14 @@ final class LibraryNavigationTests: XCTestCase {
             for height: CGFloat in [0, 285, 430, 734, 812] {
                 for inset: CGFloat in [0, 20, 21, 34, 50] {
                     let layout = GalleryLayout(
-                        viewport: CGSize(width: width, height: height), tab: .library,
+                        viewport: CGSize(width: width, height: height), tab: .home,
                         accessibility: true, largeType: true, bottomSafeArea: inset)
                     XCTAssertGreaterThanOrEqual(layout.tabWidth, 44)
                     XCTAssertGreaterThanOrEqual(layout.tabHeight, 44)
                     XCTAssertEqual(
                         layout.tabWidth * 3 + 2 * GalleryLayout.dockInset, layout.tabBarWidth, accuracy: 0.001)
                     XCTAssertGreaterThanOrEqual(layout.dockBottom, inset - 12)
-                    XCTAssertEqual(layout.tabBarWidth + GalleryLayout.dockGap + layout.dockHeight, layout.dockWidth)
+                    XCTAssertEqual(layout.tabBarWidth, layout.dockWidth)
                     if width >= 220 { XCTAssertLessThanOrEqual(layout.dockWidth, width) }
                     XCTAssertEqual(layout.tabHeight, height < 420 ? 44 : 56)
                 }
@@ -208,7 +211,7 @@ final class LibraryNavigationTests: XCTestCase {
             (375, 812, 44), (390, 844, 47), (393, 852, 59), (414, 896, 48), (430, 932, 59), (440, 956, 62),
         ] {
             let layout = GalleryLayout(
-                viewport: CGSize(width: width, height: height - top - 34), tab: .library,
+                viewport: CGSize(width: width, height: height - top - 34), tab: .home,
                 accessibility: false, largeType: false, bottomSafeArea: 34)
             let dockY = height - layout.dockHeight - layout.dockBottom
             let start = top + GalleryLayout.headerTop + GalleryLayout.headerHeight
@@ -224,7 +227,7 @@ final class LibraryNavigationTests: XCTestCase {
             if width == 414 {
                 XCTAssertEqual(picks.resumeWidth, 145)
                 XCTAssertEqual(picks.railHeight, 264, accuracy: 0.01)
-                XCTAssertEqual(layout.tabWidth, 298 / 3, accuracy: 0.01)
+                XCTAssertEqual(layout.tabWidth, 374 / 3, accuracy: 0.01)
             }
         }
     }
@@ -232,7 +235,7 @@ final class LibraryNavigationTests: XCTestCase {
     func testCompactLibraryKeepsCaptionsTogetherAndScrollsToBonus() {
         for (width, height): (CGFloat, CGFloat) in [(320, 568), (375, 667)] {
             let layout = GalleryLayout(
-                viewport: CGSize(width: width, height: height - 20), tab: .library,
+                viewport: CGSize(width: width, height: height - 20), tab: .home,
                 accessibility: false, largeType: false)
             let available =
                 height - 20 - GalleryLayout.headerTop - GalleryLayout.headerHeight
@@ -250,7 +253,7 @@ final class LibraryNavigationTests: XCTestCase {
         for (width, height): (CGFloat, CGFloat) in [(320, 548), (414, 814), (844, 354), (1194, 790), (834, 1150)] {
             for large in [true, false] {
                 let layout = GalleryLayout(
-                    viewport: CGSize(width: width, height: height), tab: .library,
+                    viewport: CGSize(width: width, height: height), tab: .home,
                     accessibility: large, largeType: large, bottomSafeArea: 20)
                 let partial = layout.picks(availableHeight: height, complete: false)
                 XCTAssertEqual(partial.resumeWidth, layout.resumeWidth)
@@ -269,7 +272,7 @@ final class LibraryNavigationTests: XCTestCase {
 
     func testDockSlideTargetsStayInThePillAndMirrorInRightToLeft() {
         let layout = GalleryLayout(
-            viewport: CGSize(width: 414, height: 814), tab: .library, accessibility: false, largeType: false)
+            viewport: CGSize(width: 414, height: 814), tab: .home, accessibility: false, largeType: false)
         let tabs = GalleryTab.allCases
         for (index, tab) in tabs.enumerated() {
             let point = CGPoint(x: (CGFloat(index) + 0.5) * layout.tabWidth, y: layout.tabHeight / 2)
@@ -278,7 +281,7 @@ final class LibraryNavigationTests: XCTestCase {
         }
         for point in [
             CGPoint(x: 1, y: -1), CGPoint(x: 1, y: layout.tabHeight + 1),
-            CGPoint(x: -1, y: 18), CGPoint(x: layout.tabBarWidth + GalleryLayout.dockGap, y: 18),
+            CGPoint(x: -1, y: 18), CGPoint(x: layout.tabBarWidth + 1, y: 18),
         ] {
             XCTAssertNil(layout.tab(at: point, rightToLeft: false))
         }
@@ -303,7 +306,7 @@ final class LibraryNavigationTests: XCTestCase {
     }
 
     func testFilterToggleRemembersBothRowsAndPreservesSearchScope() {
-        for subject in GalleryTab.library.filters {
+        for subject in GalleryTab.home.filters {
             for level in PageFilter.levels {
                 var browsing = GallerySelection(filter: subject, query: "cat")
                 browsing.toggleLevels()
@@ -311,7 +314,7 @@ final class LibraryNavigationTests: XCTestCase {
                 XCTAssertEqual(browsing.choices, PageFilter.levels)
                 browsing.filter = level
                 browsing.toggleLevels()
-                XCTAssertEqual(browsing.choices, GalleryTab.library.filters)
+                XCTAssertEqual(browsing.choices, GalleryTab.home.filters)
                 XCTAssertEqual(browsing.filter, subject)
                 XCTAssertEqual(browsing.query, "cat")
                 var search = browsing
@@ -344,13 +347,13 @@ final class LibraryNavigationTests: XCTestCase {
         var selection = GallerySelection(filter: .cozy)
         selection.toggleLevels()
         selection.filter = .hard
-        for tab in [GalleryTab.studio, .favorites] {
+        for tab in [GalleryTab.studio, .library] {
             selection.select(tab)
             let before = selection
             selection.toggleLevels()
             XCTAssertEqual(selection, before)
         }
-        selection.select(.library)
+        selection.select(.home)
         XCTAssertEqual(selection, GallerySelection())
         selection.toggleLevels()
         XCTAssertEqual(selection.filter, .allLevels)

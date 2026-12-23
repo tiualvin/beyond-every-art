@@ -70,9 +70,9 @@ final class CatalogIntegrationTests: XCTestCase {
         XCTAssertEqual(Set(checksums.values).count, 13)
         let reopened = library.load()
         var gallery = GallerySelection()
-        gallery.select(.studio)
+        gallery.selectProjects()
         XCTAssertEqual(Set(gallery.pages(from: reopened).map(\.id)), Set(Artwork.all.map(\.id)))
-        gallery.select(.favorites)
+        gallery.select(.library)
         gallery.filter = .inProgress
         XCTAssertEqual(gallery.pages(from: reopened).map(\.id), reopened.kit.favorites)
         for artwork in Artwork.all.reversed() {

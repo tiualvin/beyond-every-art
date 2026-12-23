@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum ColorMode: Equatable { case palette, recent, mix }
+enum ColorMode: Equatable { case palette, recent, mix, personal(UUID) }
 
 struct PaletteMenu: View {
     let studio: Studio
@@ -12,6 +12,7 @@ struct PaletteMenu: View {
         case .palette: return Palette.all[studio.kit.palette].name
         case .recent: return "Recent"
         case .mix: return "Mix color"
+        case .personal(let id): return studio.personalPalettes.first { $0.id == id }?.title ?? "My palette"
         }
     }
 
@@ -32,6 +33,22 @@ struct PaletteMenu: View {
                         Label(Palette.all[index].name, systemImage: "checkmark")
                     } else {
                         Text(Palette.all[index].name)
+                    }
+                }
+            }
+            if !studio.personalPalettes.isEmpty {
+                Section("My palettes") {
+                    ForEach(studio.personalPalettes) { palette in
+                        Button {
+                            show(.personal(palette.id))
+                        } label: {
+                            if mode == .personal(palette.id) {
+                                Label(palette.title, systemImage: "checkmark")
+                            } else {
+                                Text(palette.title)
+                            }
+                        }
+                        .accessibilityIdentifier("palette-" + palette.id.uuidString)
                     }
                 }
             }
@@ -58,7 +75,7 @@ struct PaletteMenu: View {
                         } else {
                             Text(title).fixedSize()
                         }
-                        Text(mode == .palette ? "Palette" : title)
+                        Text(mode == .recent || mode == .mix ? title : "Palette")
                     }
                     .font(.caption.weight(.semibold))
                 }
@@ -80,7 +97,10 @@ struct ColorTray: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var colors: [UInt32] {
-        mode == .recent ? studio.kit.recent : Palette.all[studio.kit.palette].colors
+        if case .personal(let id) = mode, let palette = studio.personalPalettes.first(where: { $0.id == id }) {
+            return palette.colors
+        }
+        return mode == .recent ? studio.kit.recent : Palette.all[studio.kit.palette].colors
     }
 
     var body: some View {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum GalleryDestination: Hashable { case settings, search }
+enum GalleryDestination: Hashable { case settings, journal, bookshelf, palettes }
 
 struct LibraryView: View {
     @Bindable var shelf: Bookshelf
@@ -25,7 +25,15 @@ struct LibraryView: View {
                             transaction.animation = nil
                             transaction.disablesAnimations = true
                         }
-                    GalleryDock(selected: shelf.selection.tab, layout: layout, select: select)
+                    GalleryTabs(selected: shelf.selection.tab, select: select, layout: layout)
+                        .symbolRenderingMode(.monochrome)
+                        .tint(Color.primary)
+                        .padding(.top, GalleryLayout.dockTop)
+                        .padding(.bottom, layout.dockBottom)
+                        .frame(maxWidth: .infinity)
+                        .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
+                            old != new && shelf.kit.haptics
+                        }
                 }
                 // Count the home indicator only once and respect side cutouts.
                 .ignoresSafeArea(.container, edges: .bottom)
@@ -34,8 +42,12 @@ struct LibraryView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: GalleryDestination.self) { destination in
                 switch destination {
-                case .search:
-                    GallerySearch(shelf: shelf, selection: shelf.selection)
+                case .journal:
+                    ColorJournalView(shelf: shelf)
+                case .bookshelf:
+                    MyBookshelfView(shelf: shelf)
+                case .palettes:
+                    MyPalettesView(shelf: shelf)
                 case .settings:
                     settingsPage
                 }
@@ -79,74 +91,19 @@ private struct SettingsRetry: View {
     }
 }
 
-/// A separate route keeps the original scroll view and its filters intact.
-/// Opening and closing an editor leaves this route and its query in place.
-private struct GallerySearch: View {
-    let shelf: Bookshelf
-    @State private var selection: GallerySelection
-    @Environment(\.dynamicTypeSize) private var type
-    @Environment(\.dappleTheme) private var theme
-
-    init(shelf: Bookshelf, selection: GallerySelection) {
-        self.shelf = shelf
-        _selection = State(initialValue: selection)
-    }
-
-    var body: some View {
-        GeometryReader { window in
-            let layout = GalleryLayout(
-                viewport: window.size, tab: selection.tab, accessibility: type.isAccessibilitySize,
-                largeType: type >= .xxLarge)
-            GalleryFeed(shelf: shelf, selection: $selection, layout: layout, searching: true)
-        }
-        .background(theme.background.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-    }
-}
-
-private struct GalleryDock: View {
-    let selected: GalleryTab
-    let layout: GalleryLayout
-    let select: (GalleryTab) -> Void
-
-    var body: some View {
-        let side = layout.dockHeight
-        HStack(spacing: GalleryLayout.dockGap) {
-            GalleryTabs(selected: selected, select: select, layout: layout)
-            NavigationLink(value: GalleryDestination.search) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .frame(width: side, height: side).contentShape(Circle())
-            }
-            .buttonStyle(PressFeedback())
-            .controlSurface(Circle(), interactive: true)
-            .accessibilityLabel("Search " + selected.rawValue)
-            .accessibilityIdentifier("open-search")
-            .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
-        }
-        .symbolRenderingMode(.monochrome)
-        .tint(Color.primary)
-        .padding(.top, GalleryLayout.dockTop).padding(.bottom, layout.dockBottom)
-        .frame(maxWidth: .infinity)
-    }
-}
-
 extension GalleryTab {
     /// Selection is visible by shape even when there isn't room for labels.
     func dockSymbol(selected: Bool) -> String {
         let symbol: String
         switch self {
-        case .library: symbol = "square.grid.2x2"
-        case .favorites: symbol = "heart"
+        case .home: symbol = "house"
+        case .library: symbol = "books.vertical"
         case .studio: symbol = "paintbrush.pointed"
         }
         return selected ? symbol + ".fill" : symbol
     }
 }
 
-/// The three tabs share one glass surface. A standalone UITabBar adds its
-/// own safe-area and item layout inside the space already reserved for Search.
 private struct GalleryTabs: View {
     let selected: GalleryTab
     let select: (GalleryTab) -> Void
@@ -234,7 +191,6 @@ private struct GalleryFeed: View {
     let shelf: Bookshelf
     @Binding var selection: GallerySelection
     let layout: GalleryLayout
-    var searching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
@@ -243,15 +199,19 @@ private struct GalleryFeed: View {
     var body: some View {
         let display = GalleryPresentation(
             selection, catalog: shelf.catalog, today: shelf.today,
-            offersTestAds: shelf.offersTestAds, searching: searching)
+            offersTestAds: shelf.offersTestAds)
         // Keep one Settings link outside the scroll view. Neither the sticky
         // filters nor the transition between subjects and levels can move it.
         VStack(spacing: 0) {
-            GalleryHeader(selection: $selection, count: display.count, searching: searching, busy: shelf.busy)
+            GalleryHeader(selection: $selection, count: display.count)
                 .frame(width: layout.headerWidth)
                 .padding(.top, GalleryLayout.headerTop)
-            GeometryReader { available in
-                feed(display, height: available.size.height)
+            if selection.tab == .studio {
+                StudioLanding(shelf: shelf)
+            } else {
+                GeometryReader { available in
+                    feed(display, height: available.size.height)
+                }
             }
         }
     }
@@ -263,12 +223,13 @@ private struct GalleryFeed: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
-                    if !searching {
-                        SettingsRetry(shelf: shelf)
-                        if selection.tab == .library {
-                            picks(display, scroll: proxy, height: height)
-                                .padding(.bottom, 16)
-                        }
+                    SettingsRetry(shelf: shelf)
+                    if selection.tab == .home {
+                        picks(display, scroll: proxy, height: height)
+                            .padding(.bottom, 16)
+                    } else {
+                        LibraryScopePicker(selection: $selection)
+                            .padding(.top, 12)
                     }
                     // A pinned header moves with the scroll view. Keep a stable
                     // target immediately before it for theme and filter jumps.
@@ -276,7 +237,7 @@ private struct GalleryFeed: View {
                     Section {
                         drawings(display)
                     } header: {
-                        GalleryFilters(selection: $selection, searching: searching)
+                        GalleryFilters(selection: $selection)
                             .padding(.top, 8).padding(.bottom, 14)
                             .frame(maxWidth: .infinity)
                             .background(theme.background)
@@ -289,11 +250,8 @@ private struct GalleryFeed: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityIdentifier("gallery-scroll")
-            .onChange(of: selection.query) { _, _ in
-                if searching { proxy.scrollTo("gallery-filters", anchor: .top) }
-            }
             .onChange(of: selection.filter) { _, _ in
-                if selection.tab == .library { showGrid(proxy) }
+                if selection.tab == .home { showGrid(proxy) }
             }
         }
     }
@@ -344,7 +302,7 @@ private struct GalleryFeed: View {
             .padding(.bottom, 12)
         }
         if display.count == 0 { emptyResults }
-        if selection.tab == .studio && display.count > 0 && !shelf.settingsIssue {
+        if selection.projects && display.count > 0 && !shelf.settingsIssue {
             Label(shelf.savingSettings ? "Saving…" : "Saved on this device", systemImage: "iphone")
                 .font(.footnote).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -355,7 +313,7 @@ private struct GalleryFeed: View {
         ContentUnavailableView {
             VStack(spacing: 22) {
                 if emptyShelf {
-                    Image(decorative: selection.tab == .favorites ? "garden-anemones" : "tea-for-two")
+                    Image(decorative: selection.savedOnly ? "garden-anemones" : "tea-for-two")
                         .resizable().scaledToFit()
                         .frame(width: 88, height: 116)
                         .padding(8)
@@ -375,9 +333,9 @@ private struct GalleryFeed: View {
             if !selection.query.isEmpty || selection.filter != selection.choices.first {
                 SecondaryAction(title: "Reset filters") { selection.resetSearch() }
                     .accessibilityIdentifier("reset-filters")
-            } else if !searching {
-                SecondaryAction(title: "Browse Library") { selection.select(.library) }
-                    .accessibilityIdentifier("browse-library")
+            } else {
+                SecondaryAction(title: "Browse Home") { selection.select(.home) }
+                    .accessibilityIdentifier("browse-home")
             }
         }
         .frame(maxWidth: 375)
@@ -386,23 +344,23 @@ private struct GalleryFeed: View {
 
     private var emptyShelf: Bool {
         selection.query.isEmpty && selection.filter == selection.choices.first
-            && (selection.tab == .studio || selection.tab == .favorites)
+            && selection.tab == .library
     }
 
     private var emptyTitle: String {
         if !selection.query.isEmpty { return "No matching drawings" }
         if !emptyShelf { return "No drawings here" }
-        return selection.tab == .favorites ? "No favorites yet" : "No drawings in progress"
+        return selection.savedOnly ? "No saved pages yet" : "No drawings in progress"
     }
 
     private var emptyMessage: String {
         if !selection.query.isEmpty { return "Try another subject, artist or title." }
-        if selection.tab == .favorites && shelf.kit.favorites.isEmpty {
-            return "Choose Add to Favorites from a drawing’s page menu."
+        if selection.savedOnly && shelf.kit.favorites.isEmpty {
+            return "Choose Save to Library from a drawing’s page menu."
         }
         switch selection.filter {
         case .finished: return "Choose Mark as finished in a drawing’s page menu."
-        case .unstarted: return "You’ve started every favorite."
+        case .unstarted: return "You’ve started every saved page."
         case .inProgress: return "Open a drawing and add a little color to see it here."
         case .collections: return "Your drawings will appear here by collection as you color."
         default: return "Try a different filter."

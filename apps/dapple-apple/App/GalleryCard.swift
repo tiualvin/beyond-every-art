@@ -54,7 +54,7 @@ struct PageImage: View {
     }
 }
 
-private struct PageActions: View {
+struct PageActions: View {
     let shelf: Bookshelf
     let page: Artwork
 
@@ -70,7 +70,7 @@ private struct PageActions: View {
             shelf.editKit { $0.toggleFavorite(page) }
         } label: {
             Label(
-                favorite ? "Remove from Favorites" : "Add to Favorites",
+                favorite ? "Remove from Library" : "Save to Library",
                 systemImage: favorite ? "heart.slash" : "heart")
         }
         .accessibilityIdentifier("favorite-" + page.id)
@@ -104,7 +104,7 @@ private struct PageActions: View {
     }
 }
 
-private struct PageOptions: View {
+struct PageOptions: View {
     let shelf: Bookshelf
     let page: Artwork
     var floating = true
@@ -160,7 +160,7 @@ private struct PageButton<Content: View>: View {
     }
 }
 
-private struct GalleryPaper: View {
+struct GalleryPaper: View {
     let shelf: Bookshelf
     let page: Artwork
     var radius: CGFloat = 13
@@ -249,7 +249,19 @@ struct LibraryPicks: View {
                 }
             } else {
                 // Continue already leads to today's one document.
-                themes(compact: true).padding(.top, 18)
+                NavigationLink(value: GalleryDestination.journal) {
+                    HStack {
+                        Label("Today’s Color Journal", systemImage: "book")
+                            .font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.caption.bold())
+                    }
+                    .frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(PressFeedback())
+                .accessibilityIdentifier("home-journal")
+                .padding(.top, 14)
+                themes(compact: true).padding(.top, 10)
             }
             if display.bonus {
                 BonusPage(shelf: shelf).padding(.top, GalleryPickSizes.bonusTop)
@@ -259,7 +271,7 @@ struct LibraryPicks: View {
 
     private func today(_ page: Artwork) -> some View {
         ZStack(alignment: .bottomTrailing) {
-            PageButton(shelf: shelf, page: page, prefix: "Today’s free page. ", placement: "today-") {
+            NavigationLink(value: GalleryDestination.journal) {
                 VStack(alignment: .leading, spacing: GalleryPickSizes.captionGap) {
                     GalleryPaper(shelf: shelf, page: page, inset: 2).frame(height: sizes.railHeight)
                     VStack(alignment: .leading, spacing: 2) {
@@ -281,6 +293,11 @@ struct LibraryPicks: View {
                 }
                 .multilineTextAlignment(.leading)
             }
+            .buttonStyle(PressFeedback(pressedScale: 0.985))
+            .contextMenu { PageActions(shelf: shelf, page: page) }
+            .accessibilityLabel("Today, Color Journal. Free page, " + page.title)
+            .accessibilityHint("Open today’s drawing and journal.")
+            .accessibilityIdentifier("today-" + page.id)
             PageOptions(shelf: shelf, page: page, floating: false, placement: "today-")
         }
         .frame(minWidth: 0, maxWidth: .infinity)
@@ -293,7 +310,7 @@ struct LibraryPicks: View {
             ? AnyLayout(HStackLayout(spacing: 12))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: GalleryPickSizes.captionGap))
         return Menu {
-            ForEach(GalleryTab.library.filters, id: \.self) { filter in
+            ForEach(GalleryTab.home.filters, id: \.self) { filter in
                 Button {
                     chooseTheme(filter)
                 } label: {
@@ -338,21 +355,21 @@ struct GalleryCard: View {
 
     var body: some View {
         let status = shelf.catalog[page]
-        let library = shelf.selection.tab == .library
-        ZStack(alignment: library ? .bottomTrailing : .topTrailing) {
+        let home = shelf.selection.tab == .home
+        ZStack(alignment: home ? .bottomTrailing : .topTrailing) {
             PageButton(shelf: shelf, page: page) {
                 VStack(alignment: .leading, spacing: 7) {
-                    if library {
+                    if home {
                         GalleryPaper(shelf: shelf, page: page).frame(height: height)
                     } else {
-                        PageImage(shelf: shelf, page: page)
+                        PageImage(shelf: shelf, page: page, wholePage: true)
                             .frame(height: height)
                             .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.primary.opacity(0.08)))
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
-                        if library {
+                        if home {
                             Text(page.artistCredit).font(.caption).foregroundStyle(.secondary)
                         }
                         if status.needsReview {
@@ -361,22 +378,22 @@ struct GalleryCard: View {
                         } else if status.finished {
                             Label("Finished", systemImage: "checkmark.circle")
                                 .font(.caption).foregroundStyle(theme.accent)
-                        } else if !library {
+                        } else if !home {
                             Text(page.groupName).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: library ? 44 : nil, alignment: .leading)
-                    .padding(.leading, library ? 0 : 2)
-                    .padding(.trailing, library ? 44 : 2)
+                    .frame(maxWidth: .infinity, minHeight: home ? 44 : nil, alignment: .leading)
+                    .padding(.leading, home ? 0 : 2)
+                    .padding(.trailing, home ? 44 : 2)
                 }
             }
-            if library {
+            if home {
                 PageOptions(shelf: shelf, page: page, floating: false)
             } else {
                 HStack(spacing: 0) {
-                    if shelf.selection.tab == .favorites {
+                    if shelf.selection.savedOnly {
                         Button {
                             shelf.editKit { $0.toggleFavorite(page) }
                         } label: {
@@ -388,7 +405,7 @@ struct GalleryCard: View {
                                 )
                                 .contentShape(Circle())
                         }
-                        .accessibilityLabel("Remove \(page.title) from Favorites")
+                        .accessibilityLabel("Remove \(page.title) from Library")
                         .accessibilityIdentifier("unpin-" + page.id)
                     }
                     Spacer(minLength: 0)

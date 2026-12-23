@@ -58,6 +58,7 @@ final class Studio {
     @ObservationIgnored private let writer: SaveQueue
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var previewDirty = false
+    @ObservationIgnored private(set) var changedMarks = false
     @ObservationIgnored private var refreshingCover = false
 
     @ObservationIgnored let gpu: PaperGPU?
@@ -92,7 +93,10 @@ final class Studio {
     var needsFit = false
     var problem: Problem?
 
-    init(_ book: OpenBook) {
+    let personalPalettes: [PersonalPalette]
+
+    init(_ book: OpenBook, personalPalettes: [PersonalPalette] = []) {
+        self.personalPalettes = personalPalettes
         printLayer = book.art
         painting = book.painting
         store = book.store
@@ -267,7 +271,7 @@ final class Studio {
         canvas?.cancelContact()
         painting.setStarter(visible)
         starter = visible
-        changedPage()
+        changedPage(marks: false)
         if !editing { refreshCover() }
     }
 
@@ -278,7 +282,8 @@ final class Studio {
         if started != document.started { started = document.started }
     }
 
-    private func changedPage() {
+    private func changedPage(marks: Bool = true) {
+        if marks { changedMarks = true }
         previewDirty = true
         updateHistory()
         canvas?.render()
