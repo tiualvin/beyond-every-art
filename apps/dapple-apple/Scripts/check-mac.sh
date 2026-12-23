@@ -42,11 +42,19 @@ while IFS=$'\t' read -r kind identifier version name; do
     for test in testCloseRelaunchUndoRedoStarterAndToolMemory testAdjustDrawCloseColdResumeAndDiscardedUndoCache \
         testLibraryPaintHistoryAndColdResume testMovementFocusRotationAndCleanDismissal \
         testClippedAwningAndColorAfterEraser testLargeTypeDarkControls \
+        testAnchoredBrushStripColorShortcutAndHistory testMixColorAndResume \
+        testWheelPreviewCommitsOnceBeforeDrawingSuspendingOrClosing \
+        testAllPagesOpenAndRefitUprightAcrossOrientationChanges testScenicPagesOpenInLandscapeAndReturnToFit \
+        testTabletToolbarsShareTheSafeCenterAndSpreadTheirTargets \
+        testTabletFitKeepsCenteredPaperClearOfControlsAndAllMenuChoices \
         testFillDrawAboveControlsAndRestoreFit testSoftwareFillHasNoGapWithToolsVisible \
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
-        testGalleryDockSelectionAndReselection testSettingsFixedModePaletteAndLandscape \
+        testCoverSearchAndEmptyStudioRoutes testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
+        testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
+        testGalleryDockUsesTemplateSymbolsForBothStatesAndLargeContent \
+        testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \
         testFirstStrokeThroughTrayKeepsOriginalContactPressureRegionAndPose \
@@ -57,7 +65,7 @@ while IFS=$'\t' read -r kind identifier version name; do
             failed=1
         fi
     done
-    for test in testCompositeMatchesCPUAfterDirtyUploadEraseAndUndo testTiltedFitZoomAndEdgeToEdgeFill \
+    for test in testCompositeMatchesCPUAfterDirtyUploadEraseAndUndo testUprightFitRotationZoomAndEdgeToEdgeFill \
         testVectorPrintAndThemedDeskMatchCPU; do
         if grep -Ei "$test.*skipped" "$work/$kind.log" >/dev/null; then
             echo "$kind skipped $test. Metal validation is outstanding." >&2

@@ -98,7 +98,7 @@ final class MetalTests: XCTestCase {
         try check(starter: false)
     }
 
-    func testTiltedFitZoomAndEdgeToEdgeFill() throws {
+    func testUprightFitRotationZoomAndEdgeToEdgeFill() throws {
         try XCTSkipIf(MTLCreateSystemDefaultDevice() == nil, "This host has no Metal device")
         let guide = Fixture.guide
         // Single-texel colored stripes make replacing the four rotated taps
@@ -109,6 +109,9 @@ final class MetalTests: XCTestCase {
         let gpu = try PaperGPU(artwork: art)
         let page = try Painting(guide: guide)
         let layout = EditorLayout(size: CGSize(width: 375, height: 647))
+        XCTAssertEqual(layout.fitted.angle, 0)
+        let rotated = layout.fitted.transformed(
+            anchor: layout.fitBounds.center, to: layout.fitBounds.center, factor: 1, turn: -.pi / 12)
         var staging: MTLBuffer?
         XCTAssertEqual(MemoryLayout<PaperGPU.Scene>.stride, 64)
 
@@ -120,7 +123,7 @@ final class MetalTests: XCTestCase {
             descriptor.usage = .renderTarget
             let target = try XCTUnwrap(gpu.device.makeTexture(descriptor: descriptor))
             let threshold = 3 / (density * 1.25)
-            var poses = [layout.fitted, layout.filled]
+            var poses = [layout.fitted, rotated, layout.filled]
             for offset: CGFloat in [-0.00001, 0.00001] {
                 poses.append(PaperPose(center: CGPoint(x: 168, y: 297), scale: threshold + offset, angle: 0.39))
             }

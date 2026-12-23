@@ -4,6 +4,71 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Centered iPad controls · 22 December 2026
+
+The two control rows use the safe area's midpoint when the window has at least 540 × 480 points available. The four header groups have equal gaps. Each bottom action gets the same width, from 80 to 100 points. A 28-point gap separates the tools and history. Only the single Show Tools button stays in the corner during focus. The fitted page stays clear of both rows and the largest applicable menu, so tall pages can appear smaller in landscape than in the former side-column layout.
+
+The regression test reproduced the previous offset and the 6-point gap between Fill and Hide. On Linux, Swift 6.1.2 passed 104 portable tests in Debug, Release and AddressSanitizer builds with leak detection disabled. An additional geometry sweep covered 87,696 combinations of seven paper sizes, window dimensions, insets and text modes. It checked 192,192 spaces between controls for input. A separate comparison against `c57523271d0b` found identical control, menu, Fit and Fill geometry in 520 iPhone cases.
+
+On a Mac, run **DappleUITests/testFillDrawAboveControlsAndRestoreFit** on a full-screen iPad Simulator. Check the upper and lower edges of the control groups in portrait and landscape, both at Fit and after restoring tools in Fill. Then run **testAnchoredBrushStripColorShortcutAndHistory** to check the five brush previews and stationary history buttons. The landscape Harbor Nap video is a separate simulation. The catalog and saved drawings are unchanged.
+
+## Upright canvas · 22 December 2026
+
+New and resumed drawings start at 0° in both Paper and Fixed modes. Fit and Center restore the same upright sheet. Turning the paper by hand still works in Paper mode. Changing device orientation preserves an intentional turn. Fill keeps its existing edge-to-edge crop. The change affects the viewport only. No drawing or save format changed.
+
+The new regression test reproduced the old −2.86° angle before the fix. On Linux, Swift 6.1.2 passed 102 portable tests in Debug, Release and AddressSanitizer builds with leak detection disabled. All 49 artwork files matched their checksums. A separate geometry check covered 3,360 combinations of viewport, safe area, text size and paper, including the 13 catalog pages and a synthetic wide sheet.
+
+To capture the real iPad screens, run **DappleUITests/testScenicPagesOpenInLandscapeAndReturnToFit** on a full-screen iPad Simulator in Xcode. It opens three scenic pages from Library search, attaches opening, Brushes and Fill screenshots and compares the restored Fit pixels. The separate Metal test checks upright and manually rotated rendering. Both need an Apple runtime. The preview renders used a 1194 × 834 point layout, simulated 24-point top and 20-point bottom insets, the Swift layout and CPU painting code, and reconstructed controls.
+
+## Pinned Settings and inline filters · 22 December 2026
+
+Starting from `de43d9b2d322`, the browsing header sits above the scroll view. Settings stays in the same corner in Library, Favorites, Studio and Search. The subject and level rows share one space. Choosing a subject from the Themes tile also keeps the previous difficulty available when switching back.
+
+Swift 6.1.2 on Linux passed 101 portable tests in Debug and Release and checked all 49 artwork hashes. Tests cover the shared header width, tab changes, remembered filter choices and independent search state. The preview video and PDF use concept renders. They do not verify native rendering or touch input.
+
+Run `testPinnedSettingsAndInlineLevels` with the Dapple scheme on iPhone and iPad. Compare the gear before and after scrolling to the last row. Open Settings from a search result and return to the same query. Switch Animals → Levels → Hard → Themes and check that Animals is still selected. Repeat in landscape, with larger text and with Reduce Motion. On narrow screens the filter names may scroll horizontally while the switch stays available.
+
+## Curated Library · 22 December 2026
+
+This pass starts at `623c818bf2208804c8a9d8d451604e03dedabf97`. It keeps the same drawing engine, app identity, storage and test-ad receipts. The earlier sections record older layouts, including the former Settings tab and cover.
+
+On Linux, Swift 6.1.2 passed 94 portable tests before the change and 97 after it in both Debug and Release. All 49 artwork hashes matched. The separate ink check matched the scalar and vector output for 3,200 strokes with AddressSanitizer and UndefinedBehaviorSanitizer enabled. Coverage includes the fresh Library, redo-only work, recovery, duplicate daily and bonus routes, subjects, levels, credit search, and 250 combinations of window size and bottom inset. The layout tests use proposed dimensions. They cannot establish the rendered bounds of a system tab bar.
+
+### Apple checks for this version
+
+Run **⌘U** with the Dapple scheme, or run `bash Scripts/check-mac.sh` on a Mac with iPhone and iPad simulators installed. The UI tests use separate temporary books. Before using the device build, check the following.
+
+1. In a fresh Debug book, verify the top-right gear, free Today, Themes and Moonrise Cove in order. The first edit should introduce Continue. Undo that edit, relaunch, then redo it from Continue. When editing Today, look for a single Continue card marked Today.
+2. Choose **Themes → Animals**. Check that the Library scrolls to the subject filters. Choose **All** and **Levels**. Check the two-column layout, full illustrations, title and studio credit, then scroll until the last caption clears the dock. Open a drawing and return to the same filter.
+3. Search from Library, Favorites and Studio. Open and close a result, verify the query, then close Search and check the original list. Open Settings, change appearance and go back to the same tab. Try a skipped and a completed simulated ad for each reward.
+4. Check portrait, landscape, iPad Split View, large text, VoiceOver, Reduce Motion and Increase Contrast. The three tab targets and separate Search control must each be at least 44 pt. The pill and Search should share a centerline above the home indicator. Try the home gesture and verify that a tab change never slides or dissolves the page. Check the native iPhone bar and the iPad and iOS 17–18 fallback separately.
+
+## Gleam design and interaction pass · 22 December 2026
+
+The baseline is `0e5b7aa9fbb14ad604cfa943710d320fe189870f`. Gleam keeps the Dapple scheme, bundle identifier and storage root. The PDF studies are concept renders. The following checks ran on Linux with Swift 6.1.2.
+
+| Stage                         | Passing portable tests | Main check                                                      |
+| ----------------------------- | ---------------------: | --------------------------------------------------------------- |
+| Starting project              |                     87 | Baseline engine, storage and resources                          |
+| Identity and motion           |                     87 | Project membership, name, icon and 49 resource checksums        |
+| Library, Favorites and Studio |                     88 | Adaptive cover layout and browsing                              |
+| Editor                        |                     91 | Preview cache, tray bounds, exposed ink and history             |
+| Color                         |                     94 | Wheel mapping, edge cases, checkmark contrast and touch targets |
+
+Run `bash Scripts/check-source.sh` for the Release suite. All 94 tests also passed with AddressSanitizer and leak detection off. The scalar and vector C paths matched over 3,200 synthetic strokes in `bash Scripts/check-ink.sh`. The CPU probe in `bash Scripts/profile-core.sh` reproduced the same pixels after cold redo. Its timings exclude Apple touch delivery, display and GPU work.
+
+Additional checks used disposable harnesses outside the app. Eight controller tests passed with substitutes for UIKit, the image loader, cover and GPU. They used the real controller, region map, drawing and save code. A geometry sweep checked 24,920 combinations of window, paper, tilt and text size. It covered fitted paper clearance, full-window Fill, control bounds and target sizes. It cannot establish SwiftUI text fit. The previous Dapple code wrote 39 marks across 13 pages. Gleam read the same pixels, redo history, completion state, preferences, favorites and simulated rewards. All 68 files remained byte-identical after opening.
+
+### First run on a Mac
+
+Extract the ZIP and open **Dapple.xcodeproj**. Choose **Dapple** and an iPhone 16e Simulator, then press **⌘R**. Repeat on iPad. For automated checks and screenshots, run `bash Scripts/check-mac.sh` from the extracted folder with iPhone and iPad runtimes installed. Tests use disposable books. Keep your existing installation if it contains drawings.
+
+1. Open Bakery Nap from Library. Look for a steady cover during loading and a short reveal when the editor is ready. Return from a search or a scrolled Studio and check the same position and filter. Tab destinations should change immediately.
+2. Switch among all five brushes, Adjust and Color. The page and Undo/Redo should stay put. Tap exposed paper to dismiss, then repeat with a stroke. Test Fill, Fit, rotate and reopen. Check the compact strip, the wide iPad list and Split View.
+3. Select a shade, drag from the wheel center past its rim and draw. Verify the first stroke, the readout, Recent and the color after relaunch. Repeat with a background interruption. Check the slider alternative at large text sizes and listen to VoiceOver labels.
+4. Check Light, Dark and Pastel over busy and empty paper, with Reduce Motion, Reduce Transparency and Increase Contrast. Check the material fallback on iOS 17–18 and native glass on iOS 26 or later.
+5. On physical hardware, compare rapid finger and Pencil marks with the trays closed and open. Check one response per changed preset and silence during wheel drags or with haptics off. Use a Release profile in Instruments for hitches and touch-to-ink observations. Record the model, OS and build.
+
 ## Gallery and editor fixes · 20 December 2026
 
 This pass starts at `6db1f54b1d3a` on `codex/dapple-gallery-dock`. Earlier results below describe their respective revisions. The starter filtering change intentionally supersedes the earlier gallery comparison. Page files and their history format are unchanged.

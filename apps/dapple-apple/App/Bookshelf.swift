@@ -139,7 +139,7 @@ final class Bookshelf {
         let detail: String
         switch error {
         case PageStoreError.newerFormat:
-            detail = "This drawing needs a newer version of Dapple. Its files are unchanged."
+            detail = "This drawing needs a newer version of Gleam. Its files are unchanged."
         case PageStoreError.incompatiblePage:
             detail = "The save belongs to a different edition of the artwork. Its files are unchanged."
         case PageStoreError.recoveryRequired:
@@ -147,7 +147,7 @@ final class Bookshelf {
         case PageStoreError.changedOnDisk:
             detail = "The saved drawing changed. Check the page before trying again."
         default:
-            detail = "Dapple couldn’t read or save this page. Check available storage and try again."
+            detail = "Gleam couldn’t read or save this page. Check available storage and try again."
         }
         problem = Problem(title: page.title, detail: detail)
     }

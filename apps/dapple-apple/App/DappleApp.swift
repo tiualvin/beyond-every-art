@@ -34,7 +34,10 @@ struct BookRoot: View {
                     .accessibilityIdentifier("retry-open")
                 }
             } else {
-                ProgressView("Opening Library")
+                VStack(spacing: 20) {
+                    GleamMark()
+                    ProgressView("Opening Library")
+                }
             }
         }
         .task(id: attempt) {
@@ -59,26 +62,31 @@ private struct BookContent: View {
     @State private var clockRevision = 0
 
     var body: some View {
-        let editing = shelf.studio?.editing == true
+        // Keep the editor's safe area stable during the final cover refresh.
+        let editing = shelf.studio.map { $0.recovery == nil } ?? false
         ZStack {
             theme.background.ignoresSafeArea()
             // Keep the selected tab, filter and scroll position through a
             // drawing session. The gallery never intercepts editor touches.
             LibraryView(shelf: shelf)
+                .allowsHitTesting(!shelf.busy && shelf.studio == nil)
                 .disabled(shelf.busy || shelf.studio != nil)
                 .accessibilityHidden(shelf.studio != nil)
-                .opacity(shelf.studio == nil ? 1 : 0)
-            if let studio = shelf.studio {
-                OpenPage(studio: studio, shelf: shelf)
-                    .transition(.opacity)
-            } else if shelf.busy {
-                ProgressView().padding(18).controlSurface(Circle())
-                    .accessibilityLabel("Preparing page")
+            // Cross the ready, opaque editor over a stationary gallery. Never
+            // animate scroll position, tab content, or paper coordinates.
+            ZStack {
+                if let studio = shelf.studio {
+                    OpenPage(studio: studio, shelf: shelf)
+                        .transition(reduceMotion ? AnyTransition.identity : .opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : GleamMotion.page, value: shelf.studio != nil)
+            if shelf.busy && shelf.studio == nil {
+                PageActivity(label: "Preparing page")
             }
         }
         .statusBarHidden(editing)
         .persistentSystemOverlays(editing ? .hidden : .automatic)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: shelf.studio != nil)
         .alert(item: $shelf.problem) { problem in
             Alert(title: Text(problem.title), message: Text(problem.detail), dismissButton: .default(Text("OK")))
         }
@@ -122,6 +130,26 @@ private struct BookContent: View {
     }
 }
 
+/// Avoid flashing a spinner over quick loads, history changes and saves.
+/// Only the indicator waits. SwiftUI cancels the task on removal.
+private struct PageActivity: View {
+    let label: String
+    @State private var visible = false
+
+    var body: some View {
+        ZStack {
+            if visible {
+                ProgressView().padding(18).controlSurface(Circle())
+                    .accessibilityLabel(Text(label))
+            }
+        }
+        .task {
+            do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
+            visible = true
+        }
+    }
+}
+
 private struct OpenPage: View {
     @Bindable var studio: Studio
     let shelf: Bookshelf
@@ -142,8 +170,7 @@ private struct OpenPage: View {
         }
         .overlay {
             if studio.busy || studio.closing {
-                ProgressView().padding(18).controlSurface(Circle())
-                    .accessibilityLabel(studio.closing ? "Saving drawing" : "Preparing page")
+                PageActivity(label: studio.closing ? "Saving drawing" : "Preparing page")
             }
         }
         .sheet(item: $studio.backup) { backup in
@@ -181,7 +208,7 @@ struct SaveWarning: View {
                 Text("Retry").font(.callout.weight(.medium)).lineLimit(1)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
-            .frame(width: 98, height: 48).contentShape(Capsule())
+            .frame(maxWidth: .infinity).frame(height: 48).contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .controlSurface(Capsule(), interactive: true)
@@ -225,7 +252,7 @@ private struct RecoveryView: View {
                         issue.skipped == 1
                             ? "One mark couldn’t be read." : "\(issue.skipped) marks couldn’t be read.")
                 }
-                Text("Dapple will keep the original files on this device before saving this copy.")
+                Text("Gleam will keep the original files on this device before saving this copy.")
                     .foregroundStyle(.secondary)
                 Button(action: studio.keepRecoveredCopy) {
                     Text("Keep recovered copy").primaryAction()

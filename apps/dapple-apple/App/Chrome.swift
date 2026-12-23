@@ -1,5 +1,35 @@
 import SwiftUI
 
+/// Springs are for discrete chrome changes only. Touch samples, color drags and
+/// the Metal view stay outside these transactions.
+enum GleamMotion {
+    static let page = Animation.smooth(duration: 0.22)
+    static let selection = Animation.snappy(duration: 0.22, extraBounce: 0.035)
+    static let disclosure = Animation.snappy(duration: 0.27, extraBounce: 0.015)
+    static let press = Animation.smooth(duration: 0.09)
+}
+
+struct GleamMark: View {
+    var body: some View {
+        Image("GleamMark")
+            .resizable().scaledToFit()
+            .frame(width: 64, height: 64)
+            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+private struct GlassPressKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    var glassHandlesPress: Bool {
+        get { self[GlassPressKey.self] }
+        set { self[GlassPressKey.self] = newValue }
+    }
+}
+
 extension Color {
     static func desk(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.067, green: 0.067, blue: 0.074) : .white
@@ -28,11 +58,13 @@ private struct ControlSurface<S: Shape>: ViewModifier {
         // Xcode 16 still builds the iOS 17 path without importing iOS 26 symbols.
         #if compiler(>=6.2)
             if #available(iOS 26.0, *), !solid, contrast != .increased {
-                let glass = interactive && !reduceMotion ? Glass.regular.interactive() : Glass.regular
+                let responds = interactive && !reduceMotion
+                let glass = responds ? Glass.regular.interactive() : Glass.regular
+                let surface = content.environment(\.glassHandlesPress, responds)
                 if theme.deskColor != nil {
-                    content.glassEffect(glass.tint(theme.accent.opacity(0.09)), in: shape)
+                    surface.glassEffect(glass.tint(theme.accent.opacity(0.09)), in: shape)
                 } else {
-                    content.glassEffect(glass, in: shape)
+                    surface.glassEffect(glass, in: shape)
                 }
             } else {
                 fallback(content)
@@ -60,13 +92,21 @@ private struct ControlSurface<S: Shape>: ViewModifier {
 }
 
 struct PressFeedback: ButtonStyle {
+    var pressedScale: CGFloat = 0.965
+    var dimsWhenDisabled = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.glassHandlesPress) private var glassHandlesPress
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(enabled ? (configuration.isPressed ? 0.67 : 1) : 0.36)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: configuration.isPressed)
+        // Native interactive glass already supplies its own press and release.
+        let pressed = configuration.isPressed && enabled && !glassHandlesPress
+        return configuration.label
+            .opacity(!enabled && dimsWhenDisabled ? 0.36 : (pressed ? 0.80 : 1))
+            .scaleEffect(pressed && !reduceMotion ? pressedScale : 1)
+            .animation(
+                reduceMotion ? nil : (pressed ? GleamMotion.press : GleamMotion.selection),
+                value: pressed)
     }
 }
 

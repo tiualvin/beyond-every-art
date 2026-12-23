@@ -67,6 +67,11 @@ final class Studio {
     private(set) var started: Bool
     private(set) var starter: Bool
     private(set) var kit: BrushKit
+    let brushSamples = BrushPreview.Samples()
+    // Only the picker and its live readout observe a scrub. Avoid invalidating
+    // every kit observer and queuing a settings task at each wheel sample.
+    private var colorPreview: UInt32?
+    var displayedColor: UInt32 { colorPreview ?? kit.color }
     private(set) var tools = ToolState()
     private(set) var editing = false
     private(set) var busy = false {
@@ -108,6 +113,7 @@ final class Studio {
 
     func beginContact(_ contact: Contact, in input: CanvasInput) {
         guard acceptsDrawing else { return }
+        if tools.tray == .color { commitColorPreview() }
         input.begin(contact, tools: tools, kit: kit)
         if tools.tray != nil && input.tracks(contact.id) { dismissTray() }
     }
@@ -198,6 +204,7 @@ final class Studio {
     /// request. The conflicting book stays read-only and remains open.
     func prepareSeparateCopy() {
         guard pageError, !busy, !closing else { return }
+        commitColorPreview()
         canvas?.cancelContact()
         busy = true
         let drawing = painting.document, preferences = kit, guide = painting.surface.guide
@@ -214,6 +221,7 @@ final class Studio {
 
     func suspend() {
         canvas?.pauseDisplay()
+        commitColorPreview()
         if backgroundTask == .invalid {
             backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish local coloring save") {
                 [weak self] in
@@ -233,6 +241,17 @@ final class Studio {
         guard backgroundTask != .invalid else { return }
         UIApplication.shared.endBackgroundTask(backgroundTask)
         backgroundTask = .invalid
+    }
+
+    func previewColor(_ color: UInt32) {
+        guard acceptsDrawing, tools.tray == .color, displayedColor != color else { return }
+        colorPreview = color
+    }
+
+    func commitColorPreview() {
+        guard let color = colorPreview else { return }
+        colorPreview = nil
+        editKit { $0.color = color }
     }
 
     func editKit(_ edit: (inout BrushKit) -> Void) {
@@ -335,10 +354,20 @@ final class Studio {
         tools.colors()
     }
 
-    func showBrushes() { tools.brushes() }
+    func showBrushes() {
+        rememberColorIfNeeded()
+        tools.brushes()
+    }
     func showAdjust() { tools.adjust() }
+
+    private func rememberColorIfNeeded() {
+        guard tools.tray == .color else { return }
+        commitColorPreview()
+        editKit { $0.remember($0.color) }
+    }
+
     func dismissTray() {
-        if tools.tray == .color { editKit { $0.remember($0.color) } }
+        rememberColorIfNeeded()
         tools.close()
     }
 

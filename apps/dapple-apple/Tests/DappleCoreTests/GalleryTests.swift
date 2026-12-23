@@ -12,7 +12,7 @@ final class GalleryTests: XCTestCase {
         XCTAssertEqual(shelf.available.count, 12)
         XCTAssertEqual(Artwork.all.count, 13)
         XCTAssertEqual(Set(Artwork.all.map(\.id)).count, 13)
-        XCTAssertEqual(shelf.feature, .bakeryNap)
+        XCTAssertNil(shelf.feature)
         XCTAssertEqual(shelf.available.filter { shelf[$0].starter }.count, 4)
         var gallery = GallerySelection(filter: .allLevels)
         let groups = gallery.sections(gallery.pages(from: shelf))
