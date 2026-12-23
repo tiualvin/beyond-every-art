@@ -28,8 +28,9 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 ## Browse and customize
 
-- **Library**, **Favorites** and **Studio** share a low dock. On iOS 26 iPhones, UIKit handles tab selection. iPad and older iPhones use the floating SwiftUI pill. Switching sections replaces the content immediately. Reselecting a tab keeps your position.
+- **Library**, **Favorites** and **Studio** share a floating SwiftUI dock on iPhone and iPad. Tap a tab or slide across the pill and release. Only the indicator moves. Reselecting a tab keeps your position. Search sits beside the tabs, and the gallery scrolls above both controls.
 - **Continue** opens your latest unfinished drawing. A page with only saved Redo history qualifies. The card is absent on a fresh book and excludes finished pages and saves waiting for review.
+- On taller phones, **Continue**, **Today** and **Themes** use the space above the bonus page for larger previews. Short windows and larger text sizes let the content scroll.
 - **Today** features one free drawing from the six-page rotation at local midnight. When it is also your most recent drawing, **Continue** shows **Today · Free** and opens the same document.
 - **Themes** jumps straight to Cozy, Animals or Places. In the filter row, tap **Levels** to browse Easy, Medium and Hard, then **Themes** to switch back. Each mode remembers your last choice while you stay in the same section. At standard text sizes the Library uses two columns. A narrow window with large type can use one.
 - The separate **Search** button starts with the current section and filters. Search by title, artist credit, subject or collection. Opening a drawing preserves the search. Closing Search takes you back to the original list. The supplied catalog credits Beyond Every Art and has no individual artist names.

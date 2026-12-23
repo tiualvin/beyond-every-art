@@ -23,16 +23,8 @@ final class DappleUITests: XCTestCase {
         app?.terminate()
     }
 
-    private var systemDock: Bool {
-        if #available(iOS 26, *) { return UIDevice.current.userInterfaceIdiom == .phone }
-        return false
-    }
-
     private func item(_ id: String) -> XCUIElement {
-        if systemDock && id.hasPrefix("tab-") {
-            return app.tabBars.buttons[String(id.dropFirst(4)).capitalized].firstMatch
-        }
-        return app.descendants(matching: .any).matching(identifier: id).firstMatch
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
     @discardableResult
@@ -628,7 +620,7 @@ final class DappleUITests: XCTestCase {
         field.typeText(query + "\n")
     }
 
-    private func checkDock(_ selected: String, largeText: Bool = false) {
+    private func checkDock(_ selected: String) {
         let names = ["Library", "Favorites", "Studio"]
         let search = find("open-search")
         XCTAssertTrue(search.isHittable)
@@ -640,17 +632,20 @@ final class DappleUITests: XCTestCase {
         let first = buttons[0].frame
         let row = buttons.reduce(CGRect.null) { $0.union($1.frame) }
         let window = app.windows.firstMatch.frame
-        XCTAssertEqual(app.tabBars.firstMatch.exists, systemDock)
         XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(row))
         XCTAssertTrue(window.contains(search.frame))
-        XCTAssertLessThan(row.maxX, search.frame.minX)
+        XCTAssertEqual(search.frame.minX - row.maxX, 16, accuracy: 1.5)
+        XCTAssertEqual(row.height + 8, search.frame.height, accuracy: 1)
+        XCTAssertLessThanOrEqual(find("gallery-scroll").frame.maxY, search.frame.minY - 10)
         let dock = row.union(search.frame)
-        XCTAssertLessThanOrEqual(dock.width, 382)
+        XCTAssertLessThanOrEqual(dock.width, 424)
         XCTAssertLessThanOrEqual(window.maxY - search.frame.maxY, 27)
         XCTAssertGreaterThanOrEqual(window.maxY - search.frame.maxY, 7)
-        if !systemDock {
-            XCTAssertEqual(dock.midX, window.midX, accuracy: 2)
-            XCTAssertEqual(row.midY, search.frame.midY, accuracy: 1)
+        XCTAssertEqual(dock.midX, window.midX + 2, accuracy: 2)
+        XCTAssertEqual(row.midY, search.frame.midY, accuracy: 1)
+        if window.height > 540 {
+            XCTAssertEqual(search.frame.height, 64, accuracy: 1)
+            XCTAssertEqual(row.height, 56, accuracy: 1)
         }
         for (name, button) in zip(names, buttons) {
             XCTAssertTrue(button.isHittable, name)
@@ -658,10 +653,8 @@ final class DappleUITests: XCTestCase {
             XCTAssertEqual(button.isSelected, name == selected, name)
             XCTAssertGreaterThanOrEqual(button.frame.width, 44, name)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, name)
-            if !systemDock && !largeText {
-                XCTAssertEqual(button.frame.width, first.width, accuracy: 1, name)
-                XCTAssertEqual(button.frame.midY, first.midY, accuracy: 1, name)
-            }
+            XCTAssertEqual(button.frame.width, first.width, accuracy: 1, name)
+            XCTAssertEqual(button.frame.midY, first.midY, accuracy: 1, name)
             for other in buttons where other.label != name {
                 XCTAssertFalse(button.frame.insetBy(dx: 1, dy: 1).intersects(other.frame), name)
             }
@@ -822,10 +815,44 @@ final class DappleUITests: XCTestCase {
         }
     }
 
+    func testReturningLibraryFillsSpaceAboveTheDock() {
+        app.launch()
+        revealGallery("open-window-seat")
+        tap("open-window-seat")
+        draw()
+        waitUntilEnabled("undo")
+        tap("close-editor")
+        revealGallery("continue-window-seat", towardsTop: true)
+        app.terminate()
+        app.launch()
+        checkDock("Library")
+        let resume = find("continue-window-seat")
+        XCTAssertTrue(resume.isHittable)
+        let themes = find("browse-themes")
+        XCTAssertLessThan(resume.frame.maxY, themes.frame.minY)
+        let window = app.windows.firstMatch.frame
+        if UIDevice.current.userInterfaceIdiom == .phone && window.width >= 375 && window.height >= 812 {
+            let bonus = find("offer-moonrise-cove")
+            XCTAssertTrue(bonus.isHittable)
+            XCTAssertLessThan(themes.frame.maxY, bonus.frame.minY)
+            let gap = find("open-search").frame.minY - bonus.frame.maxY
+            XCTAssertGreaterThanOrEqual(gap, 10)
+            XCTAssertLessThanOrEqual(gap, 40)
+        }
+        record("Returning Library with Window Seat and spaced dock")
+        let library = find("tab-library")
+        let studio = find("tab-studio")
+        library.press(forDuration: 0.12, thenDragTo: studio)
+        checkDock("Studio")
+        tap("tab-library")
+        checkDock("Library")
+        revealGallery("levels")
+        XCTAssertTrue(find("levels").isHittable)
+    }
+
     func testGalleryDockSelectionAndReselection() {
         app.launch()
         checkDock("Library")
-        if !systemDock { XCTAssertLessThanOrEqual(find("tab-library").frame.height, 51) }
         revealGallery("levels")
         tap("levels")
         revealGallery("filter-easy")
@@ -870,19 +897,19 @@ final class DappleUITests: XCTestCase {
     func testLargestTextDockAndFreshStudio() {
         app.launchArguments[app.launchArguments.count - 1] = "UICTContentSizeCategoryAccessibilityXXXL"
         app.launch()
-        checkDock("Library", largeText: true)
+        checkDock("Library")
         tap("tab-studio")
-        checkDock("Studio", largeText: true)
+        checkDock("Studio")
         XCTAssertFalse(item("open-bakery").exists)
         record("Largest text Studio")
         XCUIDevice.shared.orientation = .landscapeLeft
         tap("tab-favorites")
-        checkDock("Favorites", largeText: true)
+        checkDock("Favorites")
         record("Largest text Favorites landscape")
         tap("open-settings")
         XCTAssertTrue(find("settings-scroll").exists)
         closeSettings()
-        checkDock("Favorites", largeText: true)
+        checkDock("Favorites")
     }
 
     func testLibraryLevelsFavoritesAndFinishedDrawing() throws {

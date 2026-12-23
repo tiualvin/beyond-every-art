@@ -180,6 +180,7 @@ private struct ContinueCard: View {
     let shelf: Bookshelf
     let page: Artwork
     let layout: GalleryLayout
+    let sizes: GalleryPickSizes
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
 
@@ -196,7 +197,7 @@ private struct ContinueCard: View {
             ) {
                 row {
                     GalleryPaper(shelf: shelf, page: page, radius: 14, inset: 3)
-                        .frame(width: layout.resumeWidth, height: layout.resumeWidth * 1.17)
+                        .frame(width: sizes.resumeWidth, height: sizes.resumeHeight)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Continue")
                             .font(.system(layout.width < 320 ? .title2 : .title, design: .serif, weight: .bold))
@@ -209,7 +210,7 @@ private struct ContinueCard: View {
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.vertical, 11).padding(.leading, 11)
+                .padding([.vertical, .leading], GalleryPickSizes.coverInset)
             }
             PageOptions(shelf: shelf, page: page, floating: false, placement: "continue-")
         }
@@ -222,19 +223,22 @@ struct LibraryPicks: View {
     let shelf: Bookshelf
     let display: GalleryPresentation
     let layout: GalleryLayout
+    let sizes: GalleryPickSizes
     let chooseTheme: (PageFilter) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let page = display.featured {
-                ContinueCard(shelf: shelf, page: page, layout: layout)
-                    .padding(.top, 17)
+                ContinueCard(shelf: shelf, page: page, layout: layout, sizes: sizes)
+                    .padding(.top, GalleryPickSizes.top)
             }
             if let daily = display.daily {
                 Text("Today & themes")
                     .font(.system(.title2, design: .serif, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.top, 23).padding(.bottom, 12)
+                    .frame(minHeight: GalleryPickSizes.headingHeight)
+                    .padding(.top, GalleryPickSizes.headingTop)
+                    .padding(.bottom, GalleryPickSizes.headingBottom)
                 let rail =
                     layout.columns == 1
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
@@ -248,7 +252,7 @@ struct LibraryPicks: View {
                 themes(compact: true).padding(.top, 18)
             }
             if display.bonus {
-                BonusPage(shelf: shelf).padding(.top, 18)
+                BonusPage(shelf: shelf).padding(.top, GalleryPickSizes.bonusTop)
             }
         }
     }
@@ -256,15 +260,15 @@ struct LibraryPicks: View {
     private func today(_ page: Artwork) -> some View {
         ZStack(alignment: .bottomTrailing) {
             PageButton(shelf: shelf, page: page, prefix: "Today’s free page. ", placement: "today-") {
-                VStack(alignment: .leading, spacing: 8) {
-                    GalleryPaper(shelf: shelf, page: page).frame(height: layout.railHeight)
+                VStack(alignment: .leading, spacing: GalleryPickSizes.captionGap) {
+                    GalleryPaper(shelf: shelf, page: page, inset: 2).frame(height: sizes.railHeight)
                     VStack(alignment: .leading, spacing: 2) {
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text("Today").font(.system(.title3, design: .serif, weight: .bold))
+                                Text("Today").font(.system(.title2, design: .serif, weight: .bold))
                                 Text("Free").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             }.fixedSize()
-                            Text("Today · Free").font(.headline)
+                            Text("Today · Free").font(.subheadline.weight(.semibold))
                         }
                         Text(page.title).font(.footnote).foregroundStyle(.secondary)
                         if shelf.catalog[page].needsReview {
@@ -272,7 +276,7 @@ struct LibraryPicks: View {
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: GalleryPickSizes.captionHeight, alignment: .leading)
                     .padding(.trailing, 44)
                 }
                 .multilineTextAlignment(.leading)
@@ -287,7 +291,7 @@ struct LibraryPicks: View {
         let group =
             compact
             ? AnyLayout(HStackLayout(spacing: 12))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: GalleryPickSizes.captionGap))
         return Menu {
             ForEach(GalleryTab.library.filters, id: \.self) { filter in
                 Button {
@@ -303,17 +307,17 @@ struct LibraryPicks: View {
             }
         } label: {
             group {
-                GalleryPaper(shelf: shelf, page: preview, radius: compact ? 9 : 13)
-                    .frame(width: compact ? 56 : nil, height: compact ? 66 : layout.railHeight)
+                GalleryPaper(shelf: shelf, page: preview, radius: compact ? 9 : 13, inset: compact ? 5 : 2)
+                    .frame(width: compact ? 56 : nil, height: compact ? 66 : sizes.railHeight)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text("Themes").font(.system(.title3, design: .serif, weight: .bold))
+                        Text("Themes").font(.system(.title2, design: .serif, weight: .bold))
                         Image(systemName: "chevron.forward").font(.caption.bold())
                     }
                     Text("Browse by subject").font(.footnote).foregroundStyle(.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: GalleryPickSizes.captionHeight, alignment: .leading)
             }
             .multilineTextAlignment(.leading)
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -449,6 +453,7 @@ private struct BonusPage: View {
             }
         }
         .padding(.horizontal, 9).padding(.vertical, 8)
+        .frame(minHeight: GalleryPickSizes.bonusHeight)
         .contentShape(Rectangle())
     }
 }

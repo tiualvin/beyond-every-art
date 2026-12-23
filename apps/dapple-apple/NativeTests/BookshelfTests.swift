@@ -195,22 +195,15 @@ final class BookshelfTests: XCTestCase {
 
     #if canImport(UIKit)
         @MainActor
-        func testGalleryDockUsesTemplateSymbolsForBothStatesAndLargeContent() throws {
+        func testGalleryDockHasDistinctMonochromeSymbolsForBothStates() throws {
             var symbols = Set<String>()
-            for (index, tab) in GalleryTab.allCases.enumerated() {
-                let item = tab.makeDockItem(tag: index)
-                XCTAssertEqual(item.tag, index)
-                XCTAssertEqual(item.title, tab.rawValue)
-                XCTAssertEqual(item.accessibilityIdentifier, "tab-" + tab.rawValue.lowercased())
+            for tab in GalleryTab.allCases {
                 for selected in [false, true] {
                     let name = tab.dockSymbol(selected: selected)
                     XCTAssertTrue(symbols.insert(name).inserted, "Reused dock symbol \(name)")
-                    XCTAssertNotNil(UIImage(systemName: name), "Unavailable dock symbol \(name)")
-                }
-                for image in [item.image, item.selectedImage, item.largeContentSizeImage] {
-                    let icon = try XCTUnwrap(image, tab.rawValue)
-                    XCTAssertTrue(icon.isSymbolImage, tab.rawValue)
-                    XCTAssertEqual(icon.renderingMode, .alwaysTemplate, tab.rawValue)
+                    let icon = try XCTUnwrap(UIImage(systemName: name), name)
+                    XCTAssertTrue(icon.isSymbolImage, name)
+                    XCTAssertEqual(name.hasSuffix(".fill"), selected)
                 }
             }
         }

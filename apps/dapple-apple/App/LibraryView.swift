@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 enum GalleryDestination: Hashable { case settings, search }
 
@@ -15,20 +14,21 @@ struct LibraryView: View {
                     viewport: window.size, tab: shelf.selection.tab,
                     accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge,
                     bottomSafeArea: window.safeAreaInsets.bottom)
-                GalleryFeed(shelf: shelf, selection: $shelf.selection, layout: layout)
-                    .id(shelf.selection.tab)
-                    .transition(.identity)
-                    .transaction(value: shelf.selection.tab) { transaction in
-                        // Only the dock indicator moves when switching tabs.
-                        transaction.animation = nil
-                        transaction.disablesAnimations = true
-                    }
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        GalleryDock(selected: shelf.selection.tab, layout: layout, select: select)
-                    }
-                    // The dock accounts for the home indicator once. Keep the
-                    // keyboard and side cutouts under the system's control.
-                    .ignoresSafeArea(.container, edges: .bottom)
+                // Reserve the dock's entire row. Filters and cards should
+                // never be visible or tappable through a translucent control.
+                VStack(spacing: 0) {
+                    GalleryFeed(shelf: shelf, selection: $shelf.selection, layout: layout)
+                        .id(shelf.selection.tab)
+                        .transition(.identity)
+                        .transaction(value: shelf.selection.tab) { transaction in
+                            // Only the dock indicator moves when switching tabs.
+                            transaction.animation = nil
+                            transaction.disablesAnimations = true
+                        }
+                    GalleryDock(selected: shelf.selection.tab, layout: layout, select: select)
+                }
+                // Count the home indicator only once and respect side cutouts.
+                .ignoresSafeArea(.container, edges: .bottom)
             }
             .background(theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -108,21 +108,14 @@ private struct GalleryDock: View {
     let selected: GalleryTab
     let layout: GalleryLayout
     let select: (GalleryTab) -> Void
-    @Environment(\.dappleTheme) private var theme
 
     var body: some View {
         let side = layout.dockHeight
-        let width = layout.tabBarWidth
         HStack(spacing: GalleryLayout.dockGap) {
-            if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .phone {
-                PhoneTabBar(selected: selected, select: select)
-                    .frame(width: width, height: side)
-            } else {
-                GalleryTabs(selected: selected, select: select, width: width, height: side)
-            }
+            GalleryTabs(selected: selected, select: select, layout: layout)
             NavigationLink(value: GalleryDestination.search) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 22, weight: .medium))
+                    .font(.system(size: 24, weight: .medium))
                     .foregroundStyle(.primary)
                     .frame(width: side, height: side).contentShape(Circle())
             }
@@ -134,24 +127,13 @@ private struct GalleryDock: View {
         }
         .symbolRenderingMode(.monochrome)
         .tint(Color.primary)
-        .padding(.top, 12).padding(.bottom, layout.dockBottom)
+        .padding(.top, GalleryLayout.dockTop).padding(.bottom, layout.dockBottom)
         .frame(maxWidth: .infinity)
-        .background {
-            // Fade only the scrolling edge. Neither the cards nor the editor
-            // have an overlay, and the inset leaves the final credit reachable.
-            LinearGradient(
-                stops: [
-                    .init(color: theme.background.opacity(0), location: 0),
-                    .init(color: theme.background, location: 0.66),
-                ], startPoint: .top, endPoint: .bottom
-            )
-            .allowsHitTesting(false)
-        }
     }
 }
 
 extension GalleryTab {
-    /// Both docks show selection by shape even when there isn't room for labels.
+    /// Selection is visible by shape even when there isn't room for labels.
     func dockSymbol(selected: Bool) -> String {
         let symbol: String
         switch self {
@@ -161,106 +143,45 @@ extension GalleryTab {
         }
         return selected ? symbol + ".fill" : symbol
     }
-
-    @MainActor
-    func makeDockItem(tag: Int) -> UITabBarItem {
-        let icon = UIImage(systemName: dockSymbol(selected: false))?.withRenderingMode(.alwaysTemplate)
-        let filled = UIImage(systemName: dockSymbol(selected: true))?.withRenderingMode(.alwaysTemplate)
-        let item = UITabBarItem(title: rawValue, image: icon, selectedImage: filled)
-        item.tag = tag
-        item.largeContentSizeImage = icon
-        item.accessibilityIdentifier = "tab-" + rawValue.lowercased()
-        return item
-    }
 }
 
-/// UIKit owns touch tracking, selection feedback and Reduce Motion. A standalone
-/// bar lets the gallery replace its content without a controller transition.
-private struct PhoneTabBar: UIViewRepresentable {
-    let selected: GalleryTab
-    let select: (GalleryTab) -> Void
-
-    @MainActor final class Coordinator: NSObject, UITabBarDelegate {
-        var select: (GalleryTab) -> Void
-
-        init(select: @escaping (GalleryTab) -> Void) { self.select = select }
-
-        func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
-            let tabs = GalleryTab.allCases
-            guard tabs.indices.contains(item.tag) else { return }
-            select(tabs[item.tag])
-        }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
-
-    func makeUIView(context: Context) -> UITabBar {
-        let bar = UITabBar(frame: .zero)
-        bar.tintColor = .label
-        bar.unselectedItemTintColor = .label
-        let items = GalleryTab.allCases.enumerated().map { index, tab in
-            tab.makeDockItem(tag: index)
-        }
-        bar.setItems(items, animated: false)
-        bar.delegate = context.coordinator
-        return bar
-    }
-
-    func updateUIView(_ bar: UITabBar, context: Context) {
-        context.coordinator.select = select
-        bar.isUserInteractionEnabled = context.environment.isEnabled
-        // Sync initial selection and routes such as Browse Library. Reassigning
-        // the current item during a tap would interrupt the system indicator.
-        guard let index = GalleryTab.allCases.firstIndex(of: selected),
-            let item = bar.items?[index], bar.selectedItem !== item
-        else { return }
-        if context.environment.accessibilityReduceMotion {
-            UIView.performWithoutAnimation { bar.selectedItem = item }
-        } else {
-            bar.selectedItem = item
-        }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITabBar, context: Context) -> CGSize? {
-        guard let width = proposal.width, width.isFinite else { return nil }
-        let size = uiView.sizeThatFits(CGSize(width: width, height: 0))
-        return CGSize(width: width, height: max(44, proposal.height ?? size.height))
-    }
-}
-
+/// The three tabs share one glass surface. A standalone UITabBar adds its
+/// own safe-area and item layout inside the space already reserved for Search.
 private struct GalleryTabs: View {
     let selected: GalleryTab
     let select: (GalleryTab) -> Void
-    let width: CGFloat
-    let height: CGFloat
+    let layout: GalleryLayout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
-    @ScaledMetric(relativeTo: .caption) private var slotWidth: CGFloat = 65
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.layoutDirection) private var direction
+    @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 66
+    @GestureState private var tracking: GalleryTab?
 
     var body: some View {
         let tabs = GalleryTab.allCases
-        let slot = (width - 6) / CGFloat(tabs.count)
-        let labels = slot >= slotWidth && height >= 56 && slotWidth < 85
-        let index = tabs.firstIndex(of: selected) ?? 0
+        let labels = !type.isAccessibilitySize && layout.tabHeight >= 56 && layout.tabWidth >= labelWidth
+        let highlighted = tracking ?? selected
+        let index = tabs.firstIndex(of: highlighted) ?? 0
         HStack(spacing: 0) {
             ForEach(tabs) { tab in
                 let active = selected == tab
                 Button {
                     select(tab)
                 } label: {
-                    VStack(spacing: 1) {
+                    VStack(spacing: 2) {
                         Image(systemName: tab.dockSymbol(selected: active))
-                            .font(.system(size: 21, weight: .medium))
-                            .frame(width: 26, height: 26)
+                            .font(.system(size: 23, weight: .medium))
+                            .frame(width: 30, height: 28)
                         if labels {
                             Text(tab.rawValue)
-                                .font(.caption.weight(active ? .bold : .medium))
+                                .font(.footnote.weight(active ? .bold : .medium))
                                 .lineLimit(1)
                         }
                     }
                     .foregroundStyle(.primary)
-                    .frame(width: slot, height: height - 6)
+                    .frame(width: layout.tabWidth, height: layout.tabHeight)
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(tab.rawValue)
@@ -272,6 +193,7 @@ private struct GalleryTabs: View {
             }
         }
         .buttonStyle(.plain)
+        .highPriorityGesture(slide)
         .background(alignment: .leading) {
             Capsule()
                 .fill(Color.primary.opacity(0.12))
@@ -280,16 +202,31 @@ private struct GalleryTabs: View {
                         Capsule().strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.5)
                     }
                 }
-                .frame(width: slot, height: height - 6)
-                .padding(.leading, CGFloat(index) * slot)
-                .animation(reduceMotion ? nil : GleamMotion.selection, value: selected)
+                .frame(width: layout.tabWidth, height: layout.tabHeight)
+                .padding(.leading, CGFloat(index) * layout.tabWidth)
+                .animation(reduceMotion ? nil : GleamMotion.selection, value: highlighted)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        .padding(3)
+        .padding(GalleryLayout.dockInset)
         .controlSurface(Capsule())
         .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
         .accessibilityLabel("Sections")
+    }
+
+    /// A tap is a normal Button activation. Sliding previews the destination
+    /// without changing the page until release. Leaving the pill cancels it.
+    private var slide: some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($tracking) { value, state, _ in
+                state = layout.tab(at: value.location, rightToLeft: direction == .rightToLeft)
+            }
+            .onEnded { value in
+                if let tab = layout.tab(at: value.location, rightToLeft: direction == .rightToLeft) {
+                    select(tab)
+                }
+            }
     }
 }
 
@@ -313,11 +250,13 @@ private struct GalleryFeed: View {
             GalleryHeader(selection: $selection, count: display.count, searching: searching, busy: shelf.busy)
                 .frame(width: layout.headerWidth)
                 .padding(.top, GalleryLayout.headerTop)
-            feed(display)
+            GeometryReader { available in
+                feed(display, height: available.size.height)
+            }
         }
     }
 
-    private func feed(_ display: GalleryPresentation) -> some View {
+    private func feed(_ display: GalleryPresentation, height: CGFloat) -> some View {
         // In a short window or with very large text, let filters scroll away
         // so the controls never take permanent space from the art.
         let pin = vertical != .compact && !type.isAccessibilitySize
@@ -327,7 +266,7 @@ private struct GalleryFeed: View {
                     if !searching {
                         SettingsRetry(shelf: shelf)
                         if selection.tab == .library {
-                            picks(display, scroll: proxy)
+                            picks(display, scroll: proxy, height: height)
                                 .padding(.bottom, 16)
                         }
                     }
@@ -365,16 +304,16 @@ private struct GalleryFeed: View {
         }
     }
 
-    private func picks(_ display: GalleryPresentation, scroll: ScrollViewProxy) -> some View {
+    private func picks(_ display: GalleryPresentation, scroll: ScrollViewProxy, height: CGFloat) -> some View {
         let full = display.featured != nil && display.daily != nil && display.bonus
-        return LibraryPicks(shelf: shelf, display: display, layout: layout) { filter in
+        let sizes = layout.picks(availableHeight: height, complete: full)
+        return LibraryPicks(shelf: shelf, display: display, layout: layout, sizes: sizes) { filter in
             if selection.filter == filter {
                 showGrid(scroll)
             } else {
                 selection.chooseSubject(filter)
             }
         }
-        .frame(minHeight: full ? layout.landingHeight : nil, alignment: .top)
     }
 
     @ViewBuilder private func drawings(_ display: GalleryPresentation) -> some View {

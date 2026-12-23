@@ -4,6 +4,14 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Library and dock spacing · 23 December 2026
+
+The phone screenshot showed labels and symbols colliding inside the tab bar and filters visible behind it. iPhone and iPad now use the same SwiftUI controls. The scrolling region ends above the dock. A returning Library uses available height for the cover and two preview tiles.
+
+Swift 6.1.2 on Linux passed 108 tests in Debug and Release. At 414 × 896 points with 48 and 34 point safe areas, the layout model gives each tab a 99⅓ × 56 point target and leaves 24 points between the bonus row and the dock. These are calculated measurements. The screen render uses simulated system controls.
+
+On a Mac, run **DappleUITests/testReturningLibraryFillsSpaceAboveTheDock** in the Dapple scheme. It saves a Window Seat stroke in a temporary book, relaunches, measures the returning layout and slides to Studio. Run **testGalleryDockSelectionAndReselection** and **testLargestTextDockAndFreshStudio** for light, dark, large text and rotation checks. Check label separation and VoiceOver on a phone as well.
+
 ## Centered iPad controls · 22 December 2026
 
 The two control rows use the safe area's midpoint when the window has at least 540 × 480 points available. The four header groups have equal gaps. Each bottom action gets the same width, from 80 to 100 points. A 28-point gap separates the tools and history. Only the single Show Tools button stays in the corner during focus. The fitted page stays clear of both rows and the largest applicable menu, so tall pages can appear smaller in landscape than in the former side-column layout.

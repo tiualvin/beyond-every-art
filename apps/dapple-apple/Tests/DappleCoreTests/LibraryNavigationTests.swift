@@ -148,8 +148,7 @@ final class LibraryNavigationTests: XCTestCase {
                 XCTAssertLessThanOrEqual(metrics.railHeight, height < 420 ? 180 : 266)
                 XCTAssertLessThanOrEqual(metrics.resumeWidth, metrics.width / 3)
                 XCTAssertGreaterThanOrEqual(metrics.dockHeight, 44)
-                let pill = metrics.tabBarWidth
-                XCTAssertGreaterThanOrEqual((pill - 6) / CGFloat(GalleryTab.allCases.count), 44)
+                XCTAssertGreaterThanOrEqual(metrics.tabWidth, 44)
                 let large = GalleryLayout(viewport: size, tab: tab, accessibility: true, largeType: true)
                 XCTAssertLessThanOrEqual(large.columns, 2)
                 if width < 520 { XCTAssertEqual(large.columns, 1) }
@@ -164,17 +163,23 @@ final class LibraryNavigationTests: XCTestCase {
                 largeType: false, bottomSafeArea: CGFloat(inset))
             XCTAssertEqual(phone.dockBottom, CGFloat(expected))
             XCTAssertEqual(phone.dockWidth, 343)
-            XCTAssertEqual(phone.dockHeight, 56)
-            let header = GalleryLayout.headerTop + GalleryLayout.headerHeight
-            XCTAssertEqual(phone.landingHeight + header + phone.dockHeight + phone.dockBottom, 734 + CGFloat(inset))
+            XCTAssertEqual(phone.dockHeight, 64)
+            XCTAssertEqual(phone.tabHeight, 56)
+            XCTAssertEqual(phone.tabWidth, 259 / 3, accuracy: 0.01)
         }
         let pad = GalleryLayout(
             viewport: CGSize(width: 1194, height: 790), tab: .library, accessibility: false,
             largeType: false, bottomSafeArea: 20)
-        XCTAssertEqual(pad.dockWidth, 380)
+        XCTAssertEqual(pad.dockWidth, 424)
         XCTAssertEqual(pad.width, 700)
         XCTAssertEqual(pad.columns, 2)
         XCTAssertEqual(pad.dockBottom, 16)
+        let height =
+            CGFloat(834 - 24) - GalleryLayout.headerTop - GalleryLayout.headerHeight
+            - GalleryLayout.dockTop - pad.dockHeight - pad.dockBottom
+        let landscape = pad.picks(availableHeight: height, complete: true)
+        XCTAssertEqual(landscape.railHeight, 250)
+        XCTAssertEqual(height - landscape.contentHeight, GalleryPickSizes.clearance)
     }
 
     func testDockSlotsDuringRotationAndInVeryNarrowWindows() {
@@ -184,14 +189,98 @@ final class LibraryNavigationTests: XCTestCase {
                     let layout = GalleryLayout(
                         viewport: CGSize(width: width, height: height), tab: .library,
                         accessibility: true, largeType: true, bottomSafeArea: inset)
-                    XCTAssertGreaterThanOrEqual((layout.tabBarWidth - 6) / 3, 44)
-                    XCTAssertGreaterThanOrEqual(layout.dockHeight - 6, 44)
+                    XCTAssertGreaterThanOrEqual(layout.tabWidth, 44)
+                    XCTAssertGreaterThanOrEqual(layout.tabHeight, 44)
+                    XCTAssertEqual(
+                        layout.tabWidth * 3 + 2 * GalleryLayout.dockInset, layout.tabBarWidth, accuracy: 0.001)
                     XCTAssertGreaterThanOrEqual(layout.dockBottom, inset - 12)
                     XCTAssertEqual(layout.tabBarWidth + GalleryLayout.dockGap + layout.dockHeight, layout.dockWidth)
                     if width >= 220 { XCTAssertLessThanOrEqual(layout.dockWidth, width) }
-                    XCTAssertGreaterThanOrEqual(layout.landingHeight, 0)
+                    XCTAssertEqual(layout.tabHeight, height < 420 ? 44 : 56)
                 }
             }
+        }
+    }
+
+    func testReturningLibrarySpendsSpareHeightOnArtwork() {
+        // Screen width, height and top inset, including the tall phone from the report.
+        for (width, height, top): (CGFloat, CGFloat, CGFloat) in [
+            (375, 812, 44), (390, 844, 47), (393, 852, 59), (414, 896, 48), (430, 932, 59), (440, 956, 62),
+        ] {
+            let layout = GalleryLayout(
+                viewport: CGSize(width: width, height: height - top - 34), tab: .library,
+                accessibility: false, largeType: false, bottomSafeArea: 34)
+            let dockY = height - layout.dockHeight - layout.dockBottom
+            let start = top + GalleryLayout.headerTop + GalleryLayout.headerHeight
+            let available = dockY - GalleryLayout.dockTop - start
+            let picks = layout.picks(availableHeight: available, complete: true)
+            let gap = dockY - start - picks.contentHeight
+            XCTAssertGreaterThanOrEqual(gap, 23, "\(width)")
+            XCTAssertLessThanOrEqual(gap, 36, "\(width)")
+            XCTAssertGreaterThan(picks.resumeWidth, layout.resumeWidth)
+            XCTAssertGreaterThan(picks.railHeight, layout.railHeight)
+            XCTAssertLessThanOrEqual(picks.resumeWidth, layout.width * 0.38)
+            XCTAssertLessThanOrEqual(picks.railHeight, layout.railHeight * 1.18)
+            if width == 414 {
+                XCTAssertEqual(picks.resumeWidth, 145)
+                XCTAssertEqual(picks.railHeight, 264, accuracy: 0.01)
+                XCTAssertEqual(layout.tabWidth, 298 / 3, accuracy: 0.01)
+            }
+        }
+    }
+
+    func testCompactLibraryKeepsCaptionsTogetherAndScrollsToBonus() {
+        for (width, height): (CGFloat, CGFloat) in [(320, 568), (375, 667)] {
+            let layout = GalleryLayout(
+                viewport: CGSize(width: width, height: height - 20), tab: .library,
+                accessibility: false, largeType: false)
+            let available =
+                height - 20 - GalleryLayout.headerTop - GalleryLayout.headerHeight
+                - GalleryLayout.dockTop - layout.dockHeight - layout.dockBottom
+            let picks = layout.picks(availableHeight: available, complete: true)
+            let bonusY = picks.contentHeight - GalleryPickSizes.bonusHeight
+            XCTAssertGreaterThan(bonusY, available)
+            XCTAssertLessThan(bonusY - GalleryPickSizes.bonusTop, available)
+            XCTAssertGreaterThanOrEqual(picks.railHeight, layout.railHeight * 0.8)
+            XCTAssertGreaterThanOrEqual(picks.resumeWidth, layout.resumeWidth * 0.8)
+        }
+    }
+
+    func testPartialShortAndLargeTypeLayoutsKeepTheirNaturalHeights() {
+        for (width, height): (CGFloat, CGFloat) in [(320, 548), (414, 814), (844, 354), (1194, 790), (834, 1150)] {
+            for large in [true, false] {
+                let layout = GalleryLayout(
+                    viewport: CGSize(width: width, height: height), tab: .library,
+                    accessibility: large, largeType: large, bottomSafeArea: 20)
+                let partial = layout.picks(availableHeight: height, complete: false)
+                XCTAssertEqual(partial.resumeWidth, layout.resumeWidth)
+                XCTAssertEqual(partial.railHeight, layout.railHeight)
+                let short = layout.picks(availableHeight: 120, complete: true)
+                XCTAssertEqual(short.contentHeight, partial.contentHeight)
+                let roomy = layout.picks(availableHeight: 1200, complete: true)
+                XCTAssertLessThanOrEqual(roomy.railHeight, 316)
+                XCTAssertLessThanOrEqual(roomy.resumeWidth, 152)
+                if large || height < 420 {
+                    XCTAssertEqual(roomy.contentHeight, partial.contentHeight)
+                }
+            }
+        }
+    }
+
+    func testDockSlideTargetsStayInThePillAndMirrorInRightToLeft() {
+        let layout = GalleryLayout(
+            viewport: CGSize(width: 414, height: 814), tab: .library, accessibility: false, largeType: false)
+        let tabs = GalleryTab.allCases
+        for (index, tab) in tabs.enumerated() {
+            let point = CGPoint(x: (CGFloat(index) + 0.5) * layout.tabWidth, y: layout.tabHeight / 2)
+            XCTAssertEqual(layout.tab(at: point, rightToLeft: false), tab)
+            XCTAssertEqual(layout.tab(at: point, rightToLeft: true), tabs[tabs.count - index - 1])
+        }
+        for point in [
+            CGPoint(x: 1, y: -1), CGPoint(x: 1, y: layout.tabHeight + 1),
+            CGPoint(x: -1, y: 18), CGPoint(x: layout.tabBarWidth + GalleryLayout.dockGap, y: 18),
+        ] {
+            XCTAssertNil(layout.tab(at: point, rightToLeft: false))
         }
     }
 
