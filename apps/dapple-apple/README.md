@@ -17,10 +17,10 @@ The Simulator needs no development team, Apple account, package installation or 
 
 Run the default **Debug** scheme. Both offers use the earlier simulated rewarded-ad flow. They work offline.
 
-| What you want | Where to find it                                     | After completing the test                               |
-| ------------- | ---------------------------------------------------- | ------------------------------------------------------- |
-| Moonrise Cove | Library → **Bonus page** beneath Today and Themes    | Open Moonrise Cove and color it like any other drawing. |
-| Dawn and Dusk | Top-right gear → Appearance → a locked theme          | Choose either theme. Both remain available in Settings. |
+| What you want | Where to find it                                  | After completing the test                               |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| Moonrise Cove | Library → **Bonus page** beneath Today and Themes | Open Moonrise Cove and color it like any other drawing. |
+| Dawn and Dusk | Top-right gear → Appearance → a locked theme      | Choose either theme. Both remain available in Settings. |
 
 Choose **Start test ad** and then **Complete test ad**. One completion earns only the selected reward. **Skip**, **Simulate error**, dismissal, leaving the foreground and a failed receipt write keep it locked. You can retry. Relaunch with the same book to verify access persists. There are no live ads, purchases, tracking, accounts or payment SDKs.
 

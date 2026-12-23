@@ -47,13 +47,13 @@ Run **⌘U** with the Dapple scheme, or run `bash Scripts/check-mac.sh` on a Mac
 
 The baseline is `0e5b7aa9fbb14ad604cfa943710d320fe189870f`. Gleam keeps the Dapple scheme, bundle identifier and storage root. The PDF studies are concept renders. The following checks ran on Linux with Swift 6.1.2.
 
-| Stage | Passing portable tests | Main check |
-| --- | ---: | --- |
-| Starting project | 87 | Baseline engine, storage and resources |
-| Identity and motion | 87 | Project membership, name, icon and 49 resource checksums |
-| Library, Favorites and Studio | 88 | Adaptive cover layout and browsing |
-| Editor | 91 | Preview cache, tray bounds, exposed ink and history |
-| Color | 94 | Wheel mapping, edge cases, checkmark contrast and touch targets |
+| Stage                         | Passing portable tests | Main check                                                      |
+| ----------------------------- | ---------------------: | --------------------------------------------------------------- |
+| Starting project              |                     87 | Baseline engine, storage and resources                          |
+| Identity and motion           |                     87 | Project membership, name, icon and 49 resource checksums        |
+| Library, Favorites and Studio |                     88 | Adaptive cover layout and browsing                              |
+| Editor                        |                     91 | Preview cache, tray bounds, exposed ink and history             |
+| Color                         |                     94 | Wheel mapping, edge cases, checkmark contrast and touch targets |
 
 Run `bash Scripts/check-source.sh` for the Release suite. All 94 tests also passed with AddressSanitizer and leak detection off. The scalar and vector C paths matched over 3,200 synthetic strokes in `bash Scripts/check-ink.sh`. The CPU probe in `bash Scripts/profile-core.sh` reproduced the same pixels after cold redo. Its timings exclude Apple touch delivery, display and GPU work.
 
