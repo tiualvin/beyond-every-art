@@ -4,7 +4,7 @@ struct JournalComposer: View {
     let shelf: Bookshelf
     @State private var draft: JournalDraft
     @State private var picking = false
-    @State private var reviewing = false
+    @State private var reflecting = false
     @State private var confirming = false
     @State private var finishing = false
     @State private var prompt = 0
@@ -27,38 +27,21 @@ struct JournalComposer: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    Text(draft.value.day.date, format: .dateTime.weekday(.wide).month(.wide).day().year())
-                        .font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 22) {
                     feeling
                     painting
-                    reflection
-                    StoreStatus(store: shelf.journal)
-                    StudioAction(title: "Review entry", symbol: "checkmark", primary: true) {
-                        writing = nil
-                        reviewing = true
-                    }
-                    .disabled(!draft.value.meaningful)
-                    .accessibilityIdentifier("journal-review")
+                    reflectionLink
                 }
                 .frame(maxWidth: 650)
-                .padding(18).frame(maxWidth: .infinity)
+                .padding(.horizontal, 18).padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
             }
-            .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("journal-compose-scroll")
+            .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
             .creativePage(draft.original == nil ? "New entry" : "Edit entry", theme: theme)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { cancel() }.accessibilityIdentifier("journal-cancel")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Review") { reviewing = true }
-                        .disabled(!draft.value.meaningful)
-                        .accessibilityIdentifier("journal-review-top")
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { writing = nil }
                 }
             }
             .navigationDestination(isPresented: $picking) {
@@ -67,7 +50,7 @@ struct JournalComposer: View {
                     picking = false
                 }
             }
-            .navigationDestination(isPresented: $reviewing) { review }
+            .navigationDestination(isPresented: $reflecting) { reflection }
             .confirmationDialog("Keep your changes?", isPresented: $confirming, titleVisibility: .visible) {
                 if draft.value.meaningful {
                     Button("Keep draft") { perform(.keep) }
@@ -88,70 +71,87 @@ struct JournalComposer: View {
         }
     }
 
+    // Only the current screen has a save action. Neither navigating back from
+    // a reflection nor returning from a drawing publishes a draft to history.
+    private var saveBar: some View {
+        VStack(spacing: 10) {
+            StoreStatus(store: shelf.journal)
+            StudioAction(
+                title: draft.original == nil ? "Save entry" : "Save changes",
+                symbol: "checkmark", primary: true
+            ) { perform(.save) }
+            .disabled(!draft.value.meaningful || finishing)
+            .accessibilityIdentifier("journal-save")
+        }
+        .frame(maxWidth: 490)
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(theme.background)
+    }
+
     private var feeling: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("How do you feel?").studioHeading()
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(draft.value.day.date, format: .dateTime.weekday(.wide).month(.wide).day().year())
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Text("How do you feel?")
+                    .font(.system(.largeTitle, design: .serif, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+            }
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 160 : 104), spacing: 8)],
+                columns: [GridItem(.adaptive(minimum: type >= .xxLarge ? 152 : 102), spacing: 8)],
                 spacing: 8
             ) {
                 ForEach(JournalEntry.moods.indices, id: \.self) { index in
                     moodButton(index)
                 }
             }
-            TextField("Describe your mood", text: $draft.value.mood, axis: .vertical)
-                .lineLimit(1...3).padding(.horizontal, 14).frame(minHeight: 48)
-                .background(theme.panel, in: RoundedRectangle(cornerRadius: 14))
-                .focused($writing, equals: .mood)
-                .accessibilityIdentifier("journal-mood")
-            HStack {
-                Text("Mood colors").font(.headline)
-                Spacer()
-                PaintDots(colors: draft.value.colors, diameter: 21)
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 6)], spacing: 4) {
-                ForEach(JournalEntry.pigments, id: \.self) { color in
-                    let active = draft.value.colors.contains(color)
-                    Button {
-                        if active {
-                            draft.value.colors.removeAll { $0 == color }
-                        } else if draft.value.colors.count < 5 {
-                            draft.value.colors.append(color)
-                        }
-                    } label: {
-                        ColorDisc(color: color, selected: active)
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressFeedback())
-                    .disabled(!active && draft.value.colors.count == 5)
-                    .accessibilityLabel(SwatchName.describe(color))
-                    .accessibilityAddTraits(active ? .isSelected : [])
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(JournalEntry.pigments, id: \.self) { pigment($0) }
                 }
             }
-            .sensoryFeedback(.selection, trigger: draft.value.colors) { old, new in
-                old != new && shelf.kit.haptics
-            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Mood colors")
         }
+        .sensoryFeedback(.selection, trigger: draft.value.colors) { old, new in
+            old != new && shelf.kit.haptics
+        }
+    }
+
+    private func pigment(_ color: UInt32) -> some View {
+        let active = draft.value.colors.contains(color)
+        return Button {
+            draft.value.togglePigment(color)
+        } label: {
+            ColorDisc(color: color, selected: active)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(PressFeedback())
+        .disabled(!active && draft.value.colors.count >= JournalEntry.colorLimit)
+        .accessibilityLabel(SwatchName.describe(color))
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier("journal-color-\(color)")
     }
 
     private func moodButton(_ index: Int) -> some View {
         let choice = JournalEntry.moods[index]
         let selected = draft.value.mood == choice.name
         return Button {
-            let previous = JournalEntry.moods.first { $0.name == draft.value.mood }
-            if draft.value.colors.isEmpty || draft.value.colors == [previous?.color].compactMap({ $0 }) {
-                draft.value.colors = selected ? [] : [choice.color]
-            }
-            draft.value.mood = selected ? "" : choice.name
+            draft.value.toggleMood(at: index)
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 ColorDisc(color: choice.color, selected: selected, diameter: 18)
                 Text(choice.name).font(.subheadline.weight(selected ? .bold : .medium))
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(selected ? Color(rgb: choice.color).opacity(0.21) : theme.panel, in: Capsule())
             .overlay {
-                if selected { Capsule().strokeBorder(.primary, lineWidth: 1) }
+                if selected { Capsule().strokeBorder(.primary, lineWidth: 1.5) }
             }
         }
         .buttonStyle(PressFeedback())
@@ -161,90 +161,141 @@ struct JournalComposer: View {
     }
 
     private var painting: some View {
-        let id = draft.value.pageID ?? shelf.today.id
-        let page = Artwork.page(id: id)
-        let layout =
-            type.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(spacing: 16))
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("A drawing for this day").studioHeading()
-            layout {
-                LinkedPrint(shelf: shelf, id: id, radius: 10)
-                    .frame(width: 104, height: 140)
-                    .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(page?.title ?? "Unavailable drawing").font(.headline)
-                    if draft.value.pageID == nil {
-                        Text("Suggested").font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let page, shelf.catalog.permits(page) {
-                        Button {
-                            draft.value.pageID = page.id
-                            perform(.color(page))
-                        } label: {
-                            Label("Tap to color", systemImage: "paintbrush")
-                                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-                        }
-                        .accessibilityIdentifier("entry-color")
-                    }
-                    Button(draft.value.pageID == nil ? "Choose artwork" : "Change artwork") {
-                        writing = nil
-                        picking = true
-                    }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("entry-choose")
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                picking = true
+            } label: {
+                HStack(spacing: 6) {
+                    Text(draft.value.pageID == nil ? "Choose artwork" : "Change artwork")
+                        .font(.system(.title2, design: .serif, weight: .bold))
+                    Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.secondary)
                 }
+                .frame(minHeight: 44)
             }
-            if draft.value.pageID != nil {
-                Button("Remove from entry") { draft.value.pageID = nil }.frame(minHeight: 44)
+            .accessibilityIdentifier("entry-choose")
+            if let id = draft.value.pageID {
+                linkedDrawing(id)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 12) {
+                        ForEach(shelf.catalog.journalSuggestions(daily: shelf.today)) { page in
+                            Button {
+                                draft.value.pageID = page.id
+                            } label: {
+                                LinkedPrint(shelf: shelf, id: page.id, radius: 10)
+                                    .frame(width: 98, height: 124)
+                            }
+                            .buttonStyle(PressFeedback())
+                            .accessibilityLabel("Attach " + page.title)
+                            .accessibilityIdentifier("journal-attach-" + page.id)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }
         }
         .animation(reduced ? nil : GleamMotion.disclosure, value: draft.value.pageID)
     }
 
-    private var reflection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Thoughts").studioHeading()
-            if shelf.access.premium {
-                Button {
-                    prompt = (prompt + 1) % Self.prompts.count
-                } label: {
-                    Label(Self.prompts[prompt], systemImage: "arrow.triangle.2.circlepath")
-                        .multilineTextAlignment(.leading).frame(minHeight: 44)
+    private func linkedDrawing(_ id: String) -> some View {
+        let page = Artwork.page(id: id)
+        let layout =
+            type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
+            LinkedPrint(shelf: shelf, id: id, radius: 10)
+                .frame(width: 104, height: 132)
+                .shadow(color: .black.opacity(0.10), radius: 6, y: 3)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(page?.title ?? "Unavailable drawing").font(.headline)
+                if let page, shelf.catalog.permits(page) {
+                    Button {
+                        perform(.color(page))
+                    } label: {
+                        Label("Tap to color", systemImage: "paintbrush")
+                            .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("entry-color")
                 }
-                .accessibilityHint("Show another writing prompt.")
+                Button("Remove from entry") { draft.value.pageID = nil }
+                    .font(.subheadline).frame(minHeight: 44)
+                    .accessibilityIdentifier("entry-remove")
             }
-            TextField("Write a thought, if you like", text: $draft.value.thoughts, axis: .vertical)
-                .lineLimit(4...14).padding(16).focused($writing, equals: .thoughts)
-                .background(theme.panel, in: RoundedRectangle(cornerRadius: 16))
-                .accessibilityIdentifier("journal-thoughts")
-            Label("Private to this device", systemImage: "lock").font(.footnote).foregroundStyle(.secondary)
         }
     }
 
-    private var review: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                JournalLeaf(shelf: shelf, entry: draft.value)
-                StoreStatus(store: shelf.journal)
-                StudioAction(title: "Save entry", symbol: "checkmark", primary: true) { perform(.save) }
-                    .accessibilityIdentifier("journal-save")
-                Button("Keep editing") { reviewing = false }.frame(minHeight: 44)
+    private var reflectionLink: some View {
+        let custom = draft.value.mood.hasContent && !JournalEntry.moods.contains { $0.name == draft.value.mood }
+        let hasNote = draft.value.thoughts.hasContent
+        return Button {
+            reflecting = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "square.and.pencil").font(.title3)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(custom ? draft.value.mood : hasNote ? "Edit reflection" : "Add a reflection")
+                        .font(.headline).lineLimit(2)
+                    if hasNote {
+                        Text(draft.value.thoughts).font(.body).lineLimit(2).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.secondary)
             }
-            .frame(maxWidth: 560).padding(20).frame(maxWidth: .infinity)
+            .multilineTextAlignment(.leading)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
         }
-        .creativePage("Review entry", theme: theme)
+        .buttonStyle(PressFeedback())
+        .accessibilityHint("Write a thought or describe your mood in your own words.")
+        .accessibilityIdentifier("journal-reflect")
+    }
+
+    private var reflection: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if !draft.value.colors.isEmpty { PaintDots(colors: draft.value.colors, diameter: 26) }
+                TextField("Describe your mood", text: $draft.value.mood, axis: .vertical)
+                    .lineLimit(1...3).font(.system(.title, design: .serif, weight: .semibold))
+                    .frame(minHeight: 48)
+                    .focused($writing, equals: .mood)
+                    .accessibilityIdentifier("journal-mood")
+                if shelf.access.premium {
+                    Button {
+                        prompt = (prompt + 1) % Self.prompts.count
+                    } label: {
+                        Label(Self.prompts[prompt], systemImage: "arrow.triangle.2.circlepath")
+                            .multilineTextAlignment(.leading).frame(minHeight: 44)
+                    }
+                    .accessibilityHint("Show another writing prompt.")
+                }
+                TextField("Write a thought, if you like", text: $draft.value.thoughts, axis: .vertical)
+                    .lineLimit(7...20).lineSpacing(4)
+                    .padding(16).focused($writing, equals: .thoughts)
+                    .background(theme.panel, in: RoundedRectangle(cornerRadius: 16))
+                    .accessibilityIdentifier("journal-thoughts")
+                Label("Private to this device", systemImage: "lock")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: 600)
+            .padding(20).frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
+        .creativePage("Reflection", theme: theme)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { perform(.save) }.accessibilityIdentifier("journal-save-top")
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { writing = nil }
             }
         }
     }
 
     private func cancel() {
         let saved = shelf.journal.value.drafts.contains { $0.id == draft.id }
-        if saved || shelf.journal.saving || (draft.value.meaningful && draft.value != draft.original) {
+        if saved || shelf.journal.saving || draft.needsDraft {
             confirming = true
         } else {
             shelf.composing = nil
@@ -254,7 +305,7 @@ struct JournalComposer: View {
     private func saveDraftIfNeeded() async {
         guard !finishing, shelf.composing?.id == draft.id else { return }
         let copy = draft
-        if copy.value.meaningful && copy.value != copy.original {
+        if copy.needsDraft {
             if shelf.journal.value.drafts.contains(copy) && !shelf.journal.saving { return }
             await shelf.journal.change { try $0.keep(copy) }
         } else if shelf.journal.saving || shelf.journal.value.drafts.contains(where: { $0.id == copy.id }) {

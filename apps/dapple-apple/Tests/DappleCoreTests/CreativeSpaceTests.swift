@@ -133,7 +133,81 @@ final class CreativeSpaceTests: XCTestCase {
         try shelf.choose(.natural, access: free)
     }
 
-    func testPrivateDraftRoundTripReviewEditCancelAndDelete() throws {
+    func testOneTapMoodOrColorSavesOnlyAnExplicitEntry() throws {
+        let disk = CreativeFiles(root: try temp()).journal
+        var mood = JournalDraft()
+        XCTAssertFalse(mood.needsDraft)
+        XCTAssertFalse(mood.value.meaningful)
+        mood.value.toggleMood(at: 1)
+        XCTAssertEqual(mood.value.mood, "Happy")
+        XCTAssertEqual(mood.value.colors, [JournalEntry.moods[1].color])
+        XCTAssertTrue(mood.needsDraft)
+        XCTAssertNil(mood.value.pageID)
+        try disk.update { try $0.keep(mood) }
+        XCTAssertTrue(try disk.load().value.entries.isEmpty)
+        try disk.update { try $0.save(mood) }
+        let saved = try disk.load().value
+        XCTAssertEqual(saved.entries, [mood.value])
+        XCTAssertTrue(saved.drafts.isEmpty)
+        XCTAssertFalse(JournalDraft(entry: saved.entries[0]).needsDraft)
+        XCTAssertThrowsError(try disk.update { try $0.save(mood) })
+
+        var color = JournalDraft()
+        color.value.togglePigment(0x0088AA)
+        XCTAssertTrue(color.value.meaningful)
+        XCTAssertNil(color.value.pageID)
+        XCTAssertTrue(color.value.mood.isEmpty)
+        try disk.update { try $0.save(color) }
+        XCTAssertEqual(Set(try disk.load().value.entries.map(\.id)), [mood.id, color.id])
+        color.value.togglePigment(0x0088AA)
+        XCTAssertFalse(color.needsDraft)
+    }
+
+    func testJournalPigmentSuggestionsYieldToPersonalChoices() {
+        var entry = JournalEntry()
+        entry.toggleMood(at: 1)
+        entry.toggleMood(at: 2)
+        XCTAssertEqual(entry.colors, [JournalEntry.moods[2].color])
+        entry.toggleMood(at: 2)
+        XCTAssertFalse(entry.meaningful)
+        entry.togglePigment(.max)
+        XCTAssertTrue(entry.colors.isEmpty)
+        entry.pageID = Artwork.pondPals.id
+        entry.thoughts = "A note"
+        let choices = JournalEntry.pigments
+        for color in choices { entry.togglePigment(color) }
+        XCTAssertEqual(entry.colors, Array(choices.prefix(5)))
+        entry.toggleMood(at: 4)
+        entry.toggleMood(at: 4)
+        XCTAssertEqual(entry.colors, Array(choices.prefix(5)))
+        entry.togglePigment(choices[1])
+        entry.togglePigment(choices[6])
+        XCTAssertEqual(entry.colors, [choices[0], choices[2], choices[3], choices[4], choices[6]])
+        XCTAssertEqual(entry.pageID, Artwork.pondPals.id)
+        XCTAssertEqual(entry.thoughts, "A note")
+    }
+
+    func testQuickArtworkSkipsDuplicatesLockedAndUnreviewedPages() {
+        var catalog = GalleryCatalog()
+        let daily = Artwork.gardenAnemones
+        catalog[.breadDay].history = 1
+        catalog[.breadDay].updatedAt = 700
+        catalog[.pondPals].finished = true
+        catalog[.pondPals].updatedAt = 650
+        catalog[.bakeryNap].needsReview = true
+        catalog[.moonriseCove].updatedAt = 900
+        catalog[.moonriseCove].history = 1
+        let choices = catalog.journalSuggestions(daily: daily)
+        XCTAssertEqual(choices.count, 6)
+        XCTAssertEqual(Set(choices).count, choices.count)
+        XCTAssertEqual(Array(choices.prefix(3)), [daily, .breadDay, .pondPals])
+        XCTAssertFalse(choices.contains(.bakeryNap))
+        XCTAssertFalse(choices.contains(.moonriseCove))
+        catalog.unlocked.insert(.moonriseCove)
+        XCTAssertEqual(catalog.journalSuggestions(daily: daily)[1], .moonriseCove)
+    }
+
+    func testPrivateDraftRoundTripEditCancelAndDelete() throws {
         let root = try temp()
         let files = CreativeFiles(root: root)
         let revisions = try files.journal.load()

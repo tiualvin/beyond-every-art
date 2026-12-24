@@ -1092,7 +1092,46 @@ final class DappleUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
     }
 
-    func testTodayJournalDrawReviewColdReturnEditAndDelete() {
+    func testQuickJournalSaveAndRecoverAColorOnlyDraft() {
+        app.launch()
+        tap("tab-studio")
+        tap("journal-add")
+        XCTAssertFalse(find("journal-save").isEnabled)
+        XCTAssertFalse(item("journal-thoughts").exists)
+        XCTAssertFalse(item("entry-color").exists)
+        tap("mood-happy")
+        XCTAssertTrue(find("journal-save").isEnabled)
+        XCTAssertEqual(app.buttons.matching(identifier: "journal-save").count, 1)
+        record("Quick mood without a drawing or text")
+        tap("journal-save")
+        let saved = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "Happy"), object: find("studio-today"))
+        XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 6), .completed)
+        tap("studio-today")
+        tap("journal-add")
+        let swatch = "journal-color-\(0x6BA899)"
+        tap(swatch)
+        XCTAssertTrue(find(swatch).isSelected)
+        find("journal-cancel").tap()
+        let keep = app.buttons["Keep draft"].firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 4))
+        keep.tap()
+        reveal("journal-draft", in: "journal-scroll")
+        app.terminate()
+        app.launch()
+        tap("tab-studio")
+        tap("studio-today")
+        reveal("journal-draft", in: "journal-scroll")
+        tap("journal-draft")
+        XCTAssertTrue(find(swatch).isSelected)
+        XCTAssertFalse(find("mood-peaceful").isSelected)
+        XCTAssertFalse(item("entry-color").exists)
+        tap("journal-save")
+        XCTAssertTrue(find("journal-add").exists)
+        XCTAssertFalse(item("journal-draft").exists)
+    }
+
+    func testTodayJournalDrawReflectColdReturnEditAndDelete() {
         app.launch()
         tap("tab-studio")
         tap("studio-today")
@@ -1108,9 +1147,14 @@ final class DappleUITests: XCTestCase {
         waitUntilEnabled("undo")
         tap("close-editor")
         XCTAssertTrue(find("mood-happy").isSelected)
-        find("journal-review-top").tap()
-        record("Journal review with linked drawing")
-        find("journal-save-top").tap()
+        record("Draft after coloring")
+        reveal("journal-reflect", in: "journal-compose-scroll")
+        tap("journal-reflect")
+        let thought = find("journal-thoughts")
+        thought.tap()
+        thought.typeText("Morning light")
+        record("Private reflection")
+        tap("journal-save")
         reveal("journal-entry", in: "journal-scroll")
         XCTAssertTrue(find("journal-entry").exists)
         app.terminate()
@@ -1140,8 +1184,8 @@ final class DappleUITests: XCTestCase {
         find("journal-entry").tap()
         find("journal-edit").tap()
         tap("mood-curious")
-        find("journal-review-top").tap()
-        find("journal-save-top").tap()
+        tap("journal-save")
+        XCTAssertTrue(app.staticTexts["Morning light"].firstMatch.waitForExistence(timeout: 5))
         scrollTo("journal-delete")
         find("journal-delete").tap()
         let destructive = app.buttons.matching(

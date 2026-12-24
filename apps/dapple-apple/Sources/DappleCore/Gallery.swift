@@ -198,6 +198,18 @@ struct GalleryCatalog: Sendable {
         return page
     }
 
+    /// These are suggestions only. A quick mood entry never acquires an
+    /// artwork ID until the person explicitly picks or colors a drawing.
+    func journalSuggestions(daily: Artwork) -> [Artwork] {
+        let eligible = available.filter { !self[$0].needsReview }
+        let recent = eligible.filter { self[$0].inStudio }
+            .sorted { self[$0].updatedAt > self[$1].updatedAt }
+        let favorites = eligible.filter { kit.favorites.contains($0.id) }
+        var seen = Set<String>()
+        let picks = eligible.filter { $0 == daily } + recent + favorites + eligible
+        return Array(picks.filter { seen.insert($0.id).inserted }.prefix(6))
+    }
+
     func permits(_ page: Artwork) -> Bool { !page.isBonus || unlocked.contains(.moonriseCove) }
     func permits(_ theme: Appearance) -> Bool { !theme.needsUnlock || unlocked.contains(.dawnAndDusk) }
 }

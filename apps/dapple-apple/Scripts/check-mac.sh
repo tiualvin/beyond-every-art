@@ -54,7 +54,8 @@ while IFS=$'\t' read -r kind identifier version name; do
         testHomeAndVisualStudioRoutes testDraftSaveAndDiscardWaitForInFlightAutosave \
         testJournalAndBookUseOneDrawingWithProtectedNotesAcrossLaunch \
         testTodayHonorsTheLinkedDrawingAndNeverSubstitutesALockedOrMissingPage \
-        testPortfolioExportRequiresPreviewAndKeepsPageCount testTodayJournalDrawReviewColdReturnEditAndDelete \
+        testPortfolioExportRequiresPreviewAndKeepsPageCount testTodayJournalDrawReflectColdReturnEditAndDelete \
+        testQuickJournalSaveAndRecoverAColorOnlyDraft \
         testHighlightedBookPreviewTurnRotateAndColdReturn testPaletteAndPremiumPreviewReturnToFree \
         testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
         testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \

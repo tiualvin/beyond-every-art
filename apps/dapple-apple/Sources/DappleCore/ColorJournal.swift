@@ -47,6 +47,27 @@ struct JournalEntry: Identifiable, Codable, Equatable, Sendable {
     var thoughts = ""
 
     var meaningful: Bool { mood.hasContent || thoughts.hasContent || pageID != nil || !colors.isEmpty }
+    /// A mood suggests one pigment until someone chooses their own colors.
+    /// Clearing it must never undo a hand-picked combination or the artwork.
+    mutating func toggleMood(at index: Int) {
+        let choice = Self.moods[index]
+        let matching = Self.moods.first { $0.name == mood }
+        let deselect = mood == choice.name
+        if colors.isEmpty || matching.map({ colors == [$0.color] }) == true {
+            colors = deselect ? [] : [choice.color]
+        }
+        mood = deselect ? "" : choice.name
+    }
+
+    static let colorLimit = 5
+    mutating func togglePigment(_ color: UInt32) {
+        if let index = colors.firstIndex(of: color) {
+            colors.remove(at: index)
+        } else if colors.count < Self.colorLimit && color <= 0xFF_FF_FF {
+            colors.append(color)
+        }
+    }
+
     static let moods: [(name: String, color: UInt32)] = [
         ("Peaceful", 0x6BA899), ("Happy", 0xF4B545), ("Curious", 0x9592D5),
         ("Tired", 0x9A8790), ("Low", 0x557DAB), ("Restless", 0xD36651),
@@ -60,6 +81,8 @@ struct JournalDraft: Identifiable, Codable, Sendable, Equatable {
     var id: UUID { value.id }
     let original: JournalEntry?
     var value: JournalEntry
+
+    var needsDraft: Bool { value.meaningful && value != original }
 
     init(entry: JournalEntry? = nil, day: LocalDay = LocalDay()) {
         original = entry
@@ -104,7 +127,8 @@ struct ColorJournal: Codable, Equatable, Sendable {
 
     private func check(_ draft: JournalDraft) throws {
         guard draft.value.meaningful else { throw CreativeError.emptyEntry }
-        guard draft.value.colors.count <= 5, draft.value.colors.allSatisfy({ $0 <= 0xFFFFFF }) else {
+        guard draft.value.colors.count <= JournalEntry.colorLimit, draft.value.colors.allSatisfy({ $0 <= 0xFFFFFF })
+        else {
             throw CreativeError.invalid
         }
         guard entries.first(where: { $0.id == draft.id }) == draft.original else { throw CreativeError.changed }
