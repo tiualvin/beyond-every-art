@@ -278,6 +278,30 @@ final class InteractionTests: XCTestCase {
         XCTAssertFalse(engine.hasContacts)
     }
 
+    func testTrayPullIsDeliberateAndLeavesRoomForAdjacentTools() {
+        XCTAssertTrue(Tray.isDownwardPull(CGSize(width: 2, height: 24)))
+        XCTAssertTrue(Tray.isDownwardPull(CGSize(width: -12, height: 38)))
+        for pull in [
+            CGSize.zero, CGSize(width: 0, height: 19), CGSize(width: 8, height: -90),
+            CGSize(width: 48, height: 32), CGSize(width: -33, height: 35),
+        ] {
+            XCTAssertFalse(Tray.isDownwardPull(pull))
+        }
+        let names = [Tray.brushes, .color, .adjust, .move].map(\.collapseLabel)
+        XCTAssertEqual(Set(names).count, 4)
+        for (w, h) in [(320, 568), (375, 667), (390, 844), (844, 390), (507, 834), (1194, 834)] {
+            for large in [false, true] {
+                let layout = EditorLayout(size: CGSize(width: w, height: h), largeText: large)
+                let tools = layout.quickTools
+                XCTAssertGreaterThanOrEqual(layout.collapseWidth, 48)
+                XCTAssertGreaterThanOrEqual(tools.height, 48)
+                // Margins, pigment chip, divider and the remaining action.
+                XCTAssertGreaterThanOrEqual(tools.width - 10 - 48 - 1 - layout.collapseWidth, 44)
+                XCTAssertFalse(tools.intersects(layout.history))
+            }
+        }
+    }
+
     func testBrushAndColorShortcutsKeepTheActiveToolAndLock() {
         var state = tools
         state.toggleLock()

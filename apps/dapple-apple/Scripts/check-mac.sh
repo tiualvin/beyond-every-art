@@ -42,7 +42,7 @@ while IFS=$'\t' read -r kind identifier version name; do
     for test in testCloseRelaunchUndoRedoStarterAndToolMemory testAdjustDrawCloseColdResumeAndDiscardedUndoCache \
         testLibraryPaintHistoryAndColdResume testMovementFocusRotationAndCleanDismissal \
         testClippedAwningAndColorAfterEraser testLargeTypeDarkControls \
-        testAnchoredBrushStripColorShortcutAndHistory testMixColorAndResume \
+        testAnchoredBrushStripColorShortcutAndHistory testPullDownTrayKeepsPigmentHistoryAndTool testMixColorAndResume \
         testWheelPreviewCommitsOnceBeforeDrawingSuspendingOrClosing \
         testAllPagesOpenAndRefitUprightAcrossOrientationChanges testScenicPagesOpenInLandscapeAndReturnToFit \
         testTabletToolbarsShareTheSafeCenterAndSpreadTheirTargets \

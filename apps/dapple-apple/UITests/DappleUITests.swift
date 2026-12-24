@@ -406,6 +406,35 @@ final class DappleUITests: XCTestCase {
         }
     }
 
+    func testPullDownTrayKeepsPigmentHistoryAndTool() {
+        app.launch()
+        revealGallery("open-bakery")
+        tap("open-bakery")
+        let history = find("undo").frame
+        tap("color")
+        tap("swatch-7A243D")
+        let button = find("close-tray")
+        XCTAssertEqual(button.label, "Collapse colors")
+        XCTAssertGreaterThanOrEqual(button.frame.width, 48)
+        let start = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.10))
+        start.press(forDuration: 0.08, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 52)))
+        XCTAssertTrue(find("tool-brush").isSelected)
+        XCTAssertFalse(item("close-tray").exists)
+        XCTAssertEqual(find("color").value as? String, "Berry, #7A243D")
+        XCTAssertFalse(find("undo").isEnabled)
+        XCTAssertEqual(find("undo").frame, history)
+        find("tool-brush").press(forDuration: 0.5)
+        XCTAssertEqual(find("close-tray").label, "Collapse brushes")
+        tap("adjust")
+        XCTAssertEqual(find("close-tray").label, "Collapse brush settings")
+        tap("close-tray")
+        tap("tool-move")
+        tap("tool-move")
+        XCTAssertEqual(find("close-tray").label, "Collapse paper controls")
+        tap("close-tray")
+        XCTAssertTrue(find("tool-move").isSelected)
+    }
+
     func testMixColorAndResume() throws {
         app.launch()
         revealGallery("open-bakery")
