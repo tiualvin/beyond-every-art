@@ -121,24 +121,26 @@ struct TodayInColor: View {
 
     var body: some View {
         let wide = layout?.roomy ?? (sizeClass == .regular && !type.isAccessibilitySize)
-        let landscape = layout?.sideBySide == true
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         Group {
-            if landscape {
-                HStack(spacing: 32) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        journalLinkView(wide: true, separatePrint: true)
-                        StoreStatus(store: shelf.journal)
-                        actions.frame(maxWidth: 400)
-                    }
+            if let layout, layout.sideBySide {
+                HStack(spacing: layout.todaySpacing) {
                     // The larger print is a second touch route to the existing
                     // drawing action. Keep a single announcement for VoiceOver.
                     Button(action: openDrawing) { artwork(wide: true) }
                         .disabled(!shelf.journal.loaded || page == nil)
                         .buttonStyle(PressFeedback(pressedScale: 0.985))
                         .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 8) {
+                        journalLinkView(wide: true, separatePrint: true)
+                        StoreStatus(store: shelf.journal)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    actions.frame(width: StudioLayout.actionWidth)
                 }
-                .padding(.horizontal, 36).padding(.vertical, 18)
+                .frame(width: layout.todayWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
             } else {
                 VStack(alignment: .leading, spacing: wide ? 24 : 18) {
                     if journalLink {
@@ -171,9 +173,10 @@ struct TodayInColor: View {
     }
 
     private var actions: some View {
+        let besidePrint = layout?.sideBySide == true
         let stack =
-            type >= .xLarge
-            ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            besidePrint || type >= .xLarge
+            ? AnyLayout(VStackLayout(spacing: besidePrint ? 12 : 8)) : AnyLayout(HStackLayout(spacing: 8))
         return stack {
             StudioAction(title: "Tap to color", symbol: "paintbrush", perform: openDrawing)
                 .disabled(!shelf.journal.loaded || page == nil)

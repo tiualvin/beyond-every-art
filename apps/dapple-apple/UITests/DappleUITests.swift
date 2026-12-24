@@ -699,6 +699,21 @@ final class DappleUITests: XCTestCase {
         let books = find("studio-bookshelf")
         XCTAssertLessThanOrEqual(today.frame.maxY, books.frame.minY)
         record("Fresh Studio")
+        if app.frame.width >= 700 {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let drawNow = find("journal-color-today")
+            let add = find("journal-add")
+            XCTAssertGreaterThan(drawNow.frame.minX, today.frame.maxX)
+            XCTAssertGreaterThan(add.frame.minY, drawNow.frame.maxY)
+            XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+            XCTAssertLessThanOrEqual(add.frame.maxY, books.frame.minY)
+            record("Landscape Studio with direct coloring")
+            tap("journal-color-today")
+            XCTAssertEqual(find("close-editor").label, "Back to Studio")
+            tap("close-editor")
+            XCTAssertTrue(find("studio-today").isHittable)
+            XCUIDevice.shared.orientation = .portrait
+        }
         tap("tab-home")
         revealGallery("open-bakery")
         tap("open-bakery")

@@ -158,6 +158,14 @@ struct StudioLayout {
     let ledgeWidth: CGFloat
     let bookSpacing: CGFloat
 
+    // Spend landscape width on the print, reflection and actions. Limit
+    // separation on a large iPad and yield space to text in narrower windows.
+    var todayWidth: CGFloat { max(0, min(850, contentWidth - 72)) }
+    static let actionWidth: CGFloat = 218
+    var todaySpacing: CGFloat {
+        min(64, max(24, floor((todayWidth - drawingWidth - Self.actionWidth - 320) / 2)))
+    }
+
     init(viewport: CGSize, count: Int, accessibility: Bool) {
         // Use the actual space remaining below the header and above the dock,
         // including during Split View. Short landscape phones keep a vertical flow.

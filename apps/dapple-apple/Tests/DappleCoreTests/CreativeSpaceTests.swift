@@ -417,10 +417,17 @@ final class CreativeSpaceTests: XCTestCase {
         XCTAssertEqual(wide.drawingWidth, 175)
         XCTAssertEqual(wide.bookWidth, 187)
         XCTAssertEqual(wide.bookSpacing, 28)
-        for (width, height) in [(1024, 598), (1194, 664), (1366, 854)] {
+        XCTAssertEqual(wide.todayWidth, 850)
+        XCTAssertEqual(wide.todaySpacing, 64)
+        for (width, height) in [(900, 899), (1024, 598), (1194, 664), (1366, 854)] {
             let size = CGSize(width: width, height: height)
             let layout = StudioLayout(viewport: size, count: 3, accessibility: false)
             XCTAssertTrue(layout.sideBySide)
+            let reflectionWidth =
+                layout.todayWidth - 2 * layout.todaySpacing
+                - layout.drawingWidth - StudioLayout.actionWidth
+            XCTAssertGreaterThanOrEqual(reflectionWidth, 238)
+            XCTAssertGreaterThanOrEqual(layout.contentWidth - layout.todayWidth, 72)
             XCTAssertGreaterThan(layout.drawingWidth, 142)
             XCTAssertGreaterThan(layout.bookWidth, 135)
             XCTAssertFalse(StudioLayout(viewport: size, count: 3, accessibility: true).sideBySide)
