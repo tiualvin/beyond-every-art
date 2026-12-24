@@ -230,6 +230,52 @@ struct JournalLeaf: View {
     }
 }
 
+/// Give an unlinked entry a finished color study of its own without
+/// attaching a drawing or creating a file. The pigments stay unmodified.
+private struct JournalColorStudy: View {
+    let entry: JournalEntry
+    @Environment(\.dappleTheme) private var theme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(spacing: 24) {
+            VStack(spacing: 24) {
+                Text(entry.day.date, format: .dateTime.weekday(.wide).day().month(.wide).year())
+                    .font(.subheadline.weight(.medium))
+                GeometryReader { geometry in
+                    let count = CGFloat(entry.colors.count)
+                    let width = geometry.size.width / (1 + max(0, count - 1) * 0.875)
+                    PaintDots(colors: entry.colors, diameter: min(geometry.size.height, width))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(height: 166)
+                if entry.mood.hasContent {
+                    Text(entry.mood).font(.system(.largeTitle, design: .serif, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .padding(.vertical, 36).padding(.horizontal, 24)
+            .background {
+                ZStack {
+                    theme.panel
+                    if contrast != .increased, let color = entry.colors.first {
+                        RadialGradient(
+                            colors: [Color(rgb: color).opacity(0.23), .clear],
+                            center: .center, startRadius: 60, endRadius: 245)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            if entry.thoughts.hasContent {
+                Text(entry.thoughts).font(.body).lineSpacing(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .privacySensitive()
+    }
+}
+
 struct JournalDetail: View {
     let shelf: Bookshelf
     let id: UUID
@@ -241,15 +287,33 @@ struct JournalDetail: View {
         ScrollView {
             if let entry = shelf.journal.value.entries.first(where: { $0.id == id }) {
                 VStack(alignment: .leading, spacing: 24) {
-                    JournalLeaf(shelf: shelf, entry: entry)
+                    Group {
+                        if entry.pageID == nil && !entry.colors.isEmpty {
+                            JournalColorStudy(entry: entry)
+                        } else {
+                            JournalLeaf(shelf: shelf, entry: entry)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("journal-detail")
                     if let page = entry.pageID.flatMap({ Artwork.page(id: $0) }), shelf.catalog.permits(page) {
                         StudioAction(title: "Tap to color", symbol: "paintbrush") {
                             shelf.open(page, from: "Journal entry")
                         }
                     }
                     StoreStatus(store: shelf.journal)
-                    Button("Delete entry", role: .destructive) { confirming = true }
-                        .frame(minHeight: 44)
+                }
+                .frame(maxWidth: 590).padding(20).frame(maxWidth: .infinity)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button(role: .destructive) {
+                            confirming = true
+                        } label: {
+                            Label("Delete entry", systemImage: "trash")
+                                .labelStyle(.iconOnly)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
                         .accessibilityIdentifier("journal-delete")
                         .confirmationDialog(
                             "Delete this entry and its draft? Your drawing stays saved.",
@@ -261,10 +325,6 @@ struct JournalDetail: View {
                                 }
                             }
                         }
-                }
-                .frame(maxWidth: 590).padding(20).frame(maxWidth: .infinity)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
                         Button("Edit") {
                             shelf.composing =
                                 shelf.journal.value.drafts.first { $0.id == id }

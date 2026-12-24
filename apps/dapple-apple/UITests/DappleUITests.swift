@@ -1159,6 +1159,14 @@ final class DappleUITests: XCTestCase {
             predicate: NSPredicate(format: "label CONTAINS %@", "Happy"), object: find("studio-today"))
         XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 6), .completed)
         tap("studio-today")
+        reveal("journal-entry", in: "journal-scroll")
+        tap("journal-entry")
+        XCTAssertTrue(find("journal-detail").label.contains("Happy"))
+        XCTAssertTrue(find("journal-delete").isHittable)
+        record("Saved quick mood")
+        app.navigationBars.buttons.firstMatch.tap()
+        let list = find("journal-scroll")
+        if !item("journal-add").isHittable { list.swipeDown() }
         tap("journal-add")
         let swatch = "journal-color-\(0x6BA899)"
         tap(swatch)
@@ -1236,8 +1244,10 @@ final class DappleUITests: XCTestCase {
         find("journal-edit").tap()
         tap("mood-curious")
         tap("journal-save")
-        XCTAssertTrue(app.staticTexts["Morning light"].firstMatch.waitForExistence(timeout: 5))
-        scrollTo("journal-delete")
+        let revised = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Morning light", "Curious"),
+            object: find("journal-detail"))
+        XCTAssertEqual(XCTWaiter.wait(for: [revised], timeout: 6), .completed)
         find("journal-delete").tap()
         let destructive = app.buttons.matching(
             NSPredicate(format: "label == %@ AND identifier != %@", "Delete entry", "journal-delete")

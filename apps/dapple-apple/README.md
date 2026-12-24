@@ -37,7 +37,7 @@ The dock has three monochrome tabs. Tap a tab or slide across the pill and relea
 
 ## Color Journal
 
-Open **Add Entry** in Studio or the Color Journal. Tap a mood or a color, then **Save entry**. A suggestion never attaches itself. Tap a print or **Choose artwork** to link a page, then **Tap to color** to keep a private draft and draw. Use **Add a reflection** to write in your own words. Save there or go back to the same draft. Cancel lets you keep or discard the draft. Drawings are saved independently. **Tap to color** on Today still opens the editor directly.
+Open **Add Entry** in Studio or the Color Journal. Tap a mood or a color, then **Save entry**. A suggestion never attaches itself. Tap a print or **Choose artwork** to link a page, then **Tap to color** to keep a private draft and draw. Use **Add a reflection** to write in your own words. Save there or go back to the same draft. Cancel lets you keep or discard the draft. A color-only entry opens as a color study. Tap **Edit** to add a drawing later, or use the trash button and confirm to delete just the entry and its draft. Drawings are saved independently. **Tap to color** on Today still opens the editor directly.
 
 - **Entries** lists drafts and history. Open an entry to edit or delete it. Deleting it leaves your drawing intact.
 - **Calendar** lets you select a day and add an entry there. Multiple entries per day are supported.
