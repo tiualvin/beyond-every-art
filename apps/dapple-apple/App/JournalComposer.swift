@@ -171,6 +171,7 @@ struct JournalComposer: View {
                     Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.secondary)
                 }
                 .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .accessibilityIdentifier("entry-choose")
             if let id = draft.value.pageID {
@@ -216,12 +217,18 @@ struct JournalComposer: View {
                     } label: {
                         Label("Tap to color", systemImage: "paintbrush")
                             .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("entry-color")
                 }
-                Button("Remove from entry") { draft.value.pageID = nil }
-                    .font(.subheadline).frame(minHeight: 44)
-                    .accessibilityIdentifier("entry-remove")
+                Button {
+                    draft.value.pageID = nil
+                } label: {
+                    Text("Remove from entry")
+                        .font(.subheadline).frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("entry-remove")
             }
         }
     }

@@ -4,6 +4,22 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Quick Journal, landscape Studio and editor controls · 24 December 2026
+
+The revisions start at `c0b4aef2c0e5`. Swift 6.1.2 on Linux passed all 126 portable tests in Debug, Release and Address Sanitizer with leak detection off. The 49 artwork checksums matched. The scalar and vector brush check matched 3,200 strokes under Address Sanitizer and Undefined Behavior Sanitizer. The separate Linux controller harness described below passed 14 tests with display, GPU and UIKit stand-ins.
+
+A two-way file check used generated data. This revision opened a personalized cover, highlight, exhibition, palette, saved reflection and pending edit from the preceding commit. The earlier engine read them again after discarding the edit and saving a color-only entry. A separate fixture replayed all 13 earlier drawings with matching pixel checksums, including seven redo-only histories. No user documents were used.
+
+The layout sweep checked 92,664 dock and header configurations and 123,552 shelf cases. For a 1194 × 834 window with 664 points available inside Studio, the computed art and book widths are 175 and 187 points. For a 1194 × 734 designer workspace, the cover fits at 508.32 × 706 points next to a 358-point inspector. These calculations do not measure rendered SwiftUI views.
+
+### Mac and device checks still needed
+
+Run `bash Scripts/check-mac.sh` from this directory on a Mac. Use the Dapple scheme for individual checks.
+
+1. **Studio → Add Entry**. Save a mood without art or writing. Keep a color-only draft and relaunch. Attach and remove artwork, draw, return, add a reflection and save. Cancel an edit and check the original in Entries, Calendar and Look back. Check the app switcher hides private notes.
+2. **Studio → My Bookshelf → book → cover**. In landscape, try a highlighted book and change the cover print using the inspector. Verify the live jacket stays visible while the panel scrolls. Rotate, resize in Split View and test accessibility text sizes. Check the preview entitlement and cancel without changing the saved book.
+3. **Home → Bakery Nap**. Hold Brush, switch previews, then tap the down arrow. Repeat by pulling the arrow down at least 24 points. Check Adjust, Move and Colors, a continuous first stroke with the tray open, Undo/Redo, Fill and Fit. Verify wheel and slider drags keep their trays open. Repeat with Reduce Motion, Increase Contrast, VoiceOver and Pencil on supported hardware. Check that only the dock indicator moves when changing tabs.
+
 ## Home, Library and personal Studio · 23 December 2026
 
 This change starts at `50c105b9e5a2`. The older sections below describe previous builds. The current app has Home, Library and Studio. There is no separate Search screen.
