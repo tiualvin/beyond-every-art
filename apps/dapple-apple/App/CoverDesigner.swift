@@ -11,19 +11,27 @@ struct CoverDesigner: View {
 
     var body: some View {
         GeometryReader { geo in
-            let wide = geo.size.width >= 720 && geo.size.width > geo.size.height && !type.isAccessibilitySize
-            if wide {
+            let workspace = CoverWorkspace(viewport: geo.size, accessibility: type.isAccessibilitySize)
+            if let panel = workspace.panelWidth {
                 HStack(spacing: 0) {
-                    worktable
-                        .frame(width: geo.size.width * 0.52)
-                    ScrollView { controls }
-                        .frame(maxWidth: 520)
+                    worktable(width: workspace.jacketWidth)
+                    ScrollView {
+                        VStack(spacing: 8) {
+                            controls
+                            if tool != .art, workspace.artworkHeight > 0 {
+                                artPreview(height: workspace.artworkHeight)
+                            }
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(width: panel)
+                    .accessibilityIdentifier("cover-inspector")
                 }
-                .frame(maxWidth: .infinity)
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
-                        worktable.frame(height: min(510, max(240, geo.size.height * 0.52)))
+                        worktable(width: workspace.jacketWidth)
+                            .frame(height: workspace.jacketWidth / 0.72 + 48)
                         controls
                     }
                     .frame(maxWidth: 680).frame(maxWidth: .infinity)
@@ -33,15 +41,51 @@ struct CoverDesigner: View {
         .creativePage("Design cover", theme: theme)
     }
 
-    private var worktable: some View {
+    private func worktable(width: CGFloat) -> some View {
         BookJacket(shelf: shelf, book: book)
-            .padding(24)
+            .frame(width: width, height: width / 0.72)
+            .accessibilityIdentifier("cover-preview")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.panel)
             .animation(reduced ? nil : GleamMotion.page, value: book.cover)
             .sensoryFeedback(.selection, trigger: book.cover) { old, new in
                 old != new && shelf.kit.haptics
             }
+    }
+
+    private var availablePages: [Artwork] {
+        book.pages.compactMap { Artwork.page(id: $0) }.filter { shelf.catalog.permits($0) }
+    }
+
+    /// A closer look at the print without changing the cover. A suggested
+    /// page is only attached when explicitly chosen in Art.
+    @ViewBuilder private func artPreview(height: CGFloat) -> some View {
+        let assigned = availablePages.first { $0.id == book.cover.artworkID }
+        if let page = assigned ?? availablePages.first {
+            Button {
+                tool = .art
+            } label: {
+                VStack(spacing: 14) {
+                    LinkedPrint(shelf: shelf, id: page.id, radius: 8)
+                        .frame(width: height * 0.76, height: height)
+                        .shadow(color: .black.opacity(0.12), radius: 7, y: 4)
+                    HStack(spacing: 6) {
+                        Text(assigned == nil ? "Choose cover art" : page.title)
+                            .font(.subheadline.weight(.medium))
+                        Image(systemName: "chevron.forward").font(.caption.bold())
+                    }
+                    .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressFeedback(pressedScale: 0.985))
+            .accessibilityLabel(assigned == nil ? "Choose cover art" : "Change cover art")
+            .accessibilityValue(page.title)
+            .accessibilityIdentifier("cover-art-preview")
+            .padding(.horizontal, 18)
+            .padding(.bottom, 22)
+        }
     }
 
     private var controls: some View {
@@ -154,7 +198,7 @@ struct CoverDesigner: View {
         }
         PrintPicker(
             shelf: shelf,
-            pages: book.pages.compactMap { Artwork.page(id: $0) }.filter { shelf.catalog.permits($0) },
+            pages: availablePages,
             selected: book.cover.artworkID.map { [$0] } ?? []
         ) { id in
             book.cover.artworkID = book.cover.artworkID == id ? nil : id

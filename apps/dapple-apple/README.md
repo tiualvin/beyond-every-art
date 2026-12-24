@@ -47,6 +47,8 @@ The journal is local to this installation. Its directory is excluded from device
 
 ## My Bookshelf
 
+On a landscape iPad, the live book stays on the left while the cover options scroll independently on the right. Tap the larger print under the controls to open Art. A suggested page only becomes the cover when you select it. Narrow windows and accessibility text sizes put the tools below the book.
+
 1. Choose **Create a book** or **+**, name it and select pages. Use **Arrange** to move or remove pages. Each page links to its original document and undo history.
 2. Design a cover, preview the book, optionally turn on **Highlight in Studio**, then save. A star highlights or unhighlights a book. With three highlighted, choose which one to replace. Hold a book to change its position.
 3. Tap a cover to open its pages. Tap a page to color or use **Preview** to read. Wide windows show a two-page spread. Rotation keeps the active drawing in view.

@@ -394,19 +394,61 @@ final class CreativeSpaceTests: XCTestCase {
                     let metrics = StudioLayout(
                         viewport: CGSize(width: w, height: h), count: count,
                         accessibility: accessibility)
-                    let row = CGFloat(count) * metrics.bookWidth + CGFloat(count - 1) * 14 + 28
-                    XCTAssertLessThanOrEqual(row, metrics.contentWidth + 0.001)
+                    let row = CGFloat(count) * metrics.bookWidth + CGFloat(count - 1) * metrics.bookSpacing + 20
+                    XCTAssertLessThanOrEqual(row, metrics.ledgeWidth + 0.001)
+                    XCTAssertLessThanOrEqual(metrics.ledgeWidth + 8, metrics.contentWidth)
                     XCTAssertLessThanOrEqual(metrics.contentWidth, w - 32)
-                    XCTAssertLessThanOrEqual(metrics.contentWidth, 800)
+                    XCTAssertLessThanOrEqual(metrics.contentWidth, metrics.sideBySide ? 1000 : 800)
                     XCTAssertGreaterThanOrEqual(metrics.bookWidth, 76)
                     XCTAssertGreaterThanOrEqual(metrics.drawingWidth, 90)
                     if w >= 834 && h >= 650 && !accessibility {
                         XCTAssertTrue(metrics.roomy)
                         let subjects = metrics.drawingWidth / 0.76 + metrics.bookWidth / 0.72
-                        XCTAssertLessThanOrEqual(subjects + 290, h + 0.001)
+                        XCTAssertLessThanOrEqual(subjects + (metrics.sideBySide ? 174 : 290), h + 0.001)
                     }
                 }
             }
+        }
+    }
+    func testStudioUsesTheLandscapePaperBudgetAndReflowsForSplitView() {
+        let landscape = CGSize(width: 1194, height: 664)
+        let wide = StudioLayout(viewport: landscape, count: 3, accessibility: false)
+        XCTAssertTrue(wide.sideBySide)
+        XCTAssertEqual(wide.drawingWidth, 175)
+        XCTAssertEqual(wide.bookWidth, 187)
+        XCTAssertEqual(wide.bookSpacing, 28)
+        for (width, height) in [(1024, 598), (1194, 664), (1366, 854)] {
+            let size = CGSize(width: width, height: height)
+            let layout = StudioLayout(viewport: size, count: 3, accessibility: false)
+            XCTAssertTrue(layout.sideBySide)
+            XCTAssertGreaterThan(layout.drawingWidth, 142)
+            XCTAssertGreaterThan(layout.bookWidth, 135)
+            XCTAssertFalse(StudioLayout(viewport: size, count: 3, accessibility: true).sideBySide)
+        }
+        for (width, height) in [(390, 610), (507, 660), (834, 974), (932, 265)] {
+            let size = CGSize(width: width, height: height)
+            XCTAssertFalse(StudioLayout(viewport: size, count: 2, accessibility: false).sideBySide)
+        }
+    }
+
+    func testCoverInspectorKeepsTheJacketOnScreenAcrossResizing() throws {
+        for (width, height) in [(720, 311), (1024, 678), (1194, 734), (1366, 924)] {
+            let size = CGSize(width: width, height: height)
+            let design = CoverWorkspace(viewport: size, accessibility: false)
+            let panel = try XCTUnwrap(design.panelWidth)
+            XCTAssertTrue((300...364).contains(panel))
+            XCTAssertLessThanOrEqual(design.jacketWidth + panel + 48, size.width)
+            XCTAssertEqual(design.jacketWidth / 0.72 + 28, size.height, accuracy: 0.001)
+            XCTAssertLessThanOrEqual(design.artworkHeight * 0.76 + 36, panel)
+            XCTAssertEqual(design.artworkHeight == 0, height < 490)
+            XCTAssertNil(CoverWorkspace(viewport: size, accessibility: true).panelWidth)
+        }
+        for (width, height) in [(320, 548), (507, 709), (834, 1100)] {
+            let size = CGSize(width: width, height: height)
+            let stacked = CoverWorkspace(viewport: size, accessibility: false)
+            XCTAssertNil(stacked.panelWidth)
+            XCTAssertGreaterThan(stacked.jacketWidth, 130)
+            XCTAssertLessThanOrEqual(stacked.jacketWidth + 48, size.width)
         }
     }
 }

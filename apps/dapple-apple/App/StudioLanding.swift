@@ -12,7 +12,7 @@ struct StudioLanding: View {
                 viewport: geo.size, count: shelf.collection.value.featured.count,
                 accessibility: type.isAccessibilitySize)
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: layout.sideBySide ? 22 : 28) {
                     TodayInColor(shelf: shelf, journalLink: true, layout: layout)
                         .journalPrivacy()
                     shelfLink(layout)
@@ -39,10 +39,10 @@ struct StudioLanding: View {
                     Image(systemName: "chevron.forward").font(.headline).foregroundStyle(.secondary)
                 }
                 if books.isEmpty {
-                    starterShelf
+                    starterShelf(layout)
                 } else {
                     BookLedge(finish: shelf.collection.value.finish) {
-                        HStack(alignment: .bottom, spacing: 14) {
+                        HStack(alignment: .bottom, spacing: layout.bookSpacing) {
                             ForEach(books) { book in
                                 BookJacket(shelf: shelf, book: book)
                                     .frame(width: layout.bookWidth)
@@ -50,7 +50,7 @@ struct StudioLanding: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: 640)
+                    .frame(width: layout.ledgeWidth)
                     .padding(.horizontal, 4).frame(maxWidth: .infinity)
                 }
             }
@@ -64,7 +64,8 @@ struct StudioLanding: View {
         .accessibilityIdentifier("studio-bookshelf")
     }
 
-    private var starterShelf: some View {
+    private func starterShelf(_ layout: StudioLayout) -> some View {
+        let width = layout.sideBySide ? min(148, layout.bookWidth * 0.82) : 80
         let empty = shelf.collection.value.books.isEmpty
         return VStack(spacing: 14) {
             BookLedge(finish: shelf.collection.value.finish) {
@@ -73,14 +74,14 @@ struct StudioLanding: View {
                         // An unhighlighted shelf gets an invitation, never an
                         // automatically featured user book.
                         Image(systemName: "books.vertical")
-                            .font(.system(size: 56, weight: .light))
-                            .frame(width: 108, height: 105)
+                            .font(.system(size: width * 0.7, weight: .light))
+                            .frame(width: width * 1.35, height: width * 1.31)
                             .foregroundStyle(theme.accent)
                     } else {
                         GalleryPaper(shelf: shelf, page: .gardenAnemones, radius: 5, inset: 2)
-                            .frame(width: 80, height: 105)
+                            .frame(width: width, height: width * 1.31)
                         GalleryPaper(shelf: shelf, page: .oliveGrove, radius: 5, inset: 2)
-                            .frame(width: 80, height: 105)
+                            .frame(width: width, height: width * 1.31)
                     }
                 }
                 .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
@@ -120,37 +121,37 @@ struct TodayInColor: View {
 
     var body: some View {
         let wide = layout?.roomy ?? (sizeClass == .regular && !type.isAccessibilitySize)
-        let actions =
-            type >= .xLarge
-            ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let landscape = layout?.sideBySide == true
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        VStack(alignment: .leading, spacing: wide ? 24 : 18) {
-            if journalLink {
-                NavigationLink(value: GalleryDestination.journal) {
-                    journalFace(wide: wide).contentShape(Rectangle())
+        Group {
+            if landscape {
+                HStack(spacing: 32) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        journalLinkView(wide: true, separatePrint: true)
+                        StoreStatus(store: shelf.journal)
+                        actions.frame(maxWidth: 400)
+                    }
+                    // The larger print is a second touch route to the existing
+                    // drawing action. Keep a single announcement for VoiceOver.
+                    Button(action: openDrawing) { artwork(wide: true) }
+                        .disabled(!shelf.journal.loaded || page == nil)
+                        .buttonStyle(PressFeedback(pressedScale: 0.985))
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(PressFeedback(pressedScale: 0.99))
-                .accessibilityHint("Open the calendar, entries and look back.")
-                .accessibilityIdentifier("studio-today")
+                .padding(.horizontal, 36).padding(.vertical, 18)
             } else {
-                journalFace(wide: wide)
-            }
-            StoreStatus(store: shelf.journal)
-            actions {
-                StudioAction(title: "Tap to color", symbol: "paintbrush") {
-                    if let page { shelf.open(page, from: journalLink ? "Studio" : "Color Journal") }
+                VStack(alignment: .leading, spacing: wide ? 24 : 18) {
+                    if journalLink {
+                        journalLinkView(wide: wide, separatePrint: false)
+                    } else {
+                        journalFace(wide: wide)
+                    }
+                    StoreStatus(store: shelf.journal)
+                    actions
                 }
-                .disabled(!shelf.journal.loaded || page == nil)
-                .accessibilityHint(page.map { "Open " + $0.title } ?? "Drawing unavailable")
-                .accessibilityIdentifier("journal-color-today")
-                StudioAction(title: "Add Entry", symbol: "plus", primary: true) {
-                    shelf.composing = JournalDraft(day: shelf.localDay)
-                }
-                .disabled(!shelf.journal.loaded)
-                .accessibilityIdentifier("journal-add")
+                .padding(wide ? 28 : 16)
             }
         }
-        .padding(wide ? 28 : 16)
         .background {
             ZStack {
                 theme.panel
@@ -165,53 +166,99 @@ struct TodayInColor: View {
         .overlay(shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.5 : 0.07)))
     }
 
+    private func openDrawing() {
+        if let page { shelf.open(page, from: journalLink ? "Studio" : "Color Journal") }
+    }
+
+    private var actions: some View {
+        let stack =
+            type >= .xLarge
+            ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return stack {
+            StudioAction(title: "Tap to color", symbol: "paintbrush", perform: openDrawing)
+                .disabled(!shelf.journal.loaded || page == nil)
+                .accessibilityHint(page.map { "Open " + $0.title } ?? "Drawing unavailable")
+                .accessibilityIdentifier("journal-color-today")
+            StudioAction(title: "Add Entry", symbol: "plus", primary: true) {
+                shelf.composing = JournalDraft(day: shelf.localDay)
+            }
+            .disabled(!shelf.journal.loaded)
+            .accessibilityIdentifier("journal-add")
+        }
+    }
+
+    private func journalLinkView(wide: Bool, separatePrint: Bool) -> some View {
+        NavigationLink(value: GalleryDestination.journal) {
+            if separatePrint {
+                summary(wide: true)
+                    .multilineTextAlignment(.leading)
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(page?.title ?? "Drawing unavailable")
+            } else {
+                journalFace(wide: wide).contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(PressFeedback(pressedScale: 0.99))
+        .accessibilityHint("Open the calendar, entries and look back.")
+        .accessibilityIdentifier("studio-today")
+    }
+
     private func journalFace(wide: Bool) -> some View {
         let stack =
             type.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
             : AnyLayout(HStackLayout(alignment: .center, spacing: wide ? 28 : 14))
         return stack {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 5) {
-                    Text(journalLink ? "Color Journal" : "Today")
-                        .font(.subheadline.weight(.semibold))
-                    if journalLink { Image(systemName: "chevron.forward").font(.caption.bold()) }
-                }
-                Text(journalLink ? "Today" : shelf.localDay.date.formatted(.dateTime.month(.wide).day()))
-                    .font(.system(.largeTitle, design: .serif, weight: .bold))
-                    .accessibilityAddTraits(.isHeader)
-                if let entry {
-                    if !entry.colors.isEmpty {
-                        PaintDots(colors: entry.colors, diameter: wide ? 30 : 22)
-                    }
-                    if entry.mood.hasContent {
-                        Text(entry.mood).font(.headline).lineLimit(2)
-                    }
-                    if entry.thoughts.hasContent {
-                        Text(entry.thoughts).font(.body).foregroundStyle(.secondary).lineLimit(3)
-                    }
-                    if !entry.mood.hasContent && !entry.thoughts.hasContent && entry.colors.isEmpty {
-                        Text(entry.pageID.flatMap { Artwork.page(id: $0)?.title } ?? "Today’s entry")
-                            .font(.headline)
-                    }
-                } else {
-                    Text("How do you feel?").font(.headline)
-                    Text("Pick a mood, a color or a thought to remember.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 8) {
-                LinkedPrint(shelf: shelf, id: entry?.pageID ?? shelf.today.id, radius: 12)
-                    .aspectRatio(0.76, contentMode: .fit)
-                    .shadow(color: .black.opacity(0.12), radius: 7, y: 4)
-                Text(page?.title ?? "Drawing unavailable").font(.caption.weight(.medium)).lineLimit(2)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(width: layout?.drawingWidth ?? (wide ? 170 : 106))
+            summary(wide: wide)
+            artwork(wide: wide)
         }
         .multilineTextAlignment(.leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private func summary(wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: layout?.sideBySide == true ? 9 : 12) {
+            HStack(spacing: 5) {
+                Text(journalLink ? "Color Journal" : "Today")
+                    .font(.subheadline.weight(.semibold))
+                if journalLink { Image(systemName: "chevron.forward").font(.caption.bold()) }
+            }
+            Text(journalLink ? "Today" : shelf.localDay.date.formatted(.dateTime.month(.wide).day()))
+                .font(.system(.largeTitle, design: .serif, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            if let entry {
+                if !entry.colors.isEmpty {
+                    PaintDots(colors: entry.colors, diameter: wide ? 30 : 22)
+                }
+                if entry.mood.hasContent {
+                    Text(entry.mood).font(.headline).lineLimit(2)
+                }
+                if entry.thoughts.hasContent {
+                    Text(entry.thoughts).font(.body).foregroundStyle(.secondary).lineLimit(3)
+                }
+                if !entry.mood.hasContent && !entry.thoughts.hasContent && entry.colors.isEmpty {
+                    Text(entry.pageID.flatMap { Artwork.page(id: $0)?.title } ?? "Today’s entry")
+                        .font(.headline)
+                }
+            } else {
+                Text("How do you feel?").font(.headline)
+                Text("Pick a mood, a color or a thought to remember.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func artwork(wide: Bool) -> some View {
+        VStack(spacing: 8) {
+            LinkedPrint(shelf: shelf, id: entry?.pageID ?? shelf.today.id, radius: 12)
+                .aspectRatio(0.76, contentMode: .fit)
+                .shadow(color: .black.opacity(0.12), radius: 7, y: 4)
+            Text(page?.title ?? "Drawing unavailable").font(.caption.weight(.medium)).lineLimit(2)
+                .multilineTextAlignment(.center)
+        }
+        .frame(width: layout?.drawingWidth ?? (wide ? 170 : 106))
     }
 }

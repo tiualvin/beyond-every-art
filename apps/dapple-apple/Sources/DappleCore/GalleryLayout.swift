@@ -154,18 +154,62 @@ struct StudioLayout {
     let bookWidth: CGFloat
     let drawingWidth: CGFloat
     let roomy: Bool
+    let sideBySide: Bool
+    let ledgeWidth: CGFloat
+    let bookSpacing: CGFloat
 
     init(viewport: CGSize, count: Int, accessibility: Bool) {
-        contentWidth = max(0, min(800, viewport.width - 32))
+        // Use the actual space remaining below the header and above the dock,
+        // including during Split View. Short landscape phones keep a vertical flow.
+        sideBySide =
+            !accessibility && viewport.width >= 900 && viewport.height >= 500
+            && viewport.width > viewport.height
+        contentWidth = max(0, min(sideBySide ? 1000 : 800, viewport.width - (sideBySide ? 80 : 32)))
         roomy = contentWidth >= 590 && !accessibility
-        drawingWidth = roomy ? (viewport.height < 760 ? 142 : 168) : (contentWidth < 320 ? 90 : 106)
+        bookSpacing = sideBySide ? 28 : 14
         let count = CGFloat(max(1, min(3, count)))
-        let available = max(0, contentWidth - 28 - (count - 1) * 14)
-        let byColumn = available / count
-        // Include the print caption, action buttons, heading and ledge. This
-        // is an upper bound on cover size, never a fixed height for text.
-        let reserved: CGFloat = roomy ? 290 : 250
-        let byHeight = max(108, (viewport.height - reserved - drawingWidth / 0.76) * 0.72)
-        bookWidth = min(172, byColumn, byHeight)
+        if sideBySide {
+            // The actions share a row with the print. Reserve only the outer
+            // insets, caption, heading and ledge, then split the rest between
+            // the two paper aspect ratios. Longer content can still scroll.
+            let paperHeight = viewport.height - 174
+            drawingWidth = min(244, max(150, floor(paperHeight * 0.47 * 0.76)))
+            ledgeWidth = min(888, contentWidth - 8)
+            let byColumn = (ledgeWidth - 20 - (count - 1) * bookSpacing) / count
+            let byHeight = (paperHeight - drawingWidth / 0.76) * 0.72
+            bookWidth = min(248, byColumn, max(156, floor(byHeight)))
+        } else {
+            ledgeWidth = max(0, min(640, contentWidth - 8))
+            drawingWidth = roomy ? (viewport.height < 760 ? 142 : 168) : (contentWidth < 320 ? 90 : 106)
+            let byColumn = max(0, ledgeWidth - 20 - (count - 1) * bookSpacing) / count
+            let reserved: CGFloat = roomy ? 290 : 250
+            let byHeight = max(108, (viewport.height - reserved - drawingWidth / 0.76) * 0.72)
+            bookWidth = min(172, byColumn, byHeight)
+        }
+    }
+}
+
+/// Fit the whole jacket first. The inspector never grows to fill half the
+/// window, and it can scroll independently without moving the live preview.
+struct CoverWorkspace {
+    let panelWidth: CGFloat?
+    let jacketWidth: CGFloat
+    let artworkHeight: CGFloat
+
+    init(viewport: CGSize, accessibility: Bool) {
+        if viewport.width >= 720 && viewport.width > viewport.height && !accessibility {
+            let panel = min(364, max(300, floor(viewport.width * 0.30)))
+            panelWidth = panel
+            jacketWidth = max(0, min(viewport.width - panel - 48, (viewport.height - 28) * 0.72))
+            artworkHeight = viewport.height >= 490 ? min(320, viewport.height - 330) : 0
+        } else {
+            panelWidth = nil
+            jacketWidth = max(
+                0,
+                min(
+                    min(680, viewport.width) - 48,
+                    (min(510, max(240, viewport.height * 0.52)) - 48) * 0.72))
+            artworkHeight = 0
+        }
     }
 }

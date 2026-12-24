@@ -1212,6 +1212,20 @@ final class DappleUITests: XCTestCase {
         tap("pick-bakery-nap")
         tap("pick-bread-day")
         find("book-next").tap()
+        if app.frame.width >= 700 {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let inspector = find("cover-inspector")
+            let jacket = find("cover-preview")
+            XCTAssertLessThanOrEqual(inspector.frame.width, 365)
+            XCTAssertGreaterThan(jacket.frame.height, app.frame.height * 0.70)
+            XCTAssertTrue(app.frame.contains(jacket.frame))
+            XCTAssertLessThanOrEqual(jacket.frame.maxX, inspector.frame.minX)
+            record("Wide cover and artwork inspector")
+            tap("cover-art-preview")
+            XCTAssertTrue(find("pick-bakery-nap").isHittable)
+            tap("cover-material")
+            XCUIDevice.shared.orientation = .portrait
+        }
         find("cover-linen").tap()
         find("book-review").tap()
         reveal("standard-book-cover", in: "book-review-scroll")
