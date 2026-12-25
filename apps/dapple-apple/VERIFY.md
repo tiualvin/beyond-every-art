@@ -4,6 +4,25 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Search, tab selection and opening artwork · 25 December 2026
+
+This revision starts at `17d7b804e5ed`. The grid, subject picker and level filters now live in **Search** beside the dock. Earlier entries below describe their original builds.
+
+Swift 6.1.2 on Linux passed 130 portable tests in Debug, Release and Address Sanitizer with leak detection disabled. All 49 artwork checksums matched. The scalar and vector ink test matched 3,200 strokes under Address Sanitizer and Undefined Behavior Sanitizer. The project inventory and Swift syntax checks passed, including a separate parse of the iOS 26 paths. The Linux controller harness with UIKit, display and GPU substitutes passed 16 tests, including recovery, access failure, duplicate opens and stale transition callbacks.
+
+With generated files from the previous build, all 13 authorized drawings were searchable by title and replayed with identical pixel checksums. Seven included redo-only history. The fixture retained three pins, both simulated unlocks and tool settings. Both builds read the same journal, book cover, highlight, exhibition and palette files. No user documents were involved.
+
+The opening tests map both columns to Fit for every drawing at two text sizes across six phone, tablet and split-window sizes. Additional cases cover invalid, partly visible, offscreen and pre-rotation frames. A separate sweep exercised 92,664 fallback dock and header configurations, including 555,984 tab centers in both layout directions. These are geometry calculations. UIKit determines the actual tab sizes and motion on iOS 26 and later.
+
+### Mac and device checks still needed
+
+From this directory on a Mac, run `bash Scripts/check-mac.sh` with iPhone and iPad Simulators installed. To check one destination, use the **Dapple** scheme and **⌘U**. The script also checks a legacy phone when installed.
+
+1. Launch Home. Verify the last content is the optional bonus when offered. Scroll to confirm there is no grid. Open **Themes → Animals** and return. Visit **Library → Projects**, then Search. Verify the original section is still selected after going back. Library should have no drawing total.
+2. In Search, try **Animals**, **Levels → Hard**, **Themes**, then type “bear”. Open Bread Day, draw and close. The query, filter and location should survive. Clear the text and try both columns after scrolling. Test with the keyboard visible, a locked bonus, a long save and a damaged save.
+3. Check a page from Search, Library, Continue, a highlighted book and the Journal. The paper should lift from the visible print, stay upright at Fit and reveal controls without a second jump or flash. Check rotation while loading, interruption and first strokes with a finger and Pencil. With Reduce Motion or VoiceOver, expect direct opening and a Back action that names the source.
+4. Tap and drag between tabs in Light, Dark and Pastel, with Reduce Motion on and off. Inspect the iOS 26+ selection bubble, separate magnifier, instant page changes, small labels, 44-point minimum hit areas and bottom placement. Repeat in iPad Split View, compact landscape, large text and on the iOS 17–18 fallback.
+
 ## Quick Journal, landscape Studio and editor controls · 24 December 2026
 
 The revisions start at `c0b4aef2c0e5`. Swift 6.1.2 on Linux passed all 126 portable tests in Debug, Release and Address Sanitizer with leak detection off. The 49 artwork checksums matched. The scalar and vector brush check matched 3,200 strokes under Address Sanitizer and Undefined Behavior Sanitizer. The separate Linux controller harness described below passed 14 tests with display, GPU and UIKit stand-ins.
@@ -22,7 +41,7 @@ Run `bash Scripts/check-mac.sh` from this directory on a Mac. Use the Dapple sch
 
 ## Home, Library and personal Studio · 23 December 2026
 
-This change starts at `50c105b9e5a2`. The older sections below describe previous builds. The current app has Home, Library and Studio. There is no separate Search screen.
+This change starts at `50c105b9e5a2`. The older sections below describe previous builds. That build had Home, Library and Studio, with discovery on Home.
 
 Swift 6.1.2 on Linux passed 120 tests in both Debug and Release. All 49 artwork checksums matched. A separate sanitizer run compared 3,200 strokes across the five brushes. The Linux checks cover the Swift engine, atomic Studio files, local calendar calculations, color sampling, entitlement changes, legacy saves, responsive layout calculations and the Xcode source inventory. `bash Scripts/check-source.sh` checks the project, parses Swift, verifies artwork checksums, runs strict concurrency checks on the engine and runs Release tests. Use `swift test` for Debug and `bash Scripts/check-ink.sh` for the vector and scalar drawing comparison.
 

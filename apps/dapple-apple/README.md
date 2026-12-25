@@ -6,8 +6,9 @@ Gleam is an offline coloring book from Beyond Every Art. This native project inc
 
 1. Extract the entire ZIP into a new folder and open **Dapple.xcodeproj**.
 2. Select the **Dapple** scheme and an installed **iPhone 16e** or **iPad** Simulator running iOS or iPadOS 17 or later.
-3. Press **⌘R**. On Home, scroll past **Today & themes** to the grid and tap **Bakery Nap**. Draw, undo, redo and return with the back arrow. Quit and reopen to check **Continue**.
-4. Tap **Fill**. Only the floating brush should remain. Draw through the old toolbar position, tap the brush to restore controls, then tap **Fit**.
+3. Press **⌘R**. Tap the magnifying glass beside the dock, choose **Animals** and tap **Bakery Nap**. The print should expand from its tile and settle upright before the tools appear.
+4. Draw, undo and redo. Tap **Fill**. Only the floating brush should remain. Draw through the old toolbar position, tap the brush to restore controls, then tap **Fit**.
+5. Go back to Search. **Animals** should still be selected. Go back once more to Home. Quit and reopen to check **Continue**.
 
 Use Xcode 16.2 or later. Native Liquid Glass needs Xcode 26 or later and iOS or iPadOS 26 or later. Earlier combinations use a frosted material. Reduce Transparency or Increase Contrast selects solid surfaces. If the Metal compiler is missing, check Xcode → Settings → Components → Metal Toolchain.
 
@@ -28,10 +29,10 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 ## Home, Library and Studio
 
-The dock has three monochrome tabs. Tap a tab or slide across the pill and release. Only the selection moves. Reselecting a tab keeps your position. Opening a book, Journal, Settings or the editor hides the dock. The upper-right gear stays in place on the three main screens.
+The dock has three monochrome tabs and a separate Search button. Tap or slide between tabs. The content changes immediately as the selection moves. On iOS 26 and later, UIKit drives the selection bubble. Older systems have a SwiftUI fallback. The tab symbols and labels are smaller while the controls keep their full touch areas. Opening Search, a book, Journal, Settings or the editor hides the dock. The gear stays at the upper right.
 
-- **Home** has the free daily drawing, theme picker, optional bonus and discovery grid. Tap **Today** to open Color Journal. **Tap to color** opens the drawing linked to your latest entry for today, or the free daily page. If they differ, the daily page appears directly below. The daily drawing changes at local midnight. When it is your latest unfinished work, Home shows one **Continue** card and a link to Today’s journal. A redo-only save qualifies. A finished page, starter example or save awaiting recovery does not.
-- **Themes** jumps to Cozy, Animals or Places. Tap **Levels** to browse Easy, Medium and Hard. Tap **Themes** to go back. Each row remembers your choice. A narrow window with large text can use one column.
+- **Home** ends with the free daily drawing, theme picker and optional bonus. Tap **Today** to open Color Journal. **Tap to color** opens the drawing linked to your latest entry for today, or the free daily page. If they differ, the daily page appears directly below. The daily drawing changes at local midnight. When it is your latest unfinished work, Home shows one **Continue** card and a link to Today’s journal. A redo-only save qualifies. A finished page, starter example or save awaiting recovery does not.
+- **Search** opens the complete drawing grid from any tab. Browse immediately or tap the field to search by title, artist or subject. Choose All, Cozy, Animals or Places. Tap **Levels** for Easy, Medium and Hard, then **Themes** to return to the last subject. The Themes tile on Home opens the same grid at your chosen subject. Returning from a drawing keeps the query, filters and scroll position. Back takes you to the original tab.
 - **Library → Saved** keeps your existing favorites, including their order. Hold a page or tap its three dots to save or remove it. The sort menu includes an inline text filter. **Library → Projects** includes all personal work, even pages you haven’t saved to your collection. Browse **In progress**, **Finished** or **Collections**. Mark a page finished through its menu. Drawing on it again returns it to In progress.
 - **Studio** opens with Today’s mood and thoughts, a coloring shortcut and **Add Entry**. The shelf below it shows up to three books you’ve highlighted. Tap the covers to open **My Bookshelf**. There are no separate Journey, Gallery or Atelier tabs.
 
@@ -70,6 +71,7 @@ On a landscape iPad, the live book stays on the left while the cover options scr
 - Open the color swatch for palettes, **Recent** and **Mix color**. Drag around the wheel to change hue and toward the center to reduce saturation. Adjust brightness beside the wheel. With larger text, the mixer offers three labeled sliders. VoiceOver can also adjust saturation on the wheel.
 - A wheel drag previews the color live and saves the final choice on release. Starting a stroke, leaving the picker or backgrounding the app also commits the shade. With haptics on, a new brush or swatch gives selection feedback. Dragging the wheel stays quiet.
 - Tap or pull down the tray’s chevron to collapse it. Tap exposed paper to dismiss a tray without painting. Drag with Brushes, Adjust or Colors open to draw from your first touch. Undo and Redo stay in their own bubble while using tools.
+- A visible print expands to the editor’s Fit position as the document loads. If the source is no longer visible, the page opens near its final size. Reduce Motion and VoiceOver skip the zoom. Recovery takes priority over the transition.
 - Every drawing opens straight in Paper and Fixed modes. In Paper mode, pan, pinch and turn with two fingers. Select Move to drag with one. A remaining finger can pan after a pinch. Fixed locks the current position. **Fit** straightens and centers the page with room for the open tray so switching tools keeps the sheet still.
 - **Fill** straightens and enlarges the page to cover the window, crops the edges and hides all tools, including Undo and Redo. The diagonal arrows hide controls at the current zoom. Tap the floating brush or tap once with two fingers to reveal the tools. Fit restores the whole page. These actions preserve the drawing and its history.
 - Ink can extend under the controls. A stroke can start just above the toolbar. The editor asks iOS to hide system overlays. The system retains control of protected gestures and iPad multitasking.
@@ -86,6 +88,6 @@ A bounded undo cache keeps recent edits fast. Long documents can use a verified,
 
 ## Implementation and checks
 
-SwiftUI owns the gallery and controls. UIKit collects coalesced finger and Pencil samples. Swift and C compute stroke coverage and region clipping. MetalKit uploads changed paint tiles and composites the sheet, user pigment and immutable print. A software path uses the same paint data. Previews render away from the stroke path.
+SwiftUI lays out the gallery, controls and opening print. A system tab controller manages the dock on iOS 26 and later. UIKit collects coalesced finger and Pencil samples. Swift and C compute stroke coverage and region clipping. MetalKit uploads changed paint tiles and composites the sheet, user pigment and immutable print. A software path uses the same paint data. Previews render away from the stroke path.
 
 See [credits and provenance](CREDITS.md), the [earlier ten-reviewer report](REVIEW.md) and [verification record](VERIFY.md). Linux checks cover the engine, resources and project structure. Run **⌘U** in Xcode for the hosted and UI suites, or use `bash Scripts/check-mac.sh` to test both Simulator sizes. Apple compilation, visual behavior and real device performance still need verification.
