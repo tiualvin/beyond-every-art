@@ -6,6 +6,7 @@ struct PageImage: View {
     let shelf: Bookshelf
     let page: Artwork
     var wholePage = false
+    @Environment(\.printAnchor) private var anchor
     @State private var image: CGImage?
     @State private var loaded = ""
 
@@ -50,19 +51,21 @@ struct PageImage: View {
         return Image(decorative: image, scale: 1)
             .resizable().interpolation(.high)
             .frame(width: CGFloat(image.width) * scale, height: height)
+            .locatePrint(page, image: image, at: anchor)
             .offset(y: y)
     }
 }
 
-private struct PageActions: View {
+struct PageActions: View {
     let shelf: Bookshelf
     let page: Artwork
+    var origin: String? = nil
 
     var body: some View {
         let status = shelf.catalog[page]
         let favorite = shelf.kit.favorites.contains(page.id)
         Button {
-            shelf.open(page)
+            shelf.open(page, from: origin)
         } label: {
             Label(status.personal ? "Continue coloring" : "Start coloring", systemImage: "paintbrush")
         }
@@ -70,7 +73,7 @@ private struct PageActions: View {
             shelf.editKit { $0.toggleFavorite(page) }
         } label: {
             Label(
-                favorite ? "Remove from Favorites" : "Add to Favorites",
+                favorite ? "Remove from Library" : "Save to Library",
                 systemImage: favorite ? "heart.slash" : "heart")
         }
         .accessibilityIdentifier("favorite-" + page.id)
@@ -104,15 +107,16 @@ private struct PageActions: View {
     }
 }
 
-private struct PageOptions: View {
+struct PageOptions: View {
     let shelf: Bookshelf
     let page: Artwork
     var floating = true
     var placement = ""
+    var origin: String? = nil
 
     var body: some View {
         Menu {
-            Section(page.title) { PageActions(shelf: shelf, page: page) }
+            Section(page.title) { PageActions(shelf: shelf, page: page, origin: origin) }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .bold))
@@ -135,6 +139,7 @@ private struct PageButton<Content: View>: View {
     let page: Artwork
     var prefix = ""
     var placement = ""
+    var origin: String? = nil
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -142,15 +147,13 @@ private struct PageButton<Content: View>: View {
         let state =
             status.finished ? "Finished" : status.personal ? "Saved on this device" : page.difficulty.rawValue
         let action = status.needsReview ? "Review " : (status.personal ? "Continue " : "Start ")
-        Button {
-            shelf.open(page)
-        } label: {
+        DrawingLink(shelf: shelf, page: page, origin: origin) {
             content().contentShape(Rectangle())
         }
         // The whole gallery becomes inert during opening. Keep the painting
         // at full contrast behind the incoming editor.
         .buttonStyle(PressFeedback(pressedScale: 0.985, dimsWhenDisabled: false))
-        .contextMenu { PageActions(shelf: shelf, page: page) }
+        .contextMenu { PageActions(shelf: shelf, page: page, origin: origin) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(prefix + action + page.title)
         .accessibilityValue(state + ". " + page.artistCredit)
@@ -160,7 +163,7 @@ private struct PageButton<Content: View>: View {
     }
 }
 
-private struct GalleryPaper: View {
+struct GalleryPaper: View {
     let shelf: Bookshelf
     let page: Artwork
     var radius: CGFloat = 13
@@ -180,6 +183,7 @@ private struct ContinueCard: View {
     let shelf: Bookshelf
     let page: Artwork
     let layout: GalleryLayout
+    let sizes: GalleryPickSizes
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
 
@@ -196,7 +200,7 @@ private struct ContinueCard: View {
             ) {
                 row {
                     GalleryPaper(shelf: shelf, page: page, radius: 14, inset: 3)
-                        .frame(width: layout.resumeWidth, height: layout.resumeWidth * 1.17)
+                        .frame(width: sizes.resumeWidth, height: sizes.resumeHeight)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Continue")
                             .font(.system(layout.width < 320 ? .title2 : .title, design: .serif, weight: .bold))
@@ -209,7 +213,7 @@ private struct ContinueCard: View {
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.vertical, 11).padding(.leading, 11)
+                .padding([.vertical, .leading], GalleryPickSizes.coverInset)
             }
             PageOptions(shelf: shelf, page: page, floating: false, placement: "continue-")
         }
@@ -222,19 +226,22 @@ struct LibraryPicks: View {
     let shelf: Bookshelf
     let display: GalleryPresentation
     let layout: GalleryLayout
+    let sizes: GalleryPickSizes
     let chooseTheme: (PageFilter) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let page = display.featured {
-                ContinueCard(shelf: shelf, page: page, layout: layout)
-                    .padding(.top, 17)
+                ContinueCard(shelf: shelf, page: page, layout: layout, sizes: sizes)
+                    .padding(.top, GalleryPickSizes.top)
             }
             if let daily = display.daily {
                 Text("Today & themes")
                     .font(.system(.title2, design: .serif, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.top, 23).padding(.bottom, 12)
+                    .frame(minHeight: GalleryPickSizes.headingHeight)
+                    .padding(.top, GalleryPickSizes.headingTop)
+                    .padding(.bottom, GalleryPickSizes.headingBottom)
                 let rail =
                     layout.columns == 1
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
@@ -245,26 +252,38 @@ struct LibraryPicks: View {
                 }
             } else {
                 // Continue already leads to today's one document.
-                themes(compact: true).padding(.top, 18)
+                GalleryLink(value: GalleryDestination.journal) {
+                    HStack {
+                        Label("Today’s Color Journal", systemImage: "book")
+                            .font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.caption.bold())
+                    }
+                    .frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(PressFeedback())
+                .accessibilityIdentifier("home-journal")
+                .padding(.top, 14)
+                themes(compact: true).padding(.top, 10)
             }
             if display.bonus {
-                BonusPage(shelf: shelf).padding(.top, 18)
+                BonusPage(shelf: shelf).padding(.top, GalleryPickSizes.bonusTop)
             }
         }
     }
 
     private func today(_ page: Artwork) -> some View {
         ZStack(alignment: .bottomTrailing) {
-            PageButton(shelf: shelf, page: page, prefix: "Today’s free page. ", placement: "today-") {
-                VStack(alignment: .leading, spacing: 8) {
-                    GalleryPaper(shelf: shelf, page: page).frame(height: layout.railHeight)
+            GalleryLink(value: GalleryDestination.journal) {
+                VStack(alignment: .leading, spacing: GalleryPickSizes.captionGap) {
+                    GalleryPaper(shelf: shelf, page: page, inset: 2).frame(height: sizes.railHeight)
                     VStack(alignment: .leading, spacing: 2) {
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text("Today").font(.system(.title3, design: .serif, weight: .bold))
+                                Text("Today").font(.system(.title2, design: .serif, weight: .bold))
                                 Text("Free").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             }.fixedSize()
-                            Text("Today · Free").font(.headline)
+                            Text("Today · Free").font(.subheadline.weight(.semibold))
                         }
                         Text(page.title).font(.footnote).foregroundStyle(.secondary)
                         if shelf.catalog[page].needsReview {
@@ -272,11 +291,16 @@ struct LibraryPicks: View {
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: GalleryPickSizes.captionHeight, alignment: .leading)
                     .padding(.trailing, 44)
                 }
                 .multilineTextAlignment(.leading)
             }
+            .buttonStyle(PressFeedback(pressedScale: 0.985))
+            .contextMenu { PageActions(shelf: shelf, page: page) }
+            .accessibilityLabel("Today, Color Journal. Free page, " + page.title)
+            .accessibilityHint("Open today’s drawing and journal.")
+            .accessibilityIdentifier("today-" + page.id)
             PageOptions(shelf: shelf, page: page, floating: false, placement: "today-")
         }
         .frame(minWidth: 0, maxWidth: .infinity)
@@ -287,33 +311,29 @@ struct LibraryPicks: View {
         let group =
             compact
             ? AnyLayout(HStackLayout(spacing: 12))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: GalleryPickSizes.captionGap))
         return Menu {
-            ForEach(GalleryTab.library.filters, id: \.self) { filter in
+            ForEach(GalleryTab.home.filters, id: \.self) { filter in
                 Button {
                     chooseTheme(filter)
                 } label: {
-                    if shelf.selection.filter == filter {
-                        Label(filter.rawValue, systemImage: "checkmark")
-                    } else {
-                        Text(filter.rawValue)
-                    }
+                    Text(filter.rawValue)
                 }
                 .accessibilityIdentifier("theme-filter-" + filter.rawValue.lowercased())
             }
         } label: {
             group {
-                GalleryPaper(shelf: shelf, page: preview, radius: compact ? 9 : 13)
-                    .frame(width: compact ? 56 : nil, height: compact ? 66 : layout.railHeight)
+                GalleryPaper(shelf: shelf, page: preview, radius: compact ? 9 : 13, inset: compact ? 5 : 2)
+                    .frame(width: compact ? 56 : nil, height: compact ? 66 : sizes.railHeight)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text("Themes").font(.system(.title3, design: .serif, weight: .bold))
+                        Text("Themes").font(.system(.title2, design: .serif, weight: .bold))
                         Image(systemName: "chevron.forward").font(.caption.bold())
                     }
                     Text("Browse by subject").font(.footnote).foregroundStyle(.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: GalleryPickSizes.captionHeight, alignment: .leading)
             }
             .multilineTextAlignment(.leading)
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -330,25 +350,25 @@ struct GalleryCard: View {
     let shelf: Bookshelf
     let page: Artwork
     let height: CGFloat
+    let discovery: Bool
     @Environment(\.dappleTheme) private var theme
 
     var body: some View {
         let status = shelf.catalog[page]
-        let library = shelf.selection.tab == .library
-        ZStack(alignment: library ? .bottomTrailing : .topTrailing) {
-            PageButton(shelf: shelf, page: page) {
+        ZStack(alignment: discovery ? .bottomTrailing : .topTrailing) {
+            PageButton(shelf: shelf, page: page, origin: discovery ? "Search" : "Library") {
                 VStack(alignment: .leading, spacing: 7) {
-                    if library {
+                    if discovery {
                         GalleryPaper(shelf: shelf, page: page).frame(height: height)
                     } else {
-                        PageImage(shelf: shelf, page: page)
+                        PageImage(shelf: shelf, page: page, wholePage: true)
                             .frame(height: height)
                             .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.primary.opacity(0.08)))
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
-                        if library {
+                        if discovery {
                             Text(page.artistCredit).font(.caption).foregroundStyle(.secondary)
                         }
                         if status.needsReview {
@@ -357,22 +377,22 @@ struct GalleryCard: View {
                         } else if status.finished {
                             Label("Finished", systemImage: "checkmark.circle")
                                 .font(.caption).foregroundStyle(theme.accent)
-                        } else if !library {
+                        } else if !discovery {
                             Text(page.groupName).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: library ? 44 : nil, alignment: .leading)
-                    .padding(.leading, library ? 0 : 2)
-                    .padding(.trailing, library ? 44 : 2)
+                    .frame(maxWidth: .infinity, minHeight: discovery ? 44 : nil, alignment: .leading)
+                    .padding(.leading, discovery ? 0 : 2)
+                    .padding(.trailing, discovery ? 44 : 2)
                 }
             }
-            if library {
-                PageOptions(shelf: shelf, page: page, floating: false)
+            if discovery {
+                PageOptions(shelf: shelf, page: page, floating: false, origin: "Search")
             } else {
                 HStack(spacing: 0) {
-                    if shelf.selection.tab == .favorites {
+                    if shelf.selection.savedOnly {
                         Button {
                             shelf.editKit { $0.toggleFavorite(page) }
                         } label: {
@@ -384,7 +404,7 @@ struct GalleryCard: View {
                                 )
                                 .contentShape(Circle())
                         }
-                        .accessibilityLabel("Remove \(page.title) from Favorites")
+                        .accessibilityLabel("Remove \(page.title) from Library")
                         .accessibilityIdentifier("unpin-" + page.id)
                     }
                     Spacer(minLength: 0)
@@ -449,6 +469,7 @@ private struct BonusPage: View {
             }
         }
         .padding(.horizontal, 9).padding(.vertical, 8)
+        .frame(minHeight: GalleryPickSizes.bonusHeight)
         .contentShape(Rectangle())
     }
 }

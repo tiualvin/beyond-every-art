@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 #if canImport(UIKit)
     import UIKit
+    import SwiftUI
 #endif
 @testable import Dapple
 
@@ -21,7 +22,9 @@ final class BookshelfTests: XCTestCase {
     @MainActor
     private func settle(_ shelf: Bookshelf) async throws {
         for _ in 0..<1200 {
-            if !shelf.busy && !shelf.savingSettings && shelf.studio?.busy != true && shelf.studio?.closing != true {
+            if !shelf.busy && !shelf.collection.saving && !shelf.journal.saving && !shelf.savingSettings
+                && shelf.studio?.busy != true && shelf.studio?.closing != true
+            {
                 return
             }
             try await Task.sleep(for: .milliseconds(10))
@@ -83,6 +86,8 @@ final class BookshelfTests: XCTestCase {
         try await settle(cold)
         let sample = try XCTUnwrap(cold.studio)
         XCTAssertTrue(sample.starter)
+        sample.setStarter(false)
+        XCTAssertFalse(sample.changedMarks)
         XCTAssertFalse(sample.canUndo)
         XCTAssertTrue(sample.kit.insideLines)
         try await close(cold, editor: sample)
@@ -100,6 +105,66 @@ final class BookshelfTests: XCTestCase {
         XCTAssertFalse(cold.catalog[.gardenAnemones].finished)
         XCTAssertEqual(cold.catalog[.gardenAnemones].marks, 0)
         XCTAssertEqual(cold.catalog[.gardenAnemones].history, 1)
+    }
+
+    @MainActor
+    func testOpeningPrintCannotSwitchDocumentsBlockRecoveryOrSurviveAStaleCallback() async throws {
+        let shelf = launch()
+        let image = try OpenBook.load(.bakeryNap, from: storage, kit: shelf.kit).cover
+        let location = PrintLocation(
+            bounds: CGRect(x: 12, y: 162, width: 180, height: 216), window: CGSize(width: 414, height: 896))
+        let first = OpeningPrint(page: .bakeryNap, image: image, source: location)
+        shelf.open(.moonriseCove, preview: first)
+        XCTAssertNil(shelf.opening)
+        XCTAssertFalse(shelf.busy)
+        shelf.open(.bakeryNap, from: "Search", preview: first)
+        XCTAssertEqual(shelf.opening?.id, first.id)
+        shelf.open(.breadDay)
+        try await settle(shelf)
+        let editor = try XCTUnwrap(shelf.studio)
+        XCTAssertEqual(shelf.editorOrigin, "Search")
+        XCTAssertEqual(editor.artwork, .bakeryNap)
+        XCTAssertFalse(editor.canUndo)
+        shelf.finishOpening(UUID())
+        XCTAssertEqual(shelf.opening?.id, first.id)
+        shelf.finishOpening(first.id)
+        XCTAssertNil(shelf.opening)
+        try await close(shelf, editor: editor)
+
+        // Returning from a modal has no valid tile geometry. A completion
+        // from the previous lift must not remove this new, centered print.
+        shelf.open(.pondPals, from: "My Bookshelf")
+        try await settle(shelf)
+        let current = try XCTUnwrap(shelf.opening)
+        XCTAssertNil(current.source)
+        XCTAssertEqual(current.page, .pondPals)
+        shelf.finishOpening(first.id)
+        XCTAssertEqual(shelf.opening?.id, current.id)
+        try await close(shelf, editor: XCTUnwrap(shelf.studio))
+        XCTAssertNil(shelf.opening)
+    }
+
+    @MainActor
+    func testFailedOpenClearsThePrintAndReenablesBrowsing() async throws {
+        // A stale in-memory catalogue is insufficient. The real document
+        // must still be authorized by the local receipt on disk.
+        let old = GalleryCatalog(unlocked: [.moonriseCove])
+        let shelf = Bookshelf(storage: storage, catalog: old)
+        let image = try OpenBook.load(.bakeryNap, from: storage, kit: shelf.kit).cover
+        let print = OpeningPrint(page: .moonriseCove, image: image, source: nil)
+        shelf.open(.moonriseCove, from: "Search", preview: print)
+        XCTAssertEqual(shelf.opening?.id, print.id)
+        try await settle(shelf)
+        XCTAssertNil(shelf.opening)
+        XCTAssertNil(shelf.studio)
+        XCTAssertNotNil(shelf.problem)
+        XCTAssertFalse(shelf.busy)
+        shelf.problem = nil
+        shelf.open(.bakeryNap, from: "Search")
+        try await settle(shelf)
+        let editor = try XCTUnwrap(shelf.studio)
+        XCTAssertEqual(editor.artwork, .bakeryNap)
+        try await close(shelf, editor: editor)
     }
 
     @MainActor
@@ -152,11 +217,14 @@ final class BookshelfTests: XCTestCase {
         let shelf = launch()
         shelf.change(.breadDay, .starter(false))
         try await settle(shelf)
+        let image = try OpenBook.load(.breadDay, from: storage, kit: shelf.kit).cover
+        let preview = OpeningPrint(page: .breadDay, image: image, source: nil)
         let damaged = root.appendingPathComponent("bread-day/page.json")
         let bytes = Data("interrupted".utf8)
         try bytes.write(to: damaged, options: .atomic)
-        shelf.open(.breadDay)
+        shelf.open(.breadDay, preview: preview)
         try await settle(shelf)
+        XCTAssertNil(shelf.opening, "A stale preview must never cover recovery actions")
         XCTAssertNotNil(shelf.studio?.recovery)
         XCTAssertFalse(shelf.studio?.editing ?? true)
         shelf.cancelRecovery()
@@ -193,26 +261,224 @@ final class BookshelfTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("bakery-nap").path))
     }
 
+    @MainActor
+    func testDraftSaveAndDiscardWaitForInFlightAutosave() async throws {
+        let files = CreativeFiles(root: root)
+        let journal = PersonalStore(files.journal, initial: ColorJournal())
+        await journal.load()
+        var value = JournalDraft()
+        value.value.thoughts = "First draft"
+        let draft = value
+        let first = Task {
+            await journal.change { state in
+                Thread.sleep(forTimeInterval: 0.04)
+                try state.keep(draft)
+            }
+        }
+        for _ in 0..<100 where !journal.saving { await Task.yield() }
+        XCTAssertTrue(journal.saving)
+        let canceled = await journal.change { $0.discard(id: draft.id) }
+        let written = await first.value
+        XCTAssertTrue(written && canceled)
+        XCTAssertFalse(journal.saving)
+        XCTAssertEqual(try files.journal.load().value.drafts, [])
+        let writingAgain = Task {
+            await journal.change { state in
+                Thread.sleep(forTimeInterval: 0.04)
+                try state.keep(draft)
+            }
+        }
+        for _ in 0..<100 where !journal.saving { await Task.yield() }
+        XCTAssertTrue(journal.saving)
+        value.value.thoughts = "Final"
+        let final = value
+        let saved = await journal.change { try $0.save(final) }
+        let autosaved = await writingAgain.value
+        XCTAssertTrue(autosaved && saved)
+        let reopened = try files.journal.load().value
+        XCTAssertEqual(reopened.entries, [final.value])
+        XCTAssertTrue(reopened.drafts.isEmpty)
+    }
+
+    @MainActor
+    func testJournalAndBookUseOneDrawingWithProtectedNotesAcrossLaunch() async throws {
+        let shelf = launch()
+        await shelf.collection.load()
+        await shelf.journal.load()
+        let book = ArtBook(title: "Slow mornings", pages: [Artwork.gardenAnemones.id])
+        let palette = PersonalPalette(title: "Rose", colors: [0xE65467, 0xC04455])
+        let free = CreativeAccess()
+        let created = await shelf.collection.change {
+            try $0.save(book, replacing: nil, access: free)
+            try $0.highlight(book.id, enabled: true)
+            try $0.save(palette, replacing: nil, access: free)
+        }
+        XCTAssertTrue(created)
+        var draft = JournalDraft()
+        draft.value.pageID = Artwork.gardenAnemones.id
+        draft.value.mood = "Curious"
+        draft.value.thoughts = "Private test fixture"
+        let copy = draft
+        let savedDraft = await shelf.journal.change { try $0.keep(copy) }
+        XCTAssertTrue(savedDraft)
+        shelf.composing = copy
+        shelf.open(.gardenAnemones, from: "Journal entry")
+        try await settle(shelf)
+        let editor = try XCTUnwrap(shelf.studio)
+        XCTAssertEqual(shelf.editorOrigin, "Journal entry")
+        XCTAssertEqual(editor.personalPalettes, [palette])
+        editor.editKit { $0.color = palette.colors[0] }
+        XCTAssertTrue(editor.painting.begin(at: Sample(150, 80), kit: editor.kit))
+        editor.committed(try XCTUnwrap(editor.painting.end()))
+        try await close(shelf, editor: editor)
+        XCTAssertEqual(shelf.composing, copy)
+        XCTAssertEqual(shelf.collection.value.activity.first?.pages, [Artwork.gardenAnemones.id])
+        let saved = await shelf.journal.change { try $0.save(copy) }
+        XCTAssertTrue(saved)
+        shelf.composing = nil
+        let files = CreativeFiles(root: root)
+        let shelfData = try Data(contentsOf: files.shelf.url)
+        XCTAssertNil(shelfData.range(of: Data(copy.value.thoughts.utf8)))
+        #if os(iOS)
+            let folder = files.journal.url.deletingLastPathComponent()
+            let values = try folder.resourceValues(forKeys: [.isExcludedFromBackupKey])
+            XCTAssertEqual(values.isExcludedFromBackup, true)
+            #if !targetEnvironment(simulator)
+                let attributes = try FileManager.default.attributesOfItem(atPath: files.journal.url.path)
+                XCTAssertEqual(attributes[.protectionKey] as? FileProtectionType, .complete)
+            #endif
+        #endif
+
+        let cold = launch()
+        await cold.collection.load()
+        await cold.journal.load()
+        XCTAssertEqual(cold.collection.value.featured, [book])
+        XCTAssertEqual(cold.journal.value.entries, [copy.value])
+        let removed = await cold.collection.change { try $0.remove(book) }
+        let deleted = await cold.journal.change { try $0.delete(copy.value) }
+        XCTAssertTrue(removed && deleted)
+        XCTAssertEqual(cold.catalog.feature, .gardenAnemones)
+        // Open immediately on relaunch, before a gallery task loads the shelf.
+        let immediate = launch()
+        immediate.open(.gardenAnemones, from: "Library")
+        try await settle(immediate)
+        let resumed = try XCTUnwrap(immediate.studio)
+        XCTAssertTrue(resumed.canUndo)
+        XCTAssertEqual(resumed.personalPalettes, [palette])
+        XCTAssertEqual(resumed.kit.color, palette.colors.first)
+        try await close(immediate, editor: resumed)
+    }
+
     #if canImport(UIKit)
         @MainActor
-        func testGalleryDockUsesTemplateSymbolsForBothStatesAndLargeContent() throws {
+        func testPortfolioExportRequiresPreviewAndKeepsPageCount() async throws {
+            #if DEBUG
+                let shelf = launch()
+                let book = ArtBook(title: "Morning", pages: [Artwork.bakeryNap.id, Artwork.windowSeat.id])
+                let free = await PortfolioRenderer.make(shelf: shelf, item: .book(book))
+                XCTAssertNil(free)
+                shelf.previewPremium = true
+                let data = await PortfolioRenderer.make(shelf: shelf, item: .book(book))
+                let bytes = try XCTUnwrap(data?.data)
+                let provider = try XCTUnwrap(CGDataProvider(data: bytes as CFData))
+                let pdf = try XCTUnwrap(CGPDFDocument(provider))
+                XCTAssertEqual(pdf.numberOfPages, 3)
+                let missing = ArtBook(title: "Missing", pages: [Artwork.moonriseCove.id])
+                let denied = await PortfolioRenderer.make(shelf: shelf, item: .book(missing))
+                XCTAssertNil(denied)
+            #endif
+        }
+
+        @MainActor
+        func testGalleryDockHasDistinctMonochromeSymbolsForBothStates() throws {
             var symbols = Set<String>()
-            for (index, tab) in GalleryTab.allCases.enumerated() {
-                let item = tab.makeDockItem(tag: index)
-                XCTAssertEqual(item.tag, index)
-                XCTAssertEqual(item.title, tab.rawValue)
-                XCTAssertEqual(item.accessibilityIdentifier, "tab-" + tab.rawValue.lowercased())
+            for tab in GalleryTab.allCases {
                 for selected in [false, true] {
                     let name = tab.dockSymbol(selected: selected)
                     XCTAssertTrue(symbols.insert(name).inserted, "Reused dock symbol \(name)")
-                    XCTAssertNotNil(UIImage(systemName: name), "Unavailable dock symbol \(name)")
-                }
-                for image in [item.image, item.selectedImage, item.largeContentSizeImage] {
-                    let icon = try XCTUnwrap(image, tab.rawValue)
-                    XCTAssertTrue(icon.isSymbolImage, tab.rawValue)
-                    XCTAssertEqual(icon.renderingMode, .alwaysTemplate, tab.rawValue)
+                    let icon = try XCTUnwrap(UIImage(systemName: name), name)
+                    XCTAssertTrue(icon.isSymbolImage, name)
+                    XCTAssertEqual(name.hasSuffix(".fill"), selected)
+                    #if compiler(>=6.2)
+                        if #available(iOS 26, *) {
+                            let small = try XCTUnwrap(SystemGallery.icon(tab, selected: selected))
+                            XCTAssertEqual(small.renderingMode, .alwaysTemplate)
+                            XCTAssertLessThan(small.size.height, 25)
+                        }
+                    #endif
                 }
             }
+        }
+
+        @MainActor
+        func testPrintOriginFollowsHostScrollingAndDetachment() async throws {
+            let scene = try XCTUnwrap(
+                UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            let parent = UIViewController()
+            window.rootViewController = parent
+            window.isHidden = false
+            defer {
+                window.isHidden = true
+                window.rootViewController = nil
+            }
+            let scroll = UIScrollView(frame: CGRect(x: 14, y: 65, width: 240, height: 240))
+            scroll.contentInsetAdjustmentBehavior = .never
+            scroll.contentSize = CGSize(width: 240, height: 720)
+            parent.view.addSubview(scroll)
+            let anchor = PrintAnchor()
+            let image = try OpenBook.load(.bakeryNap, from: storage, kit: BrushKit()).cover
+            let host = UIHostingController(
+                rootView: Color.white.frame(width: 122, height: 146)
+                    .locatePrint(.bakeryNap, image: image, at: anchor))
+            parent.addChild(host)
+            host.view.frame = CGRect(x: 22, y: 64, width: 122, height: 146)
+            scroll.addSubview(host.view)
+            host.didMove(toParent: parent)
+            window.layoutIfNeeded()
+            host.view.layoutIfNeeded()
+            await Task.yield()
+            let start = try XCTUnwrap(anchor.snapshot(for: .bakeryNap)?.source)
+            let target = host.view.convert(host.view.bounds, to: window)
+            XCTAssertEqual(start.bounds.midX, target.midX, accuracy: 1)
+            XCTAssertEqual(start.bounds.midY, target.midY, accuracy: 1)
+            XCTAssertEqual(start.bounds.width, 122, accuracy: 1)
+            XCTAssertEqual(start.bounds.height, 146, accuracy: 1)
+            XCTAssertNil(anchor.snapshot(for: .breadDay))
+            scroll.setContentOffset(CGPoint(x: 0, y: 52), animated: false)
+            let moved = try XCTUnwrap(anchor.snapshot(for: .bakeryNap)?.source)
+            XCTAssertEqual(start.bounds.minY - moved.bounds.minY, 52, accuracy: 1)
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+            XCTAssertNil(anchor.snapshot(for: .bakeryNap))
+        }
+
+        @MainActor
+        func testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve() {
+            #if compiler(>=6.2)
+                if #available(iOS 26, *) {
+                    let shelf = launch()
+                    let routes = GalleryRouter()
+                    let delegate = SystemGallery.Coordinator(shelf: shelf, routes: routes)
+                    let controller = UITabBarController()
+                    let library = UITab(title: "Library", image: nil, identifier: GalleryTab.library.id)
+                    let search = UISearchTab(viewControllerProvider: nil)
+                    XCTAssertTrue(delegate.tabBarController(controller, shouldSelectTab: library))
+                    delegate.tabBarController(controller, didSelectTab: library, previousTab: nil)
+                    shelf.selection.selectProjects()
+                    let before = shelf.selection
+                    XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
+                    XCTAssertEqual(routes.path.count, 1)
+                    XCTAssertEqual(shelf.selection, before)
+                    XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
+                    XCTAssertEqual(routes.path.count, 1)
+                    let animator = delegate.tabBarController(
+                        controller, animationControllerForTransitionFrom: UIViewController(), to: UIViewController()
+                    )
+                    XCTAssertEqual(animator?.transitionDuration(using: nil), 0)
+                }
+            #endif
         }
 
         func testAllBundledImagesAndGalleryThumbnailsDecode() async throws {

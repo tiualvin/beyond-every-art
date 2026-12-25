@@ -4,6 +4,68 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Search, tab selection and opening artwork · 25 December 2026
+
+This revision starts at `17d7b804e5ed`. The grid, subject picker and level filters now live in **Search** beside the dock. Earlier entries below describe their original builds.
+
+Swift 6.1.2 on Linux passed 130 portable tests in Debug, Release and Address Sanitizer with leak detection disabled. All 49 artwork checksums matched. The scalar and vector ink test matched 3,200 strokes under Address Sanitizer and Undefined Behavior Sanitizer. The project inventory and Swift syntax checks passed, including a separate parse of the iOS 26 paths. The Linux controller harness with UIKit, display and GPU substitutes passed 16 tests, including recovery, access failure, duplicate opens and stale transition callbacks.
+
+With generated files from the previous build, all 13 authorized drawings were searchable by title and replayed with identical pixel checksums. Seven included redo-only history. The fixture retained three pins, both simulated unlocks and tool settings. Both builds read the same journal, book cover, highlight, exhibition and palette files. No user documents were involved.
+
+The opening tests map both columns to Fit for every drawing at two text sizes across six phone, tablet and split-window sizes. Additional cases cover invalid, partly visible, offscreen and pre-rotation frames. A separate sweep exercised 92,664 fallback dock and header configurations, including 555,984 tab centers in both layout directions. These are geometry calculations. UIKit determines the actual tab sizes and motion on iOS 26 and later.
+
+### Mac and device checks still needed
+
+From this directory on a Mac, run `bash Scripts/check-mac.sh` with iPhone and iPad Simulators installed. To check one destination, use the **Dapple** scheme and **⌘U**. The script also checks a legacy phone when installed.
+
+1. Launch Home. Verify the last content is the optional bonus when offered. Scroll to confirm there is no grid. Open **Themes → Animals** and return. Visit **Library → Projects**, then Search. Verify the original section is still selected after going back. Library should have no drawing total.
+2. In Search, try **Animals**, **Levels → Hard**, **Themes**, then type “bear”. Open Bread Day, draw and close. The query, filter and location should survive. Clear the text and try both columns after scrolling. Test with the keyboard visible, a locked bonus, a long save and a damaged save.
+3. Check a page from Search, Library, Continue, a highlighted book and the Journal. The paper should lift from the visible print, stay upright at Fit and reveal controls without a second jump or flash. Check rotation while loading, interruption and first strokes with a finger and Pencil. With Reduce Motion or VoiceOver, expect direct opening and a Back action that names the source.
+4. Tap and drag between tabs in Light, Dark and Pastel, with Reduce Motion on and off. Inspect the iOS 26+ selection bubble, separate magnifier, instant page changes, small labels, 44-point minimum hit areas and bottom placement. Repeat in iPad Split View, compact landscape, large text and on the iOS 17–18 fallback.
+
+## Quick Journal, landscape Studio and editor controls · 24 December 2026
+
+The revisions start at `c0b4aef2c0e5`. Swift 6.1.2 on Linux passed all 126 portable tests in Debug, Release and Address Sanitizer with leak detection off. The 49 artwork checksums matched. The scalar and vector brush check matched 3,200 strokes under Address Sanitizer and Undefined Behavior Sanitizer. The separate Linux controller harness described below passed 14 tests with display, GPU and UIKit stand-ins.
+
+A two-way file check used generated data. This revision opened a personalized cover, highlight, exhibition, palette, saved reflection and pending edit from the preceding commit. The earlier engine read them again after discarding the edit and saving a color-only entry. A separate fixture replayed all 13 earlier drawings with matching pixel checksums, including seven redo-only histories. No user documents were used.
+
+The layout sweep checked 92,664 dock and header configurations and 123,552 shelf cases. For a 1194 × 834 window with 664 points available inside Studio, the computed art and book widths are 175 and 187 points. For a 1194 × 734 designer workspace, the cover fits at 508.32 × 706 points next to a 358-point inspector. These calculations do not measure rendered SwiftUI views.
+
+### Mac and device checks still needed
+
+Run `bash Scripts/check-mac.sh` from this directory on a Mac. Use the Dapple scheme for individual checks.
+
+1. **Studio → Add Entry**. Save a mood without art or writing. Keep a color-only draft and relaunch. Attach and remove artwork, draw, return, add a reflection and save. Cancel an edit and check the original in Entries, Calendar and Look back. Check the app switcher hides private notes.
+2. **Studio → My Bookshelf → book → cover**. In landscape, try a highlighted book and change the cover print using the inspector. Verify the live jacket stays visible while the panel scrolls. Rotate, resize in Split View and test accessibility text sizes. Check the preview entitlement and cancel without changing the saved book.
+3. **Home → Bakery Nap**. Hold Brush, switch previews, then tap the down arrow. Repeat by pulling the arrow down at least 24 points. Check Adjust, Move and Colors, a continuous first stroke with the tray open, Undo/Redo, Fill and Fit. Verify wheel and slider drags keep their trays open. Repeat with Reduce Motion, Increase Contrast, VoiceOver and Pencil on supported hardware. Check that only the dock indicator moves when changing tabs.
+
+## Home, Library and personal Studio · 23 December 2026
+
+This change starts at `50c105b9e5a2`. The older sections below describe previous builds. That build had Home, Library and Studio, with discovery on Home.
+
+Swift 6.1.2 on Linux passed 120 tests in both Debug and Release. All 49 artwork checksums matched. A separate sanitizer run compared 3,200 strokes across the five brushes. The Linux checks cover the Swift engine, atomic Studio files, local calendar calculations, color sampling, entitlement changes, legacy saves, responsive layout calculations and the Xcode source inventory. `bash Scripts/check-source.sh` checks the project, parses Swift, verifies artwork checksums, runs strict concurrency checks on the engine and runs Release tests. Use `swift test` for Debug and `bash Scripts/check-ink.sh` for the vector and scalar drawing comparison.
+
+A separate Linux harness passed 14 controller tests. It exercised the actual `Bookshelf`, `PersonalStore` and `Studio` controllers with the bundled guides. It substituted a blank print and stand-ins for UIKit, the image display and GPU. It covered opening from a private draft, saving, returning, cold reopening, removing the containing book and entry without erasing marks, and ordering draft autosave before explicit discard or save. The harness was kept outside the app. Its results do not validate Apple frameworks.
+
+### First Mac pass
+
+Run `bash Scripts/check-mac.sh` here with iPhone and iPad Simulators installed. It builds the Release Simulator app and runs the Dapple scheme in Debug with disposable test directories. The UI tests save screenshots in the result bundles. To check one device, open **Dapple.xcodeproj**, select **Dapple** and that Simulator, and press **⌘U**.
+
+1. On a compact iPhone and a landscape iPad, verify the single three-tab dock, instant content switches, the fixed gear and the bottom of the scroll view. Repeat with large text, VoiceOver, Reduce Motion and increased contrast. Check Light, Dark and Pastel.
+2. Save and remove a favorite. A drawing with personal history must remain in Library → Projects. Change a filter, draw, close, undo to zero, close, relaunch and check Redo.
+3. Open Today, add an entry, choose colors, attach a drawing and color it. Return to the draft, add a reflection, save, edit and delete. Also save a mood alone and reopen a color-only draft after a cold launch. Verify that suggested artwork stays unlinked until chosen. Check Calendar, Look back, the app switcher privacy mask, and the original drawing after deletion. The Simulator checks the backup exclusion. The file protection assertion runs only on physical hardware. Use a locked device with a passcode to verify it.
+4. Create a book, reorder its pages, try a custom cover, restore a standard cover and save. Highlight it. Rotate while reading. Turn on the Debug Premium preview, save a third book and a custom exhibition, then turn it off. Open the existing content and verify that editing a title or removing a book still works.
+5. Reuse a saved palette in the editor and try sampling completed artwork. Check exported PDF page order and colors, and the year print without reflection text. The test preview must never start checkout or deliver a live ad.
+6. On hardware check finger and Pencil drawing, haptics, tray transitions, clipping, Fill, Fit, zoom and history in a Release-style run. Use Instruments for touch-to-ink and hitches. The earlier UIKit color warning has no confirmed cause.
+
+## Library and dock spacing · 23 December 2026
+
+The phone screenshot showed labels and symbols colliding inside the tab bar and filters visible behind it. iPhone and iPad now use the same SwiftUI controls. The scrolling region ends above the dock. A returning Library uses available height for the cover and two preview tiles.
+
+Swift 6.1.2 on Linux passed 108 tests in Debug and Release. At 414 × 896 points with 48 and 34 point safe areas, the layout model gives each tab a 99⅓ × 56 point target and leaves 24 points between the bonus row and the dock. These are calculated measurements. The screen render uses simulated system controls.
+
+On a Mac, run **DappleUITests/testReturningLibraryFillsSpaceAboveTheDock** in the Dapple scheme. It saves a Window Seat stroke in a temporary book, relaunches, measures the returning layout and slides to Studio. Run **testGalleryDockSelectionAndReselection** and **testLargestTextDockAndFreshStudio** for light, dark, large text and rotation checks. Check label separation and VoiceOver on a phone as well.
+
 ## Centered iPad controls · 22 December 2026
 
 The two control rows use the safe area's midpoint when the window has at least 540 × 480 points available. The four header groups have equal gaps. Each bottom action gets the same width, from 80 to 100 points. A 28-point gap separates the tools and history. Only the single Show Tools button stays in the corner during focus. The fitted page stays clear of both rows and the largest applicable menu, so tall pages can appear smaller in landscape than in the former side-column layout.

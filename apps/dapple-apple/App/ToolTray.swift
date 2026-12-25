@@ -12,7 +12,7 @@ struct ToolTray<QuickTools: View>: View {
     @State private var colorMode = ColorMode.palette
     @Namespace private var selection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .caption) private var itemWidth: CGFloat = 62
 
     private var kit: BrushKit { studio.kit }
@@ -52,6 +52,7 @@ struct ToolTray<QuickTools: View>: View {
         .frame(width: layout.frame.width, height: layout.frame.height)
         .animation(reduceMotion ? nil : GleamMotion.disclosure, value: tray)
         .onChange(of: tray) { _, next in
+            if case .personal = colorMode { return }
             if next != .color { colorMode = .palette }
         }
     }
@@ -231,22 +232,33 @@ struct ToolTray<QuickTools: View>: View {
                 )
                 .accessibilityFocused(focus, equals: .palette)
             }
-            Button(action: studio.dismissTray) {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(Color.desk(scheme))
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.primary))
-                    .frame(width: 46, height: 48)
-                    .contentShape(Rectangle())
-            }
-            .keyboardShortcut(.escape, modifiers: [])
-            .accessibilityLabel("Close")
-            .accessibilityIdentifier("close-tray")
+            collapse(tray)
         }
         .padding(.horizontal, 5)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+    }
+
+    private func collapse(_ tray: Tray) -> some View {
+        Button(action: studio.dismissTray) {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: 36, height: 36)
+                .background(.primary.opacity(contrast == .increased ? 0.18 : 0.09), in: Circle())
+                .frame(width: layout.collapseWidth, height: layout.quickTools.height)
+                .contentShape(Rectangle())
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12, coordinateSpace: .global)
+                .onEnded { value in
+                    guard studio.tools.tray == tray, Tray.isDownwardPull(value.translation) else { return }
+                    studio.dismissTray()
+                }
+        )
+        .keyboardShortcut(.escape, modifiers: [])
+        .accessibilityLabel(tray.collapseLabel)
+        .accessibilityHint("Tap or pull down to return to the tools.")
+        .accessibilityIdentifier("close-tray")
     }
 
     private func footerAction(_ name: String, icon: String, action: @escaping () -> Void) -> some View {

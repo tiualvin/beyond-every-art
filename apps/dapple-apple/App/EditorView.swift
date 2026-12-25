@@ -8,10 +8,9 @@ typealias EditorFocusBinding = AccessibilityFocusState<EditorFocus?>.Binding
 
 struct EditorView: View {
     let studio: Studio
-    let origin: GalleryTab
+    let origin: String
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.layoutDirection) private var direction
-    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var focus: EditorFocus?
     @State private var tipVisible = true
@@ -20,21 +19,8 @@ struct EditorView: View {
     private var motion: Animation? { reduceMotion ? nil : GleamMotion.selection }
 
     var body: some View {
-        // Read the safe insets before extending the drawing plane underneath
-        // them. Both geometry readers describe the current window, even in
-        // Split View. All transforms and touch coordinates use the inner one.
-        GeometryReader { safe in
-            let edges = safe.safeAreaInsets
-            let insets = EditorLayout.Insets(
-                top: edges.top, left: direction == .leftToRight ? edges.leading : edges.trailing,
-                bottom: edges.bottom, right: direction == .leftToRight ? edges.trailing : edges.leading)
-            GeometryReader { window in
-                editor(
-                    EditorLayout(
-                        size: window.size, insets: insets, largeText: type >= .xxLarge,
-                        paper: studio.artwork.paper))
-            }
-            .ignoresSafeArea(.container, edges: .all)
+        EditorGeometry(page: studio.artwork) { layout in
+            editor(layout)
         }
     }
 
@@ -139,7 +125,7 @@ struct EditorView: View {
     @ViewBuilder
     private func header(_ layout: EditorLayout) -> some View {
         Button(action: studio.close) {
-            Label("Back to \(origin.rawValue)", systemImage: "chevron.left")
+            Label("Back to \(origin)", systemImage: "chevron.left")
                 .labelStyle(.iconOnly)
                 .font(.system(size: 21, weight: .semibold))
                 .frame(width: 48, height: 48).contentShape(Circle())
@@ -185,7 +171,8 @@ struct EditorView: View {
         Button(action: studio.hideTools) {
             Label("Hide tools", systemImage: "arrow.up.left.and.arrow.down.right")
                 .labelStyle(.iconOnly)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(Color.primary.opacity(contrast == .increased ? 1 : 0.78))
                 .frame(width: 48, height: 48).contentShape(Circle())
         }
         .controlSurface(Circle(), interactive: true)
@@ -201,12 +188,18 @@ struct EditorView: View {
             if !active { studio.toggleLock() }
         } label: {
             Image(systemName: locked ? "lock" : "doc")
-                .font(.system(size: 20, weight: .medium))
+                .symbolVariant(active ? .fill : .none)
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(Color.primary.opacity(active || contrast == .increased ? 1 : 0.72))
                 .frame(width: width, height: 48)
                 .background {
                     if active {
-                        Capsule().fill(Color.primary.opacity(0.13))
-                            .overlay(Capsule().stroke(Color.primary.opacity(0.64), lineWidth: 1.3))
+                        Capsule().fill(Color.primary.opacity(0.12))
+                            .overlay {
+                                if contrast == .increased {
+                                    Capsule().strokeBorder(.primary, lineWidth: 1.5)
+                                }
+                            }
                             .matchedGeometryEffect(id: "paper", in: selection)
                             .padding(4)
                             .transition(.identity)
@@ -274,6 +267,7 @@ private struct QuickButton: View {
     let selection: Namespace.ID
     @Environment(\.colorScheme) private var scheme
 
+    @Environment(\.colorSchemeContrast) private var contrast
     private var chosen: Bool { studio.tools.selected == tool }
     private var icon: String {
         switch tool {
@@ -289,12 +283,12 @@ private struct QuickButton: View {
         } label: {
             HStack(spacing: 2) {
                 Image(systemName: icon)
-                    .font(.system(size: 24, weight: .medium))
+                    .font(.system(size: 24, weight: chosen ? .medium : .regular))
                 if chosen && tool != .erase {
                     Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold))
                 }
             }
-            .foregroundStyle(chosen ? Color.desk(scheme) : Color.primary)
+            .foregroundStyle(chosen ? Color.desk(scheme) : Color.primary.opacity(contrast == .increased ? 1 : 0.8))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
                 if chosen {

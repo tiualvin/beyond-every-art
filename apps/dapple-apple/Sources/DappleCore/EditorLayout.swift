@@ -129,6 +129,10 @@ struct EditorLayout: Equatable {
             && panelBottom - header.maxY >= Self.brushListHeight + 12
     }
 
+    // Give the chevron a whole tool slot without taking space from the
+    // palette menu on a phone. Use the entire height as its touch region.
+    var collapseWidth: CGFloat { min(80, max(48, quickTools.width / 4)) }
+
     /// Use these actual panel bounds for both SwiftUI and input rejection.
     /// The larger fit reservation never changes when a menu opens or closes.
     func panel(for choice: Tray) -> CGRect {
