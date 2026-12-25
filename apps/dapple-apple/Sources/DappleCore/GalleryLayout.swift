@@ -7,6 +7,7 @@ struct GalleryLayout {
     static let headerHeight: CGFloat = 46
     static let gap: CGFloat = 12
     static let dockInset: CGFloat = 4
+    static let dockGap: CGFloat = 10
     static let dockTop: CGFloat = 12
     let headerWidth: CGFloat
     let width: CGFloat
@@ -17,7 +18,7 @@ struct GalleryLayout {
     private let canFitPicks: Bool
     let dockWidth: CGFloat
     let dockHeight: CGFloat
-    var tabBarWidth: CGFloat { dockWidth }
+    var tabBarWidth: CGFloat { dockWidth - dockHeight - Self.dockGap }
     var tabWidth: CGFloat { (tabBarWidth - 2 * Self.dockInset) / CGFloat(GalleryTab.allCases.count) }
     var tabHeight: CGFloat { dockHeight - 2 * Self.dockInset }
     let dockBottom: CGFloat
@@ -40,7 +41,7 @@ struct GalleryLayout {
             columns = home ? 2 : width >= 700 ? 4 : width >= 540 ? 3 : 2
         }
         let tile = (width - CGFloat(columns - 1) * Self.gap) / CGFloat(columns)
-        let ratio: CGFloat = home ? 1.25 : tab == .home ? 1.22 : 1.17
+        let ratio: CGFloat = home ? 1.25 : 1.17
         tileHeight = max(112, min(440, tile * ratio))
         resumeWidth = min(130, floor(width / 3))
         let shallow = viewport.height < 420
@@ -50,7 +51,7 @@ struct GalleryLayout {
         // Use one inset for the tab pill. Do not add a second home-indicator
         // inset to a floating bar already laid out from the bottom edge.
         dockHeight = shallow ? 52 : 64
-        let minimum = CGFloat(GalleryTab.allCases.count) * 44 + 2 * Self.dockInset
+        let minimum = CGFloat(GalleryTab.allCases.count) * 44 + 2 * Self.dockInset + Self.dockGap + dockHeight
         // Rotation can transiently propose zero width. Keep every slot finite
         // and positive, even before the window has its final bounds.
         dockWidth = min(424, max(minimum, viewport.width - 32))
@@ -66,7 +67,7 @@ struct GalleryLayout {
     }
 
     /// Spend surplus height on the two previews. Never stretch a partial
-    /// selection or reserve an empty landing screen ahead of the filters.
+    /// selection or leave a large gap above the dock on a returning visit.
     func picks(availableHeight: CGFloat, complete: Bool) -> GalleryPickSizes {
         let natural = GalleryPickSizes(resumeWidth: resumeWidth, railHeight: railHeight)
         guard complete, canFitPicks else { return natural }
@@ -117,9 +118,8 @@ struct GalleryPickSizes {
     }
 }
 
-/// Curated items stay above the filters while browsing. An explicit subject,
-/// level or search must include *all* matching pages, even today's drawing.
-/// The default Home screen gives each available drawing exactly one place.
+/// Only the landing page has picks. Search includes every accessible result,
+/// even when the query is empty and the same page is featured on Home.
 struct GalleryPresentation {
     let featured: Artwork?
     let daily: Artwork?
@@ -130,20 +130,14 @@ struct GalleryPresentation {
     init(
         _ selection: GallerySelection, catalog: GalleryCatalog, today: Artwork, offersTestAds: Bool
     ) {
-        let pages = selection.pages(from: catalog)
+        let landing = selection.isHome
+        let pages = landing ? [] : selection.pages(from: catalog)
         count = pages.count
-        let landing = selection.tab == .home && !selection.hasQuery
+        sections = selection.sections(pages)
         let cover = landing ? catalog.feature : nil
-        let currentDay = landing && today != cover ? today : nil
-        let offersBonus = landing && cover != .moonriseCove && (offersTestAds || catalog.permits(.moonriseCove))
         featured = cover
-        daily = currentDay
-        bonus = offersBonus
-        let omitCurated = landing && selection.isHome
-        sections = selection.sections(
-            pages.filter {
-                !omitCurated || ($0 != cover && $0 != currentDay && !(offersBonus && $0.isBonus))
-            })
+        daily = landing && today != cover ? today : nil
+        bonus = landing && cover != .moonriseCove && (offersTestAds || catalog.permits(.moonriseCove))
     }
 }
 

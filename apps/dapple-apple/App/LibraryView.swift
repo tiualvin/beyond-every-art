@@ -1,14 +1,26 @@
+import Observation
 import SwiftUI
 
-enum GalleryDestination: Hashable { case settings, journal, bookshelf, palettes }
+enum GalleryDestination: Hashable { case settings, journal, bookshelf, palettes, search(PageFilter) }
+
+/// Search shares the outer stack with Settings, the Journal and Bookshelf.
+/// The underlying library selection stays untouched throughout the visit.
+@Observable final class GalleryRouter {
+    var path = NavigationPath()
+
+    func show(_ destination: GalleryDestination) {
+        path.append(destination)
+    }
+}
 
 struct LibraryView: View {
     @Bindable var shelf: Bookshelf
+    @State private var routes = GalleryRouter()
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dappleTheme) private var theme
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $routes.path) {
             GeometryReader { window in
                 let layout = GalleryLayout(
                     viewport: window.size, tab: shelf.selection.tab,
@@ -25,15 +37,30 @@ struct LibraryView: View {
                             transaction.animation = nil
                             transaction.disablesAnimations = true
                         }
-                    GalleryTabs(selected: shelf.selection.tab, select: select, layout: layout)
-                        .symbolRenderingMode(.monochrome)
-                        .tint(Color.primary)
-                        .padding(.top, GalleryLayout.dockTop)
-                        .padding(.bottom, layout.dockBottom)
-                        .frame(maxWidth: .infinity)
-                        .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
-                            old != new && shelf.kit.haptics
+                    HStack(spacing: GalleryLayout.dockGap) {
+                        GalleryTabs(selected: shelf.selection.tab, select: select, layout: layout)
+                        Button {
+                            routes.show(.search(.all))
+                        } label: {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 19, weight: .semibold))
+                                .frame(width: layout.dockHeight, height: layout.dockHeight)
+                                .contentShape(Circle())
                         }
+                        .buttonStyle(PressFeedback())
+                        .controlSurface(Circle(), interactive: true)
+                        .accessibilityLabel("Search")
+                        .accessibilityIdentifier("open-search")
+                        .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
+                    }
+                    .symbolRenderingMode(.monochrome)
+                    .tint(Color.primary)
+                    .padding(.top, GalleryLayout.dockTop)
+                    .padding(.bottom, layout.dockBottom)
+                    .frame(maxWidth: .infinity)
+                    .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
+                        old != new && shelf.kit.haptics
+                    }
                 }
                 // Count the home indicator only once and respect side cutouts.
                 .ignoresSafeArea(.container, edges: .bottom)
@@ -42,6 +69,8 @@ struct LibraryView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: GalleryDestination.self) { destination in
                 switch destination {
+                case .search(let subject):
+                    GallerySearch(shelf: shelf, subject: subject)
                 case .journal:
                     ColorJournalView(shelf: shelf)
                 case .bookshelf:
@@ -53,6 +82,7 @@ struct LibraryView: View {
                 }
             }
         }
+        .environment(routes)
     }
 
     private var settingsPage: some View {
@@ -187,11 +217,37 @@ private struct GalleryTabs: View {
     }
 }
 
+/// A separate stack entry gives Search its own scroll position, query and
+/// subject/level selection. Going to Settings or coloring retains all three.
+private struct GallerySearch: View {
+    let shelf: Bookshelf
+    @State private var selection: GallerySelection
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.dappleTheme) private var theme
+
+    init(shelf: Bookshelf, subject: PageFilter) {
+        self.shelf = shelf
+        _selection = State(initialValue: .search(subject: subject))
+    }
+
+    var body: some View {
+        GeometryReader { window in
+            let layout = GalleryLayout(
+                viewport: window.size, tab: .home, accessibility: type.isAccessibilitySize,
+                largeType: type >= .xxLarge)
+            GalleryFeed(shelf: shelf, selection: $selection, layout: layout)
+        }
+        .background(theme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
 private struct GalleryFeed: View {
     let shelf: Bookshelf
     @Binding var selection: GallerySelection
     let layout: GalleryLayout
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(GalleryRouter.self) private var routes
+    @FocusState private var typing: Bool
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
@@ -203,7 +259,7 @@ private struct GalleryFeed: View {
         // Keep one Settings link outside the scroll view. Neither the sticky
         // filters nor the transition between subjects and levels can move it.
         VStack(spacing: 0) {
-            GalleryHeader(selection: $selection, count: display.count)
+            GalleryHeader(selection: selection)
                 .frame(width: layout.headerWidth)
                 .padding(.top, GalleryLayout.headerTop)
             if selection.tab == .studio {
@@ -217,61 +273,81 @@ private struct GalleryFeed: View {
     }
 
     private func feed(_ display: GalleryPresentation, height: CGFloat) -> some View {
-        // In a short window or with very large text, let filters scroll away
-        // so the controls never take permanent space from the art.
-        let pin = vertical != .compact && !type.isAccessibilitySize
+        let pin = !selection.isHome && vertical != .compact && !type.isAccessibilitySize && height > 300
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
                     SettingsRetry(shelf: shelf)
-                    if selection.tab == .home {
-                        picks(display, scroll: proxy, height: height)
-                            .padding(.bottom, 16)
+                    if selection.isHome {
+                        let complete = display.featured != nil && display.daily != nil && display.bonus
+                        LibraryPicks(
+                            shelf: shelf, display: display, layout: layout,
+                            sizes: layout.picks(availableHeight: height, complete: complete)
+                        ) { subject in
+                            routes.show(.search(subject))
+                        }
                     } else {
-                        LibraryScopePicker(selection: $selection)
-                            .padding(.top, 12)
-                    }
-                    // A pinned header moves with the scroll view. Keep a stable
-                    // target immediately before it for theme and filter jumps.
-                    Color.clear.frame(height: 1).id("gallery-filters").accessibilityHidden(true)
-                    Section {
-                        drawings(display)
-                    } header: {
-                        GalleryFilters(selection: $selection)
-                            .padding(.top, 8).padding(.bottom, 14)
-                            .frame(maxWidth: .infinity)
-                            .background(theme.background)
+                        if selection.searching {
+                            searchField.padding(.top, 12).id("search-start")
+                        } else {
+                            LibraryScopePicker(selection: $selection).padding(.top, 12)
+                        }
+                        Section {
+                            drawings(display)
+                        } header: {
+                            GalleryFilters(selection: $selection)
+                                .padding(.top, 8).padding(.bottom, 14)
+                                .frame(maxWidth: .infinity)
+                                .background(theme.background)
+                        }
                     }
                 }
                 .frame(width: layout.width)
-                .padding(.bottom, 24)
+                .padding(.bottom, selection.isHome ? GalleryPickSizes.clearance : 24)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityIdentifier("gallery-scroll")
             .onChange(of: selection.filter) { _, _ in
-                if selection.tab == .home { showGrid(proxy) }
+                guard selection.searching else { return }
+                typing = false
+                proxy.scrollTo("search-start", anchor: .top)
+            }
+            .onChange(of: selection.query) { _, _ in
+                if selection.searching { proxy.scrollTo("search-start", anchor: .top) }
+            }
+            .onChange(of: shelf.busy) { _, busy in
+                if busy { typing = false }
             }
         }
     }
 
-    private func showGrid(_ proxy: ScrollViewProxy) {
-        withAnimation(reduceMotion ? nil : GleamMotion.disclosure) {
-            proxy.scrollTo("gallery-filters", anchor: .top)
-        }
-    }
-
-    private func picks(_ display: GalleryPresentation, scroll: ScrollViewProxy, height: CGFloat) -> some View {
-        let full = display.featured != nil && display.daily != nil && display.bonus
-        let sizes = layout.picks(availableHeight: height, complete: full)
-        return LibraryPicks(shelf: shelf, display: display, layout: layout, sizes: sizes) { filter in
-            if selection.filter == filter {
-                showGrid(scroll)
-            } else {
-                selection.chooseSubject(filter)
+    // Keep the keyboard down until an explicit tap. Search is also the
+    // browsing destination for people who only want to see the grid.
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Title, artist or subject", text: $selection.query)
+                .focused($typing).submitLabel(.search)
+                .autocorrectionDisabled().textInputAutocapitalization(.never)
+                .onSubmit { typing = false }
+                .frame(minHeight: 46)
+                .accessibilityLabel("Search drawings")
+                .accessibilityIdentifier("search-drawings")
+            if !selection.query.isEmpty {
+                Button { selection.query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Clear search")
+                .accessibilityIdentifier("clear-search")
             }
         }
+        .padding(.leading, 14).padding(.trailing, 4)
+        .background(theme.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     @ViewBuilder private func drawings(_ display: GalleryPresentation) -> some View {
@@ -296,7 +372,8 @@ private struct GalleryFeed: View {
                 alignment: .leading, spacing: 20
             ) {
                 ForEach(section.pages) { page in
-                    GalleryCard(shelf: shelf, page: page, height: layout.tileHeight)
+                    GalleryCard(
+                        shelf: shelf, page: page, height: layout.tileHeight, discovery: selection.searching)
                 }
             }
             .padding(.bottom, 12)
@@ -334,8 +411,8 @@ private struct GalleryFeed: View {
                 SecondaryAction(title: "Reset filters") { selection.resetSearch() }
                     .accessibilityIdentifier("reset-filters")
             } else {
-                SecondaryAction(title: "Browse Home") { selection.select(.home) }
-                    .accessibilityIdentifier("browse-home")
+                SecondaryAction(title: "Browse drawings") { routes.show(.search(.all)) }
+                    .accessibilityIdentifier("browse-drawings")
             }
         }
         .frame(maxWidth: 375)

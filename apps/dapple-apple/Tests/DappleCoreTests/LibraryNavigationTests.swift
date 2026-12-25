@@ -7,7 +7,7 @@ import XCTest
 #endif
 
 final class LibraryNavigationTests: XCTestCase {
-    func testEveryHomeLayoutHasOneRouteToEachAvailablePage() {
+    func testOnlySearchHasTheCompleteGridAndHomeHasNoDuplicates() {
         for enabled in [false, true] {
             for unlocked in [false, true] {
                 var shelf = GalleryCatalog(unlocked: unlocked ? [.moonriseCove] : [])
@@ -24,11 +24,17 @@ final class LibraryNavigationTests: XCTestCase {
                         let home = GalleryPresentation(
                             .init(), catalog: shelf, today: today, offersTestAds: enabled)
                         var routes = [home.featured, home.daily].compactMap { $0 }
-                        routes += home.sections.flatMap(\.pages)
+                        XCTAssertTrue(home.sections.isEmpty)
                         if home.bonus && unlocked { routes.append(.moonriseCove) }
                         XCTAssertEqual(home.featured, selected)
                         XCTAssertEqual(routes.count, Set(routes).count, selected.title)
-                        XCTAssertEqual(Set(routes), Set(shelf.available))
+                        let search = GalleryPresentation(
+                            .search(), catalog: shelf, today: today, offersTestAds: enabled)
+                        XCTAssertEqual(search.sections.flatMap(\.pages), shelf.available)
+                        XCTAssertEqual(search.count, shelf.available.count)
+                        XCTAssertNil(search.daily)
+                        XCTAssertNil(search.featured)
+                        XCTAssertFalse(search.bonus)
                         XCTAssertEqual(home.daily == nil, selected == today)
                         XCTAssertEqual(home.bonus, (enabled || unlocked) && selected != .moonriseCove)
                     }
@@ -39,7 +45,8 @@ final class LibraryNavigationTests: XCTestCase {
 
     func testSearchAndFilterNeverBypassBonusOrRepeatTheHero() {
         var catalog = GalleryCatalog()
-        let selection = GallerySelection(query: "cove")
+        var selection = GallerySelection.search()
+        selection.query = "cove"
         func results() -> [Artwork] {
             let display = GalleryPresentation(selection, catalog: catalog, today: .lunaMoth, offersTestAds: true)
             XCTAssertNil(display.featured)
@@ -52,13 +59,16 @@ final class LibraryNavigationTests: XCTestCase {
         XCTAssertTrue(results().isEmpty)
         catalog.unlocked.insert(.moonriseCove)
         XCTAssertEqual(results(), [.moonriseCove])
+        selection.resetSearch()
+        selection.toggleLevels()
         let levels = GalleryPresentation(
-            .init(filter: .allLevels), catalog: catalog, today: .lunaMoth, offersTestAds: true)
+            selection, catalog: catalog, today: .lunaMoth, offersTestAds: true)
         XCTAssertEqual(levels.sections.flatMap(\.pages).count, 13)
         XCTAssertNil(levels.featured)
-        // Changing a filter below the rail never collapses the content above it.
-        XCTAssertEqual(levels.daily, .lunaMoth)
-        XCTAssertTrue(levels.bonus)
+        XCTAssertNil(levels.daily)
+        XCTAssertFalse(levels.bonus)
+        XCTAssertTrue(selection.searching)
+        XCTAssertFalse(selection.isHome)
     }
 
     func testEveryPageFinishedStillLeavesAReachableLibrary() {
@@ -71,7 +81,7 @@ final class LibraryNavigationTests: XCTestCase {
         XCTAssertNil(home.featured)
         XCTAssertEqual(home.daily, .lunaMoth)
         XCTAssertTrue(home.bonus)
-        XCTAssertEqual(home.sections.flatMap(\.pages).count, 11)
+        XCTAssertTrue(home.sections.isEmpty)
         var studio = GallerySelection()
         studio.selectProjects()
         studio.filter = .finished
@@ -84,7 +94,7 @@ final class LibraryNavigationTests: XCTestCase {
         XCTAssertNil(first.featured)
         XCTAssertEqual(first.daily, .teaForTwo)
         XCTAssertTrue(first.bonus)
-        XCTAssertEqual(first.sections.flatMap(\.pages), Artwork.free.filter { $0 != .teaForTwo })
+        XCTAssertTrue(first.sections.isEmpty)
         XCTAssertEqual(GalleryTab.allCases, [.home, .library, .studio])
 
         // A recovery or a newer finished drawing cannot displace a redo-only save.
@@ -104,7 +114,8 @@ final class LibraryNavigationTests: XCTestCase {
         let sameDay = GalleryPresentation(.init(), catalog: shelf, today: .teaForTwo, offersTestAds: true)
         XCTAssertEqual(sameDay.featured, .teaForTwo)
         XCTAssertNil(sameDay.daily)
-        XCTAssertTrue(sameDay.sections.flatMap(\.pages).contains(.bakeryNap))
+        XCTAssertTrue(sameDay.sections.isEmpty)
+        XCTAssertTrue(GallerySelection.search().pages(from: shelf).contains(.bakeryNap))
         shelf[.bakeryNap].needsReview = false
         XCTAssertEqual(shelf.feature, .bakeryNap)
         shelf.unlocked.insert(.moonriseCove)
@@ -115,25 +126,62 @@ final class LibraryNavigationTests: XCTestCase {
         var catalog = GalleryCatalog()
         catalog[.flowerShop].history = 1
         for filter in GalleryTab.home.filters + PageFilter.levels {
-            let selection = GallerySelection(filter: filter)
-            let expected = selection.pages(from: catalog)
-            let search = GalleryPresentation(
-                GallerySelection(filter: filter, query: "beyond every art"), catalog: catalog,
-                today: .hillsideCottages, offersTestAds: true)
-            XCTAssertNil(search.featured)
-            XCTAssertNil(search.daily)
-            XCTAssertFalse(search.bonus)
-            XCTAssertEqual(search.sections.flatMap(\.pages), expected)
-            let browsing = GalleryPresentation(
-                selection, catalog: catalog, today: .hillsideCottages, offersTestAds: true)
-            XCTAssertEqual(browsing.featured, .flowerShop)
-            XCTAssertEqual(browsing.daily, .hillsideCottages)
-            XCTAssertTrue(browsing.bonus)
-            if filter != .all { XCTAssertEqual(browsing.sections.flatMap(\.pages), expected) }
+            var selection = GallerySelection.search(subject: filter)
+            if PageFilter.levels.contains(filter) {
+                selection.toggleLevels()
+                selection.filter = filter
+            }
+            let expected = GallerySelection(filter: filter).pages(from: catalog)
+            for query in ["", "   ", "beyond every art"] {
+                selection.query = query
+                let result = GalleryPresentation(
+                    selection, catalog: catalog, today: .hillsideCottages, offersTestAds: true)
+                XCTAssertNil(result.featured)
+                XCTAssertNil(result.daily)
+                XCTAssertFalse(result.bonus)
+                XCTAssertEqual(result.sections.flatMap(\.pages), expected)
+                XCTAssertEqual(result.count, expected.count)
+            }
         }
         XCTAssertEqual(GallerySelection(query: "BEYOND every art").pages(from: catalog), Artwork.free)
         XCTAssertEqual(GallerySelection(query: "beyond pond").pages(from: catalog), [.pondPals])
         XCTAssertTrue(GallerySelection(query: "beyond cove").pages(from: catalog).isEmpty)
+    }
+
+    func testGlobalSearchDoesNotBorrowOrOverwriteSavedProjectsOrStudio() {
+        var catalog = GalleryCatalog()
+        catalog[.pondPals].history = 1
+        for tab in GalleryTab.allCases {
+            var parent = GallerySelection()
+            parent.select(tab)
+            if tab == .library {
+                parent.selectProjects()
+                parent.sort = .title
+                parent.query = "pond"
+            }
+            let original = parent
+            var search = GallerySelection.search(subject: .animals)
+            XCTAssertEqual(search.choices, [.all, .cozy, .animals, .places])
+            XCTAssertFalse(search.projects)
+            XCTAssertFalse(search.savedOnly)
+            XCTAssertTrue(search.query.isEmpty)
+            XCTAssertEqual(search.filter, .animals)
+            search.query = "cat"
+            XCTAssertTrue(search.pages(from: catalog).contains(.bakeryNap))
+            search.toggleLevels()
+            search.filter = .hard
+            search.toggleLevels()
+            XCTAssertEqual(search.filter, .animals)
+            XCTAssertEqual(search.query, "cat")
+            search.resetSearch()
+            XCTAssertEqual(search.pages(from: catalog), Artwork.free)
+            XCTAssertTrue(search.searching)
+            XCTAssertEqual(parent, original)
+            if tab == .library {
+                XCTAssertEqual(parent.pages(from: catalog), [.pondPals])
+            }
+        }
+        XCTAssertEqual(GallerySelection.search(subject: .finished), .search())
     }
 
     func testResponsiveGridInCompactPortraitLandscapeSplitViewAndLargeType() {
@@ -168,7 +216,7 @@ final class LibraryNavigationTests: XCTestCase {
             XCTAssertEqual(phone.dockWidth, 343)
             XCTAssertEqual(phone.dockHeight, 64)
             XCTAssertEqual(phone.tabHeight, 56)
-            XCTAssertEqual(phone.tabWidth, 335 / 3, accuracy: 0.01)
+            XCTAssertEqual(phone.tabWidth, 261 / 3, accuracy: 0.01)
         }
         let pad = GalleryLayout(
             viewport: CGSize(width: 1194, height: 790), tab: .home, accessibility: false,
@@ -197,7 +245,8 @@ final class LibraryNavigationTests: XCTestCase {
                     XCTAssertEqual(
                         layout.tabWidth * 3 + 2 * GalleryLayout.dockInset, layout.tabBarWidth, accuracy: 0.001)
                     XCTAssertGreaterThanOrEqual(layout.dockBottom, inset - 12)
-                    XCTAssertEqual(layout.tabBarWidth, layout.dockWidth)
+                    XCTAssertEqual(layout.tabBarWidth + GalleryLayout.dockGap + layout.dockHeight, layout.dockWidth)
+                    XCTAssertGreaterThanOrEqual(layout.dockHeight, 44)
                     if width >= 220 { XCTAssertLessThanOrEqual(layout.dockWidth, width) }
                     XCTAssertEqual(layout.tabHeight, height < 420 ? 44 : 56)
                 }
@@ -227,7 +276,7 @@ final class LibraryNavigationTests: XCTestCase {
             if width == 414 {
                 XCTAssertEqual(picks.resumeWidth, 145)
                 XCTAssertEqual(picks.railHeight, 264, accuracy: 0.01)
-                XCTAssertEqual(layout.tabWidth, 374 / 3, accuracy: 0.01)
+                XCTAssertEqual(layout.tabWidth, 300 / 3, accuracy: 0.01)
             }
         }
     }

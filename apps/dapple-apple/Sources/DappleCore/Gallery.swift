@@ -66,6 +66,15 @@ struct GallerySelection: Equatable {
     var sort: GallerySort = .recent
     var query = ""
     private(set) var projects = false
+    private(set) var searching = false
+
+    static func search(subject: PageFilter = .all) -> Self {
+        var selection = GallerySelection()
+        selection.searching = true
+        selection.chooseSubject(subject)
+        return selection
+    }
+
     var savedOnly: Bool { tab == .library && !projects }
     static let projectFilters: [PageFilter] = [.inProgress, .finished, .collections]
     private(set) var lastSubject: PageFilter = .all
@@ -74,7 +83,7 @@ struct GallerySelection: Equatable {
     var byLevel: Bool { PageFilter.levels.contains(filter) }
     var choices: [PageFilter] { projects ? Self.projectFilters : (byLevel ? PageFilter.levels : tab.filters) }
     var hasQuery: Bool { !terms.isEmpty }
-    var isHome: Bool { tab == .home && filter == .all && !hasQuery }
+    var isHome: Bool { tab == .home && !searching }
 
     mutating func select(_ next: GalleryTab) {
         self = GallerySelection(tab: next, filter: next.filters.first ?? .all)

@@ -57,12 +57,13 @@ struct PageImage: View {
 struct PageActions: View {
     let shelf: Bookshelf
     let page: Artwork
+    var origin: String? = nil
 
     var body: some View {
         let status = shelf.catalog[page]
         let favorite = shelf.kit.favorites.contains(page.id)
         Button {
-            shelf.open(page)
+            shelf.open(page, from: origin)
         } label: {
             Label(status.personal ? "Continue coloring" : "Start coloring", systemImage: "paintbrush")
         }
@@ -109,10 +110,11 @@ struct PageOptions: View {
     let page: Artwork
     var floating = true
     var placement = ""
+    var origin: String? = nil
 
     var body: some View {
         Menu {
-            Section(page.title) { PageActions(shelf: shelf, page: page) }
+            Section(page.title) { PageActions(shelf: shelf, page: page, origin: origin) }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .bold))
@@ -135,6 +137,7 @@ private struct PageButton<Content: View>: View {
     let page: Artwork
     var prefix = ""
     var placement = ""
+    var origin: String? = nil
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -143,14 +146,14 @@ private struct PageButton<Content: View>: View {
             status.finished ? "Finished" : status.personal ? "Saved on this device" : page.difficulty.rawValue
         let action = status.needsReview ? "Review " : (status.personal ? "Continue " : "Start ")
         Button {
-            shelf.open(page)
+            shelf.open(page, from: origin)
         } label: {
             content().contentShape(Rectangle())
         }
         // The whole gallery becomes inert during opening. Keep the painting
         // at full contrast behind the incoming editor.
         .buttonStyle(PressFeedback(pressedScale: 0.985, dimsWhenDisabled: false))
-        .contextMenu { PageActions(shelf: shelf, page: page) }
+        .contextMenu { PageActions(shelf: shelf, page: page, origin: origin) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(prefix + action + page.title)
         .accessibilityValue(state + ". " + page.artistCredit)
@@ -314,11 +317,7 @@ struct LibraryPicks: View {
                 Button {
                     chooseTheme(filter)
                 } label: {
-                    if shelf.selection.filter == filter {
-                        Label(filter.rawValue, systemImage: "checkmark")
-                    } else {
-                        Text(filter.rawValue)
-                    }
+                    Text(filter.rawValue)
                 }
                 .accessibilityIdentifier("theme-filter-" + filter.rawValue.lowercased())
             }
@@ -351,15 +350,15 @@ struct GalleryCard: View {
     let shelf: Bookshelf
     let page: Artwork
     let height: CGFloat
+    let discovery: Bool
     @Environment(\.dappleTheme) private var theme
 
     var body: some View {
         let status = shelf.catalog[page]
-        let home = shelf.selection.tab == .home
-        ZStack(alignment: home ? .bottomTrailing : .topTrailing) {
-            PageButton(shelf: shelf, page: page) {
+        ZStack(alignment: discovery ? .bottomTrailing : .topTrailing) {
+            PageButton(shelf: shelf, page: page, origin: discovery ? "Search" : "Library") {
                 VStack(alignment: .leading, spacing: 7) {
-                    if home {
+                    if discovery {
                         GalleryPaper(shelf: shelf, page: page).frame(height: height)
                     } else {
                         PageImage(shelf: shelf, page: page, wholePage: true)
@@ -369,7 +368,7 @@ struct GalleryCard: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
-                        if home {
+                        if discovery {
                             Text(page.artistCredit).font(.caption).foregroundStyle(.secondary)
                         }
                         if status.needsReview {
@@ -378,19 +377,19 @@ struct GalleryCard: View {
                         } else if status.finished {
                             Label("Finished", systemImage: "checkmark.circle")
                                 .font(.caption).foregroundStyle(theme.accent)
-                        } else if !home {
+                        } else if !discovery {
                             Text(page.groupName).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: home ? 44 : nil, alignment: .leading)
-                    .padding(.leading, home ? 0 : 2)
-                    .padding(.trailing, home ? 44 : 2)
+                    .frame(maxWidth: .infinity, minHeight: discovery ? 44 : nil, alignment: .leading)
+                    .padding(.leading, discovery ? 0 : 2)
+                    .padding(.trailing, discovery ? 44 : 2)
                 }
             }
-            if home {
-                PageOptions(shelf: shelf, page: page, floating: false)
+            if discovery {
+                PageOptions(shelf: shelf, page: page, floating: false, origin: "Search")
             } else {
                 HStack(spacing: 0) {
                     if shelf.selection.savedOnly {

@@ -106,11 +106,12 @@ final class DappleUITests: XCTestCase {
         XCTAssertEqual(find("gallery-heading").label, "Home")
         XCTAssertFalse(item("continue-bakery-nap").exists)
         record("01 Home")
+        openSearch()
         revealGallery("open-bakery")
         XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
-        record("01a Home grid")
+        record("01a Search grid")
         tap("open-bakery")
-        XCTAssertEqual(find("close-editor").label, "Back to Home")
+        XCTAssertEqual(find("close-editor").label, "Back to Search")
         XCTAssertFalse(find("undo").isEnabled)
         record("02 Bakery Nap")
         let blank = try paperPixels()
@@ -154,6 +155,8 @@ final class DappleUITests: XCTestCase {
         XCTAssertEqual(find("color").value as? String, "Berry, #7A243D")
         tap("undo")
         tap("close-editor")
+        XCTAssertTrue(find("open-bakery").isHittable)
+        tap("close-search")
         revealGallery("continue-bakery-nap", towardsTop: true)
         XCTAssertEqual(find("continue-bakery-nap").label, "Continue Bakery Nap")
         app.terminate()
@@ -188,6 +191,7 @@ final class DappleUITests: XCTestCase {
     /// expanded tray. The full window and the fitted art have different bounds.
     func testClippedAwningAndColorAfterEraser() throws {
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         tap("tool-brush")
@@ -252,6 +256,7 @@ final class DappleUITests: XCTestCase {
             ("Coastal walk", "coastal-walk"),
             ("Olive grove", "olive-grove"),
         ] {
+            openSearch()
             revealGallery("levels")
             tap("levels")
             revealGallery("open-" + id)
@@ -274,6 +279,7 @@ final class DappleUITests: XCTestCase {
             XCTAssertTrue(find("fill-screen").isHittable)
             XCTAssertEqual(try paperPixels(), original)
             tap("close-editor")
+            tap("close-search")
             tap("tab-library")
             tap("tab-home")
         }
@@ -281,6 +287,7 @@ final class DappleUITests: XCTestCase {
 
     func testFillDrawAboveControlsAndRestoreFit() throws {
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
@@ -369,6 +376,7 @@ final class DappleUITests: XCTestCase {
 
     func testAnchoredBrushStripColorShortcutAndHistory() {
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
@@ -408,6 +416,7 @@ final class DappleUITests: XCTestCase {
 
     func testPullDownTrayKeepsPigmentHistoryAndTool() {
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         let history = find("undo").frame
@@ -437,6 +446,7 @@ final class DappleUITests: XCTestCase {
 
     func testMixColorAndResume() throws {
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         tap("color")
@@ -466,6 +476,7 @@ final class DappleUITests: XCTestCase {
         XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
         app.terminate()
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         XCTAssertEqual(find("color").value as? String, chosen)
@@ -474,6 +485,7 @@ final class DappleUITests: XCTestCase {
 
     func testDragFromAdjustAndColorDismissesAndDrawsOnce() throws {
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
@@ -507,6 +519,7 @@ final class DappleUITests: XCTestCase {
 
     func testMovementFocusRotationAndCleanDismissal() {
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         find("tool-brush").press(forDuration: 0.55)
@@ -565,6 +578,7 @@ final class DappleUITests: XCTestCase {
             "-AppleInterfaceStyle", "Dark",
         ]
         app.launch()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         tap("tool-brush")
@@ -596,15 +610,24 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(find("undo").isEnabled)
     }
 
+    private func openSearch() {
+        tap("open-search")
+        XCTAssertTrue(find("close-search").isHittable)
+        XCTAssertEqual(find("gallery-heading").label, "Search")
+        XCTAssertTrue(find("search-drawings").exists)
+        XCTAssertFalse(item("tab-home").exists && item("tab-home").isHittable)
+    }
+
     /// Small, settled drags keep the first grid row from flying past the
     /// viewport on compact phones. Never tap through the floating controls.
     private func revealGallery(_ id: String, towardsTop: Bool = false) {
         let list = find("gallery-scroll")
-        let dock = find("tab-home")
+        let dock = item("tab-home")
+        let bottom = dock.exists && dock.isHittable ? dock.frame.minY : list.frame.maxY
         for _ in 0..<16 {
             let element = item(id)
             if element.exists && element.isHittable
-                && element.frame.midY < dock.frame.minY - 4
+                && element.frame.midY < bottom - 4
                 && element.frame.midY > list.frame.minY
             {
                 return
@@ -646,23 +669,25 @@ final class DappleUITests: XCTestCase {
 
     private func checkDock(_ selected: String) {
         let names = ["Home", "Library", "Studio"]
-        XCTAssertFalse(item("open-search").exists)
+        let search = find("open-search")
+        XCTAssertTrue(search.isHittable)
+        XCTAssertGreaterThanOrEqual(search.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(search.frame.height, 44)
         XCTAssertFalse(app.buttons["tab-settings"].exists)
         let buttons = names.map { find("tab-" + $0.lowercased()) }
         let first = buttons[0].frame
         let row = buttons.reduce(CGRect.null) { $0.union($1.frame) }
+        let dock = row.union(search.frame)
         let window = app.windows.firstMatch.frame
-        XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(row))
+        XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(dock))
+        XCTAssertGreaterThanOrEqual(search.frame.minX, row.maxX)
+        XCTAssertEqual(search.frame.midY, row.midY, accuracy: 2)
         let scroll = selected == "Studio" ? "studio-scroll" : "gallery-scroll"
-        XCTAssertLessThanOrEqual(find(scroll).frame.maxY, row.minY - 10)
-        XCTAssertLessThanOrEqual(row.width, 417)
-        XCTAssertGreaterThanOrEqual(row.width, min(416, window.width - 40) - 2)
-        XCTAssertLessThanOrEqual(window.maxY - row.maxY, 34)
-        XCTAssertGreaterThanOrEqual(window.maxY - row.maxY, 7)
-        XCTAssertEqual(row.midX, window.midX, accuracy: 2)
-        if window.height > 540 {
-            XCTAssertEqual(row.height, 56, accuracy: 1)
-        }
+        XCTAssertLessThanOrEqual(find(scroll).frame.maxY, row.minY)
+        XCTAssertLessThanOrEqual(window.maxY - dock.maxY, 48)
+        XCTAssertGreaterThanOrEqual(window.maxY - dock.maxY, 0)
+        XCTAssertEqual(dock.midX, window.midX, accuracy: 6)
+        if selected == "Library" { XCTAssertFalse(item("drawing-count").exists) }
         for (name, button) in zip(names, buttons) {
             XCTAssertTrue(button.isHittable, name)
             XCTAssertEqual(button.label, name)
@@ -687,9 +712,10 @@ final class DappleUITests: XCTestCase {
         let themes = find("browse-themes")
         let bonus = find("offer-moonrise-cove")
         XCTAssertLessThanOrEqual(themes.frame.maxY, bonus.frame.minY)
-        revealGallery("levels")
-        XCTAssertLessThanOrEqual(bonus.frame.maxY, find("levels").frame.minY)
-        XCTAssertFalse(item("open-search").exists)
+        find("gallery-scroll").swipeUp()
+        XCTAssertFalse(item("levels").exists)
+        XCTAssertFalse(item("open-bakery").exists)
+        XCTAssertTrue(find("open-search").isHittable)
         tap("tab-studio")
         checkDock("Studio")
         XCTAssertTrue(find("studio-today").exists)
@@ -715,14 +741,16 @@ final class DappleUITests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
         }
         tap("tab-home")
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         draw()
         waitUntilEnabled("undo")
         tap("close-editor")
+        tap("close-search")
         tap("tab-library")
         tap("library-projects")
-        XCTAssertEqual(find("drawing-count").label, "1 drawing")
+        XCTAssertFalse(item("drawing-count").exists)
         tap("open-bakery")
         XCTAssertEqual(find("close-editor").label, "Back to Library")
         tap("close-editor")
@@ -747,22 +775,48 @@ final class DappleUITests: XCTestCase {
         tap("filter-all")
         let list = find("gallery-scroll")
         let last = item("options-coastal-walk")
-        let alternate = item("options-luna-moth")
-        let dock = find("tab-home")
-        // Either of the last two pages can be reserved for Today.
+        // Even the daily page belongs to the complete Search catalogue.
         for _ in 0..<10 {
             list.swipeUp()
-            if [last, alternate].contains(where: {
-                $0.exists && $0.isHittable && $0.frame.maxY < dock.frame.minY
-            }) {
-                break
-            }
+            if last.exists && last.isHittable && last.frame.maxY <= list.frame.maxY { break }
         }
-        list.swipeUp()
-        let end = last.exists ? last : alternate
-        XCTAssertTrue(end.isHittable)
-        XCTAssertLessThan(end.frame.maxY, dock.frame.minY)
-        record("End of Home above the dock")
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThanOrEqual(last.frame.maxY, list.frame.maxY)
+        record("End of Search")
+        tap("close-search")
+        checkDock("Home")
+        XCTAssertFalse(item("filter-all").exists)
+    }
+
+    func testSearchSurvivesDrawingAndReturnsToTheOriginalSection() {
+        app.launch()
+        tap("tab-library")
+        tap("library-projects")
+        openSearch()
+        XCTAssertTrue(find("filter-all").isSelected)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        tap("filter-animals")
+        let field = find("search-drawings")
+        field.tap()
+        field.typeText("bread\n")
+        XCTAssertFalse(item("open-bakery").exists)
+        tap("open-bread-day")
+        XCTAssertEqual(find("close-editor").label, "Back to Search")
+        tap("close-editor")
+        XCTAssertTrue(find("filter-animals").isSelected)
+        XCTAssertEqual(field.value as? String, "bread")
+        XCTAssertTrue(find("open-bread-day").isHittable)
+        tap("clear-search")
+        XCTAssertTrue(find("open-bakery").exists)
+        tap("close-search")
+        checkDock("Library")
+        XCTAssertTrue(find("library-projects").isSelected)
+        XCTAssertFalse(item("drawing-count").exists)
+        tap("tab-studio")
+        openSearch()
+        XCTAssertTrue(find("filter-all").isSelected)
+        tap("close-search")
+        checkDock("Studio")
     }
 
     func testTodayUsesOneContinueRouteAfterDrawing() {
@@ -825,12 +879,13 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(item("browse-themes").exists && item("browse-themes").isHittable)
         record("Fixed Settings and one filter row")
         tap("open-settings")
-        closeSettings()
+        closeSettings(returningTo: "close-search")
         checkGear()
         XCTAssertTrue(find("filter-all").isHittable)
         XCTAssertFalse(item("browse-themes").exists && item("browse-themes").isHittable)
 
         XCTAssertFalse(item("open-search").exists)
+        tap("close-search")
         checkGear()
         for tab in ["tab-library", "tab-studio", "tab-home"] {
             tap(tab)
@@ -840,11 +895,13 @@ final class DappleUITests: XCTestCase {
 
     func testReturningLibraryFillsSpaceAboveTheDock() {
         app.launch()
+        openSearch()
         revealGallery("open-window-seat")
         tap("open-window-seat")
         draw()
         waitUntilEnabled("undo")
         tap("close-editor")
+        tap("close-search")
         revealGallery("continue-window-seat", towardsTop: true)
         app.terminate()
         app.launch()
@@ -869,25 +926,29 @@ final class DappleUITests: XCTestCase {
         checkDock("Studio")
         tap("tab-home")
         checkDock("Home")
-        revealGallery("levels")
+        XCTAssertFalse(item("levels").exists)
+        openSearch()
         XCTAssertTrue(find("levels").isHittable)
     }
 
     func testGalleryDockSelectionAndReselection() {
         app.launch()
         checkDock("Home")
+        openSearch()
         revealGallery("levels")
         tap("levels")
         revealGallery("filter-easy")
         tap("filter-easy")
         XCTAssertTrue(find("filter-easy").isSelected)
+        tap("close-search")
         tap("tab-home")
-        XCTAssertTrue(find("filter-easy").isSelected)
+        XCTAssertFalse(item("filter-easy").exists)
 
         tap("tab-library")
         checkDock("Library")
         XCTAssertTrue(find("filter-all-pages").isSelected)
-        XCTAssertFalse(item("open-search").exists)
+        tap("tab-library")
+        XCTAssertTrue(find("open-search").isHittable)
         find("sort-pages").tap()
         menu("filter-by-text", label: "Filter by text")
         let field = find("library-filter")
@@ -914,6 +975,7 @@ final class DappleUITests: XCTestCase {
         tap("tab-home")
         checkDock("Home")
         let gear = find("open-settings").frame
+        openSearch()
         revealGallery("levels")
         XCTAssertEqual(find("open-settings").frame.midY, gear.midY, accuracy: 1)
         XCTAssertEqual(find("open-settings").frame.midX, gear.midX, accuracy: 1)
@@ -952,6 +1014,7 @@ final class DappleUITests: XCTestCase {
         tap("filter-unstarted")
         XCTAssertEqual(find("open-bakery").label, "Start Bakery Nap")
         tap("tab-home")
+        openSearch()
         revealGallery("levels")
         tap("levels")
         revealGallery("filter-easy")
@@ -959,6 +1022,7 @@ final class DappleUITests: XCTestCase {
         revealGallery("options-garden-anemones")
         tap("options-garden-anemones")
         menu("favorite-garden-anemones", label: "Save to Library")
+        tap("close-search")
         tap("tab-library")
         tap("filter-unstarted")
         XCTAssertTrue(find("unpin-garden-anemones").isHittable)
@@ -1054,6 +1118,7 @@ final class DappleUITests: XCTestCase {
         closeSettings()
         checkDock("Home")
         record("Pastel Home dock in landscape")
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         XCTAssertTrue(find("paper-locked").isSelected)
@@ -1342,6 +1407,7 @@ final class DappleUITests: XCTestCase {
         reveal("preview-premium")
         assertSwitch("preview-premium", on: false)
         closeSettings()
+        openSearch()
         revealGallery("open-bakery")
         tap("open-bakery")
         tap("color")
@@ -1358,9 +1424,11 @@ final class DappleUITests: XCTestCase {
 
     func testFinishedPrintOpensInBookshelfAndExhibitionPreview() {
         app.launch()
+        openSearch()
         revealGallery("options-bakery-nap")
         tap("options-bakery-nap")
         menu("finish-bakery-nap", label: "Mark as finished")
+        tap("close-search")
         openBookshelf()
         reveal("finished-bakery-nap", in: "bookshelf-scroll")
         tap("finished-bakery-nap")

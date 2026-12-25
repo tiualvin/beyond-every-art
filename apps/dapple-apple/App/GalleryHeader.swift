@@ -1,13 +1,25 @@
 import SwiftUI
 
 struct GalleryHeader: View {
-    @Binding var selection: GallerySelection
-    let count: Int
+    let selection: GallerySelection
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
+            if selection.searching {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 44).contentShape(Circle())
+                }
+                .buttonStyle(PressFeedback())
+                .controlSurface(Circle(), interactive: true)
+                .accessibilityLabel("Back")
+                .accessibilityIdentifier("close-search")
+                .frame(height: GalleryLayout.headerHeight)
+            }
             title
             NavigationLink(value: GalleryDestination.settings) {
                 Image(systemName: "gearshape")
@@ -26,20 +38,12 @@ struct GalleryHeader: View {
 
     private var title: some View {
         let compact = vertical == .compact || type.isAccessibilitySize
-        return HStack(spacing: 10) {
-            Text(selection.tab.rawValue)
-                .font(.system(compact ? .title2 : .largeTitle, design: .serif, weight: .bold))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("gallery-heading")
-            Spacer(minLength: 0)
-            if count > 0 && selection.tab == .library && type < .xxLarge {
-                Text(count == 1 ? "1 drawing" : "\(count) drawings")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("drawing-count")
-            }
-        }
-        .frame(minHeight: GalleryLayout.headerHeight)
+        return Text(selection.searching ? "Search" : selection.tab.rawValue)
+            .font(.system(compact ? .title2 : .largeTitle, design: .serif, weight: .bold))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: GalleryLayout.headerHeight, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("gallery-heading")
     }
 }
 
@@ -88,7 +92,7 @@ struct GalleryFilters: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        if selection.tab == .home {
+        if selection.searching {
             // The mode switch stays reachable even when the subject names
             // need to scroll. Remove the decorative symbol before any text.
             ViewThatFits(in: .horizontal) {
