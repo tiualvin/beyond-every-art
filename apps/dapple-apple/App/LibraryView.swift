@@ -21,7 +21,11 @@ struct GalleryLink<Label: View>: View {
     @Environment(GalleryRouter.self) private var routes
 
     var body: some View {
-        Button { routes.show(value) } label: { label() }
+        Button {
+            routes.show(value)
+        } label: {
+            label()
+        }
     }
 }
 
@@ -370,7 +374,9 @@ struct GalleryFeed: View {
                 .accessibilityLabel("Search drawings")
                 .accessibilityIdentifier("search-drawings")
             if !selection.query.isEmpty {
-                Button { selection.query = "" } label: {
+                Button {
+                    selection.query = ""
+                } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
                         .frame(width: 44, height: 44).contentShape(Rectangle())

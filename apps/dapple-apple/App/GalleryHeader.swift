@@ -9,7 +9,9 @@ struct GalleryHeader: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             if selection.searching {
-                Button { dismiss() } label: {
+                Button {
+                    dismiss()
+                } label: {
                     Image(systemName: "chevron.backward")
                         .font(.system(size: 18, weight: .semibold))
                         .frame(width: 44, height: 44).contentShape(Circle())
@@ -88,6 +90,7 @@ struct LibraryScopePicker: View {
 struct GalleryFilters: View {
     @Binding var selection: GallerySelection
     @Environment(\.dappleTheme) private var theme
+    @Environment(\.isEnabled) private var enabled
     @State private var filtering = false
     @FocusState private var focused: Bool
 
@@ -135,6 +138,9 @@ struct GalleryFilters: View {
                     .background(theme.panel, in: RoundedRectangle(cornerRadius: 14))
                     .onAppear { focused = true }
                 }
+            }
+            .onChange(of: enabled) { _, active in
+                if !active { focused = false }
             }
             .onChange(of: selection.projects) { _, _ in
                 filtering = false

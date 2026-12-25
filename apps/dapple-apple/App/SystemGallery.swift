@@ -52,7 +52,9 @@ import UIKit
 
         func updateUIViewController(_ controller: DockController, context: Context) {
             controller.view.isUserInteractionEnabled = context.environment.isEnabled
-            let size: UIUserInterfaceSizeClass = context.environment.horizontalSizeClass == .regular ? .regular : .compact
+            controller.view.accessibilityElementsHidden = !context.environment.isEnabled
+            let size: UIUserInterfaceSizeClass =
+                context.environment.horizontalSizeClass == .regular ? .regular : .compact
             if context.coordinator.sizeClass != size {
                 context.coordinator.sizeClass = size
                 for host in context.coordinator.hosts { host.traitOverrides.horizontalSizeClass = size }
@@ -94,7 +96,7 @@ import UIKit
 
             func styleItems(_ bar: UITabBar) {
                 let tabs = GalleryTab.allCases
-                guard let items = bar.items, items.count == tabs.count + 1 else { return }
+                guard let items = bar.items, items.count >= tabs.count else { return }
                 let ids = items.map { ObjectIdentifier($0) }
                 let current = bar.traitCollection.preferredContentSizeCategory
                 guard styled != ids || category != current else { return }
@@ -113,7 +115,7 @@ import UIKit
                         item.setTitleTextAttributes([.font: scaled], for: state)
                     }
                 }
-                items.last?.accessibilityIdentifier = "open-search"
+                if items.count == tabs.count + 1 { items.last?.accessibilityIdentifier = "open-search" }
             }
 
             func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
@@ -128,7 +130,9 @@ import UIKit
             func tabBarController(
                 _ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?
             ) {
-                guard let tab = GalleryTab(rawValue: selectedTab.identifier), shelf.selection.tab != tab else { return }
+                guard let tab = GalleryTab(rawValue: selectedTab.identifier), shelf.selection.tab != tab else {
+                    return
+                }
                 shelf.selection.select(tab)
             }
 
@@ -144,7 +148,9 @@ import UIKit
         /// Override the default content dissolve only. No global animation
         /// flag is changed, including while Reduce Motion is enabled.
         @MainActor private final class InstantPage: NSObject, UIViewControllerAnimatedTransitioning {
-            func transitionDuration(using context: (any UIViewControllerContextTransitioning)?) -> TimeInterval { 0 }
+            func transitionDuration(using context: (any UIViewControllerContextTransitioning)?) -> TimeInterval {
+                0
+            }
 
             func animateTransition(using context: any UIViewControllerContextTransitioning) {
                 guard let destination = context.viewController(forKey: .to), let view = context.view(forKey: .to)
@@ -186,6 +192,7 @@ import UIKit
                         largeType: type >= .xxLarge)
                     GalleryFeed(shelf: shelf, selection: selection, layout: layout)
                         .padding(.bottom, GalleryLayout.dockTop)
+                        .disabled(shelf.busy || shelf.studio != nil)
                 }
                 .background(theme.background.ignoresSafeArea())
                 .environment(routes)
