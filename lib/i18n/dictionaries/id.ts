@@ -37,10 +37,12 @@ export const id: Dictionary = {
     close: 'Tutup',
   },
   subscribe: {
-    onTheList: 'Anda sudah terdaftar',
-    onTheListBody:
-      'Tulisan baru tentang material, teknik, dan makna — dikirim saat sudah siap. Buletin dikirim dalam bahasa Inggris.',
-    done: 'Selesai',
+    handoffTitle: 'Selesaikan pendaftaran',
+    handoffBody:
+      'Masukkan alamat email yang sama di formulir Klaviyo, lalu gunakan tautan di email konfirmasi untuk menyelesaikan pendaftaran.',
+    continueToKlaviyo: 'Lanjut ke Klaviyo',
+    unavailable:
+      'Pendaftaran buletin untuk sementara tidak tersedia. Silakan coba lagi nanti.',
     title: 'Ikuti terus karya kami',
     lede: 'Baca jurnalnya atau dukung kami — dan buka tulisan yang ditulis untuk anggota.',
     chooseMembership: 'Pilih keanggotaan',

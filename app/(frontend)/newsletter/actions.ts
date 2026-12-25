@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 
 import type { SignupCampaign } from '@/blocks/schema'
 import { isCampaignLive } from '@/lib/content/signup-campaign'
+import { getNewsletterSubscribeUrl } from '@/lib/newsletter/subscribe-page'
 import { getPayloadClient } from '@/lib/payload'
 import { isSubmittableEmail } from '@/lib/security/email'
 import {
@@ -14,7 +15,9 @@ import {
 } from '@/lib/security/rate-limit'
 import { NEWSLETTER_PATH } from '@/lib/seo/site'
 
-export type SignupStatus = 'success' | 'invalid' | 'error'
+export type SignupResult =
+  | { status: 'continue'; url: string }
+  | { status: 'invalid' | 'error' | 'unavailable' }
 
 /**
  * Nobody subscribes ten times in an hour, and the write is unauthenticated.
@@ -29,58 +32,49 @@ const limiter = new FixedWindowRateLimiter(
   60 * 60_000,
 )
 
-/** Signals that a write lost to an address that is already on the list. */
-function isDuplicate(error: unknown): boolean {
-  const message = error instanceof Error ? error.message.toLowerCase() : ''
-  const name = error instanceof Error ? error.name : ''
-  return (
-    name === 'ValidationError' ||
-    message.includes('unique') ||
-    message.includes('duplicate') ||
-    (typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      // Postgres unique_violation.
-      (error as { code?: unknown }).code === '23505')
-  )
-}
-
-async function record(email: string, source: string): Promise<SignupStatus> {
-  if (!isSubmittableEmail(email)) return 'invalid'
-
-  // Answered as a generic failure rather than its own status: a throttled
-  // submitter is either a script, which is told nothing useful, or a person who
-  // has already subscribed several times over and is best served by stopping.
-  if (!limiter.check(clientKey(await headers())).allowed) return 'error'
+async function record(
+  email: string,
+  source: string | (() => Promise<string>),
+): Promise<SignupResult> {
+  if (!isSubmittableEmail(email)) return { status: 'invalid' }
+  if (!limiter.check(clientKey(await headers())).allowed) {
+    return { status: 'error' }
+  }
 
   try {
     const payload = await getPayloadClient()
 
-    // Subscribing twice is a normal thing for a reader to do, and the honest
-    // answer to it is "you're subscribed" — not an error. Matching on the
-    // write's error text alone did not survive contact with Payload, which
-    // rejects a duplicate as a field validation failure whose message never
-    // mentions the constraint, so the address is checked first and the error
-    // is treated as the race it would have to be.
-    const existing = await payload.find({
-      collection: 'newsletter-signups',
-      where: { email: { equals: email } },
-      limit: 1,
-      depth: 0,
-      overrideAccess: true,
-    })
-    if (existing.totalDocs > 0) return 'success'
+    const lookup = () =>
+      payload.find({
+        collection: 'newsletter-signups',
+        where: { email: { equals: email } },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      })
 
-    await payload.create({
-      collection: 'newsletter-signups',
-      data: { email, source },
-      overrideAccess: true,
-    })
-  } catch (error) {
-    if (!isDuplicate(error)) return 'error'
+    if (!(await lookup()).totalDocs) {
+      const firstSource = typeof source === 'string' ? source : await source()
+      try {
+        await payload.create({
+          collection: 'newsletter-signups',
+          data: { email, source: firstSource },
+          overrideAccess: true,
+        })
+      } catch {
+        // Concurrent first submissions can lose the unique-key race. Verify
+        // the row exists before treating any write failure as a duplicate.
+        if (!(await lookup()).totalDocs) return { status: 'error' }
+      }
+    }
+  } catch {
+    return { status: 'error' }
   }
 
-  return 'success'
+  // Capturing an address locally cannot grant or restore email consent. The
+  // reader submits directly on Klaviyo's hosted page, including on retries.
+  const url = getNewsletterSubscribeUrl()
+  return url ? { status: 'continue', url } : { status: 'unavailable' }
 }
 
 function normalise(formData: FormData): string {
@@ -90,7 +84,7 @@ function normalise(formData: FormData): string {
 }
 
 export async function subscribeToNewsletter(formData: FormData) {
-  const status = await record(normalise(formData), 'newsletter-page')
+  const { status } = await record(normalise(formData), 'newsletter-page')
   redirect(`${NEWSLETTER_PATH}?status=${status}`)
 }
 
@@ -102,9 +96,9 @@ export async function subscribeToNewsletter(formData: FormData) {
  * This one returns the status so the modal can answer in place.
  */
 export async function subscribeFromModal(
-  _previous: SignupStatus | null,
+  _previous: SignupResult | null,
   formData: FormData,
-): Promise<SignupStatus> {
+): Promise<SignupResult> {
   return record(normalise(formData), 'subscribe-modal')
 }
 
@@ -144,8 +138,7 @@ async function articleSource(formData: FormData): Promise<string> {
     if (!campaign?.slug || !isCampaignLive(campaign)) return ARTICLE_SOURCE
     return `${ARTICLE_SOURCE}:${campaign.slug}`
   } catch {
-    // Attribution is not worth failing a subscription over. The address still
-    // gets on the list, filed under the default source.
+    // Keep local capture available when campaign attribution is unavailable.
     return ARTICLE_SOURCE
   }
 }
@@ -158,8 +151,8 @@ async function articleSource(formData: FormData): Promise<string> {
  * away their position in it.
  */
 export async function subscribeFromArticle(
-  _previous: SignupStatus | null,
+  _previous: SignupResult | null,
   formData: FormData,
-): Promise<SignupStatus> {
-  return record(normalise(formData), await articleSource(formData))
+): Promise<SignupResult> {
+  return record(normalise(formData), () => articleSource(formData))
 }

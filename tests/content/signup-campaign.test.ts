@@ -110,8 +110,16 @@ describe('resolveSignupCopy', () => {
 
     expect(copy.heading).toBe('Stay close to the work')
     expect(copy.submitLabel).toBe('Subscribe')
-    expect(copy.successMessage).toContain('on the list')
     expect(copy.body).toBe('')
     expect(copy.privacyLink).toBe('')
+  })
+
+  it('keeps legacy confirmation messages out of the signup form', () => {
+    const copy = resolveSignupCopy(
+      { campaign: campaign({ successMessage: 'You are subscribed.' }) },
+      NOW,
+    )
+
+    expect(copy).not.toHaveProperty('successMessage')
   })
 })

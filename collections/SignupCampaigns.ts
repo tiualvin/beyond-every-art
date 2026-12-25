@@ -18,9 +18,8 @@ import { slugField } from '../fields/slug'
  * a value the server would be trusting the client to tell it, which is the
  * reason `subscribeFromArticle` reported one flat source until now.
  *
- * Deliberately no provider list id. There is no sending platform wired up, and
- * a field for a system that does not exist invites somebody to fill it with a
- * value nothing reads.
+ * Every placement leads to the same Klaviyo list. A campaign controls its
+ * editorial offer and local attribution.
  */
 export const SignupCampaigns: CollectionConfig = {
   slug: 'signup-campaigns',
@@ -93,7 +92,9 @@ export const SignupCampaigns: CollectionConfig = {
       name: 'successMessage',
       type: 'textarea',
       admin: {
-        description: 'Shown in place of the form once somebody has signed up.',
+        readOnly: true,
+        description:
+          'Legacy confirmation copy. Klaviyo now handles the confirmation step.',
       },
     },
     {

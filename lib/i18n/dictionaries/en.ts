@@ -45,10 +45,12 @@ export const en = {
     close: 'Close',
   },
   subscribe: {
-    onTheList: 'You’re on the list',
-    onTheListBody:
-      'New stories on materials, technique, and meaning — delivered when they’re ready.',
-    done: 'Done',
+    handoffTitle: 'Finish signing up',
+    handoffBody:
+      'Enter the same email address on Klaviyo’s signup form, then use the link in the confirmation email to finish subscribing.',
+    continueToKlaviyo: 'Continue to Klaviyo',
+    unavailable:
+      'Newsletter signup is temporarily unavailable. Please try again later.',
     title: 'Stay close to the work',
     lede: 'Read the journal, or back it — and open the pieces written for members.',
     chooseMembership: 'Choose a membership',

@@ -37,10 +37,12 @@ export const de: Dictionary = {
     close: 'Schließen',
   },
   subscribe: {
-    onTheList: 'Sie stehen auf der Liste',
-    onTheListBody:
-      'Neue Beiträge über Material, Technik und Bedeutung – sobald sie fertig sind. Der Newsletter erscheint auf Englisch.',
-    done: 'Fertig',
+    handoffTitle: 'Anmeldung abschließen',
+    handoffBody:
+      'Geben Sie dieselbe E-Mail-Adresse im Anmeldeformular von Klaviyo ein. Schließen Sie die Anmeldung über den Link in der Bestätigungsmail ab.',
+    continueToKlaviyo: 'Weiter zu Klaviyo',
+    unavailable:
+      'Die Newsletter-Anmeldung ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
     title: 'Bleiben Sie nah an der Arbeit',
     lede: 'Lesen Sie das Journal oder unterstützen Sie es – und öffnen Sie die Beiträge für Mitglieder.',
     chooseMembership: 'Mitgliedschaft wählen',

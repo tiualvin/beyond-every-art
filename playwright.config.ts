@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+import { fixtures } from './e2e/fixtures'
+
 const localOrigin = 'http://127.0.0.1:3000'
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || localOrigin
 const startsLocalServer = !process.env.PLAYWRIGHT_BASE_URL
@@ -131,6 +133,7 @@ const productionServer = {
     ...mcpEnvironment,
     ...storageEnvironment,
     ...indexNowEnvironment,
+    KLAVIYO_SUBSCRIBE_PAGE_URL: fixtures.newsletter.subscribePage,
     ...analyticsEnvironment,
     ...rateLimitOverrides,
   },
@@ -141,6 +144,7 @@ const developmentServer = {
     ...mcpEnvironment,
     ...storageEnvironment,
     ...indexNowEnvironment,
+    KLAVIYO_SUBSCRIBE_PAGE_URL: fixtures.newsletter.subscribePage,
     ...analyticsEnvironment,
     ...rateLimitOverrides,
   },
