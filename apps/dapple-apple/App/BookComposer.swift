@@ -26,9 +26,7 @@ struct OpenVolume: View {
                     }
                     ForEach(book.pages, id: \.self) { pageID in
                         let page = Artwork.page(id: pageID)
-                        Button {
-                            if let page { shelf.open(page, from: book.title) }
-                        } label: {
+                        DrawingLink(shelf: shelf, page: page, origin: book.title) {
                             HStack(spacing: 16) {
                                 LinkedPrint(shelf: shelf, id: pageID).frame(width: 66, height: 86)
                                 VStack(alignment: .leading, spacing: 5) {

@@ -3,6 +3,7 @@ import SwiftUI
 struct JournalComposer: View {
     let shelf: Bookshelf
     @State private var draft: JournalDraft
+    @State private var anchor = PrintAnchor()
     @State private var picking = false
     @State private var reflecting = false
     @State private var confirming = false
@@ -208,6 +209,7 @@ struct JournalComposer: View {
         return layout {
             LinkedPrint(shelf: shelf, id: id, radius: 10)
                 .frame(width: 104, height: 132)
+                .environment(\.printAnchor, anchor)
                 .shadow(color: .black.opacity(0.10), radius: 6, y: 3)
             VStack(alignment: .leading, spacing: 4) {
                 Text(page?.title ?? "Unavailable drawing").font(.headline)
@@ -338,7 +340,7 @@ struct JournalComposer: View {
             }
             guard saved else { return }
             if case .color(let page) = action {
-                shelf.open(page, from: "Journal entry")
+                shelf.open(page, from: "Journal entry", preview: anchor.snapshot(for: page))
             } else {
                 shelf.composing = nil
             }

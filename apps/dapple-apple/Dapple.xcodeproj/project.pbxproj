@@ -14,6 +14,7 @@
 		BB57E4479D379434C7DDF50B /* ColorTray.swift in Sources */ = { isa = PBXBuildFile; fileRef = 1D57D379E6A009BA55AFA88D /* ColorTray.swift */; };
 		D16DDE782B371F89B0A32791 /* DappleApp.swift in Sources */ = { isa = PBXBuildFile; fileRef = B5578D0907CFC13C89F2058A /* DappleApp.swift */; };
 		1ABD04CEC7A56FB6BA0DEB10 /* EditorView.swift in Sources */ = { isa = PBXBuildFile; fileRef = 9108AA2D10810FFC58272386 /* EditorView.swift */; };
+		73447D3288754CFD82CD561D /* OpeningArtwork.swift in Sources */ = { isa = PBXBuildFile; fileRef = 97CE689800A14B29A2A78DD4 /* OpeningArtwork.swift */; };
 		44B4F39EC6B6357C55F7645F /* GalleryCard.swift in Sources */ = { isa = PBXBuildFile; fileRef = F000905A97346F51472D63BB /* GalleryCard.swift */; };
 		DE1548022313D1F9A9537FAF /* MyPalettesView.swift in Sources */ = { isa = PBXBuildFile; fileRef = D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */; };
 		D11ABE71AC418A01C962B4C3 /* PortfolioExport.swift in Sources */ = { isa = PBXBuildFile; fileRef = E7635A0623A6803612EBA8FD /* PortfolioExport.swift */; };
@@ -46,6 +47,7 @@
 		2FEE77E840FD741C657F464F /* Artwork.swift in Sources */ = { isa = PBXBuildFile; fileRef = C6B0C677FE03C14C2AFC7444 /* Artwork.swift */; };
 		E1D0F2499E9339F7567C5B86 /* CanvasInput.swift in Sources */ = { isa = PBXBuildFile; fileRef = B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */; };
 		FA45DA7C51CDFB0A3FFD56DF /* EditorLayout.swift in Sources */ = { isa = PBXBuildFile; fileRef = AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */; };
+		DF27A4C366434A059EB8FE10 /* PageOpening.swift in Sources */ = { isa = PBXBuildFile; fileRef = EE3EE48C4F594BFB9BEACBAF /* PageOpening.swift */; };
 		EDC11588C5690B58CF547872 /* Gallery.swift in Sources */ = { isa = PBXBuildFile; fileRef = 4AB82595451F3E30A052A895 /* Gallery.swift */; };
 		B8F37281CA242CF57C1E43DB /* PaletteWorkshop.swift in Sources */ = { isa = PBXBuildFile; fileRef = D3B3AA695D3F5CA4C12D4914 /* PaletteWorkshop.swift */; };
 		9693114BE0FD26E64A007282 /* CreativeSpace.swift in Sources */ = { isa = PBXBuildFile; fileRef = AEB9E88E9B56B63AD4F1C105 /* CreativeSpace.swift */; };
@@ -142,6 +144,7 @@
 		1D57D379E6A009BA55AFA88D /* ColorTray.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorTray.swift; sourceTree = "<group>"; };
 		B5578D0907CFC13C89F2058A /* DappleApp.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DappleApp.swift; sourceTree = "<group>"; };
 		9108AA2D10810FFC58272386 /* EditorView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
+		97CE689800A14B29A2A78DD4 /* OpeningArtwork.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningArtwork.swift; sourceTree = "<group>"; };
 		F000905A97346F51472D63BB /* GalleryCard.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryCard.swift; sourceTree = "<group>"; };
 		D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyPalettesView.swift; sourceTree = "<group>"; };
 		E7635A0623A6803612EBA8FD /* PortfolioExport.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioExport.swift; sourceTree = "<group>"; };
@@ -223,6 +226,7 @@
 		C6B0C677FE03C14C2AFC7444 /* Artwork.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Artwork.swift; sourceTree = "<group>"; };
 		B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasInput.swift; sourceTree = "<group>"; };
 		AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorLayout.swift; sourceTree = "<group>"; };
+		EE3EE48C4F594BFB9BEACBAF /* PageOpening.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageOpening.swift; sourceTree = "<group>"; };
 		4AB82595451F3E30A052A895 /* Gallery.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gallery.swift; sourceTree = "<group>"; };
 		D3B3AA695D3F5CA4C12D4914 /* PaletteWorkshop.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaletteWorkshop.swift; sourceTree = "<group>"; };
 		AEB9E88E9B56B63AD4F1C105 /* CreativeSpace.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreativeSpace.swift; sourceTree = "<group>"; };
@@ -352,6 +356,7 @@
 				1D57D379E6A009BA55AFA88D /* ColorTray.swift */,
 				B5578D0907CFC13C89F2058A /* DappleApp.swift */,
 				9108AA2D10810FFC58272386 /* EditorView.swift */,
+				97CE689800A14B29A2A78DD4 /* OpeningArtwork.swift */,
 				F000905A97346F51472D63BB /* GalleryCard.swift */,
 				D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */,
 				E7635A0623A6803612EBA8FD /* PortfolioExport.swift */,
@@ -410,6 +415,7 @@
 				C6B0C677FE03C14C2AFC7444 /* Artwork.swift */,
 				B6E1945DD192C2DD913B4EB2 /* CanvasInput.swift */,
 				AA3EA839B35F7FD1E1CD1FE9 /* EditorLayout.swift */,
+				EE3EE48C4F594BFB9BEACBAF /* PageOpening.swift */,
 				4AB82595451F3E30A052A895 /* Gallery.swift */,
 				D3B3AA695D3F5CA4C12D4914 /* PaletteWorkshop.swift */,
 				AEB9E88E9B56B63AD4F1C105 /* CreativeSpace.swift */,
@@ -678,6 +684,7 @@
 				BB57E4479D379434C7DDF50B /* ColorTray.swift in Sources */,
 				D16DDE782B371F89B0A32791 /* DappleApp.swift in Sources */,
 				1ABD04CEC7A56FB6BA0DEB10 /* EditorView.swift in Sources */,
+				73447D3288754CFD82CD561D /* OpeningArtwork.swift in Sources */,
 				44B4F39EC6B6357C55F7645F /* GalleryCard.swift in Sources */,
 				DE1548022313D1F9A9537FAF /* MyPalettesView.swift in Sources */,
 				D11ABE71AC418A01C962B4C3 /* PortfolioExport.swift in Sources */,
@@ -710,6 +717,7 @@
 				2FEE77E840FD741C657F464F /* Artwork.swift in Sources */,
 				E1D0F2499E9339F7567C5B86 /* CanvasInput.swift in Sources */,
 				FA45DA7C51CDFB0A3FFD56DF /* EditorLayout.swift in Sources */,
+				DF27A4C366434A059EB8FE10 /* PageOpening.swift in Sources */,
 				EDC11588C5690B58CF547872 /* Gallery.swift in Sources */,
 				B8F37281CA242CF57C1E43DB /* PaletteWorkshop.swift in Sources */,
 				9693114BE0FD26E64A007282 /* CreativeSpace.swift in Sources */,

@@ -118,35 +118,53 @@ private struct EditorStage<Content: View>: View {
     let active: Bool
     @ViewBuilder let content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var scene
     @Environment(\.dappleTheme) private var theme
 
     var body: some View {
-        // Keep the editor's safe area stable during the final cover refresh.
-        let activeEditor = active ? shelf.studio : nil
-        let editing = activeEditor.map { $0.recovery == nil } ?? false
+        let editor = active ? shelf.studio : nil
+        let animate = !reduceMotion && !voiceOver && scene == .active
+        let opening = active && animate ? shelf.opening : nil
+        let editing = opening != nil || editor.map { $0.recovery == nil } == true
+        let showContent = editor == nil || opening != nil
         ZStack {
             theme.background.ignoresSafeArea()
-            // Keep the selected tab, filter and scroll position through a
-            // drawing session. The gallery never intercepts editor touches.
+            // Mount the canvas at its final size. Only the print in front of
+            // the gallery moves. Keep it out of the input and accessibility trees.
+            if let editor {
+                OpenPage(studio: editor, shelf: shelf)
+                    .allowsHitTesting(opening == nil)
+                    .accessibilityHidden(opening != nil)
+            }
             content()
+                .background(theme.background.ignoresSafeArea())
                 .allowsHitTesting(!shelf.busy && shelf.studio == nil)
                 .disabled(shelf.busy || shelf.studio != nil)
-                .accessibilityHidden(shelf.studio != nil)
-            // Cross the ready, opaque editor over a stationary gallery. Never
-            // animate scroll position, tab content, or paper coordinates.
-            ZStack {
-                if let studio = activeEditor {
-                    OpenPage(studio: studio, shelf: shelf)
-                        .transition(reduceMotion ? AnyTransition.identity : .opacity)
+                .accessibilityHidden(shelf.studio != nil || opening != nil)
+                .opacity(showContent ? 1 : 0)
+                .transaction(value: showContent) { transaction in
+                    // At handoff reveal the canvas directly beneath the print.
+                    // A second fade here would briefly show the gallery again.
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
                 }
+            if let opening {
+                OpeningArtwork(preview: opening, shelf: shelf)
+                    .id(opening.id)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                    // Keep the departing print in front throughout the reveal.
+                    .zIndex(1)
             }
-            .animation(reduceMotion ? nil : GleamMotion.page, value: activeEditor != nil)
-            if shelf.busy && shelf.studio == nil {
-                PageActivity(label: "Preparing page")
+            if active && shelf.busy && shelf.studio == nil {
+                PageActivity(label: "Preparing page", delay: opening == nil ? 160 : 650).zIndex(2)
             }
         }
         .statusBarHidden(editing)
         .persistentSystemOverlays(editing ? .hidden : .automatic)
+        .onChange(of: active && !animate ? shelf.opening?.id : nil, initial: true) { _, id in
+            if let id { shelf.finishOpening(id) }
+        }
         .alert(
             item: Binding<Bookshelf.Problem?>(
                 get: { active ? shelf.problem : nil },
@@ -162,6 +180,7 @@ private struct EditorStage<Content: View>: View {
 /// Only the indicator waits. SwiftUI cancels the task on removal.
 private struct PageActivity: View {
     let label: String
+    var delay = 160
     @State private var visible = false
 
     var body: some View {
@@ -172,7 +191,7 @@ private struct PageActivity: View {
             }
         }
         .task {
-            do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
             visible = true
         }
     }

@@ -39,6 +39,62 @@ final class InteractionTests: XCTestCase {
         XCTAssertFalse(engine.needsFit)
     }
 
+    func testOpeningUsesTheActualPrintThenLandsExactlyOnFit() {
+        let windows: [(CGFloat, CGFloat, EditorLayout.Insets)] = [
+            (320, 568, .init(top: 20)), (414, 896, .init(top: 48, bottom: 34)),
+            (844, 390, .init(left: 47, bottom: 21, right: 47)), (504, 760, .init(top: 24, bottom: 20)),
+            (834, 1194, .init(top: 24, bottom: 20)), (1194, 834, .init(top: 24, bottom: 20)),
+        ]
+        for page in Artwork.all {
+            let print = page.illustration
+            for (width, height, insets) in windows {
+                let viewport = CGSize(width: width, height: height)
+                for largeType in [false, true] {
+                    let layout = EditorLayout(
+                        size: viewport, insets: insets, largeText: largeType, paper: page.paper)
+                    let scale = min(140 / print.width, 164 / print.height)
+                    for x in [CGFloat(12), width - 152] {
+                        let frame = CGRect(x: x, y: 154, width: print.width * scale, height: print.height * scale)
+                        let source = PrintLocation(bounds: frame, window: viewport)
+                        let lift = PageOpening(page: page, source: source, layout: layout)
+                        XCTAssertTrue(lift.fromTile)
+                        XCTAssertEqual(lift.start.screen(print.origin).x, frame.minX, accuracy: 0.001)
+                        XCTAssertEqual(lift.start.screen(print.origin).y, frame.minY, accuracy: 0.001)
+                        XCTAssertEqual(lift.start.center, frame.center)
+                        XCTAssertEqual(lift.start.angle, 0)
+                        XCTAssertEqual(lift.end, layout.fitted)
+                        XCTAssertEqual(lift.end.angle, 0)
+                    }
+                }
+            }
+        }
+    }
+
+    func testOpeningRejectsOffscreenInvalidAndPreRotationLocations() {
+        let page = Artwork.hillsideCottages
+        let viewport = CGSize(width: 1194, height: 834)
+        let layout = EditorLayout(size: viewport, paper: page.paper)
+        let bounds = CGRect(x: 12, y: 180, width: 160, height: 100)
+        let sources: [PrintLocation?] = [
+            nil, .init(bounds: .null, window: viewport), .init(bounds: .zero, window: viewport),
+            .init(bounds: bounds, window: CGSize(width: 834, height: 1194)),
+            .init(bounds: bounds.offsetBy(dx: -190, dy: 0), window: viewport),
+            .init(bounds: bounds.offsetBy(dx: 0, dy: -310), window: viewport),
+            .init(bounds: CGRect(x: CGFloat.nan, y: 0, width: 20, height: 20), window: viewport),
+            .init(bounds: CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 20), window: viewport),
+        ]
+        for source in sources {
+            let lift = PageOpening(page: page, source: source, layout: layout)
+            XCTAssertFalse(lift.fromTile)
+            XCTAssertEqual(lift.start.center, layout.fitted.center)
+            XCTAssertGreaterThan(lift.start.scale, 0)
+            XCTAssertLessThan(lift.start.scale, lift.end.scale)
+            XCTAssertEqual(lift.end, layout.fitted)
+        }
+        let partial = PrintLocation(bounds: bounds.offsetBy(dx: 0, dy: -210), window: viewport)
+        XCTAssertTrue(PageOpening(page: page, source: partial, layout: layout).fromTile)
+    }
+
     func testAllPagesOpenAndRefitUprightAcrossOrientationChanges() throws {
         let painting = try Painting(guide: Fixture.guide)
         // Also exercise a wide sheet, even though today's catalog is portrait.

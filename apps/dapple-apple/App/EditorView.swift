@@ -10,9 +10,7 @@ struct EditorView: View {
     let studio: Studio
     let origin: String
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.layoutDirection) private var direction
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var focus: EditorFocus?
     @State private var tipVisible = true
@@ -21,21 +19,8 @@ struct EditorView: View {
     private var motion: Animation? { reduceMotion ? nil : GleamMotion.selection }
 
     var body: some View {
-        // Read the safe insets before extending the drawing plane underneath
-        // them. Both geometry readers describe the current window, even in
-        // Split View. All transforms and touch coordinates use the inner one.
-        GeometryReader { safe in
-            let edges = safe.safeAreaInsets
-            let insets = EditorLayout.Insets(
-                top: edges.top, left: direction == .leftToRight ? edges.leading : edges.trailing,
-                bottom: edges.bottom, right: direction == .leftToRight ? edges.trailing : edges.leading)
-            GeometryReader { window in
-                editor(
-                    EditorLayout(
-                        size: window.size, insets: insets, largeText: type >= .xxLarge,
-                        paper: studio.artwork.paper))
-            }
-            .ignoresSafeArea(.container, edges: .all)
+        EditorGeometry(page: studio.artwork) { layout in
+            editor(layout)
         }
     }
 

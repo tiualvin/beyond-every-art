@@ -84,9 +84,7 @@ struct ColorJournalView: View {
         {
             // Home still features the daily page when the journal points at
             // a different creation. Keep both drawings within reach.
-            Button {
-                shelf.open(shelf.today, from: "Color Journal")
-            } label: {
+            DrawingLink(shelf: shelf, page: shelf.today, origin: "Color Journal") {
                 HStack(spacing: 14) {
                     GalleryPaper(shelf: shelf, page: shelf.today, radius: 6, inset: 1)
                         .frame(width: 52, height: 68)
@@ -282,6 +280,7 @@ struct JournalDetail: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dappleTheme) private var theme
     @State private var confirming = false
+    @State private var anchor = PrintAnchor()
 
     var body: some View {
         ScrollView {
@@ -292,13 +291,14 @@ struct JournalDetail: View {
                             JournalColorStudy(entry: entry)
                         } else {
                             JournalLeaf(shelf: shelf, entry: entry)
+                                .environment(\.printAnchor, anchor)
                         }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("journal-detail")
                     if let page = entry.pageID.flatMap({ Artwork.page(id: $0) }), shelf.catalog.permits(page) {
                         StudioAction(title: "Tap to color", symbol: "paintbrush") {
-                            shelf.open(page, from: "Journal entry")
+                            shelf.open(page, from: "Journal entry", preview: anchor.snapshot(for: page))
                         }
                     }
                     StoreStatus(store: shelf.journal)

@@ -90,6 +90,8 @@ final class Studio {
         let folder: URL
     }
     var backup: Backup?
+    // A single handoff signal for this editor, never per-stroke view state.
+    var firstFrameReady = false
     var needsFit = false
     var problem: Problem?
 

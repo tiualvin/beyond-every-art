@@ -99,6 +99,7 @@ struct TodayInColor: View {
     let shelf: Bookshelf
     let journalLink: Bool
     var layout: StudioLayout? = nil
+    @State private var anchor = PrintAnchor()
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.colorSchemeContrast) private var contrast
@@ -169,7 +170,9 @@ struct TodayInColor: View {
     }
 
     private func openDrawing() {
-        if let page { shelf.open(page, from: journalLink ? "Studio" : "Color Journal") }
+        if let page {
+            shelf.open(page, from: journalLink ? "Studio" : "Color Journal", preview: anchor.snapshot(for: page))
+        }
     }
 
     private var actions: some View {
@@ -257,6 +260,7 @@ struct TodayInColor: View {
     private func artwork(wide: Bool) -> some View {
         VStack(spacing: 8) {
             LinkedPrint(shelf: shelf, id: entry?.pageID ?? shelf.today.id, radius: 12)
+                .environment(\.printAnchor, anchor)
                 .aspectRatio(0.76, contentMode: .fit)
                 .shadow(color: .black.opacity(0.12), radius: 7, y: 4)
             Text(page?.title ?? "Drawing unavailable").font(.caption.weight(.medium)).lineLimit(2)

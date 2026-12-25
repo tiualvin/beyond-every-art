@@ -1,5 +1,17 @@
 import Foundation
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 import Observation
+
+/// Ephemeral, never persisted. The snapshot contains just the print, never a
+/// screen capture, journal text or controls. The editor still loads from disk.
+struct OpeningPrint: Identifiable {
+    let id = UUID()
+    let page: Artwork
+    let image: CGImage
+    let source: PrintLocation?
+}
 
 /// The gallery owns the preferences until the editor opens. Finish the last
 /// queued write before handing the book to the editor's independent save queue.
@@ -28,6 +40,7 @@ final class Bookshelf {
     private(set) var today = DailyPage.page(on: Date())
     private(set) var localDay = LocalDay()
     private(set) var studio: Studio?
+    private(set) var opening: OpeningPrint?
     private(set) var busy = false
     private(set) var settingsIssue = false
     private(set) var savingSettings = false
@@ -91,9 +104,16 @@ final class Bookshelf {
         }
     }
 
-    func open(_ page: Artwork, from origin: String? = nil) {
+    func finishOpening(_ id: UUID) {
+        // A previous animation can complete after a cancellation or retry.
+        if opening?.id == id { opening = nil }
+    }
+
+    func open(_ page: Artwork, from origin: String? = nil, preview: OpeningPrint? = nil) {
         guard !busy, studio == nil, catalog.permits(page) else { return }
         editorOrigin = origin ?? selection.tab.rawValue
+        let needsReview = catalog[page].needsReview
+        opening = !needsReview && preview?.page == page ? preview : nil
         busy = true
         Task {
             defer { busy = false }
@@ -106,9 +126,17 @@ final class Bookshelf {
                 // A quick first tap can land before the launch task finishes.
                 if !collection.loaded && !collection.unavailable { await collection.load() }
                 let editor = Studio(book, personalPalettes: collection.value.palettes)
-                if book.recovery == nil { editor.open() }
+                if book.recovery == nil {
+                    if preview == nil && !needsReview {
+                        opening = OpeningPrint(page: page, image: book.cover, source: nil)
+                    }
+                    editor.open()
+                } else {
+                    opening = nil
+                }
                 studio = editor
             } catch {
+                opening = nil
                 showProblem(error, page: page)
             }
         }
@@ -116,6 +144,7 @@ final class Bookshelf {
 
     func cancelRecovery() {
         guard let editor = studio, editor.recovery != nil, !editor.busy else { return }
+        opening = nil
         studio = nil
     }
 
@@ -132,6 +161,7 @@ final class Bookshelf {
             catalog[page] = summary
             lastDisplays[page.id] = editor.gpu == nil || editor.softwareDisplay ? "Software" : "Metal"
             catalog.kit = editor.kit
+            opening = nil
             studio = nil
             busy = false
             if settingsIssue { saveSettings() }

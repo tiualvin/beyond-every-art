@@ -115,9 +115,7 @@ struct JournalPrints: View {
             HStack(alignment: .top, spacing: 16) {
                 ForEach(pages, id: \.self) { id in
                     if let page = Artwork.page(id: id), shelf.catalog.permits(page) {
-                        Button {
-                            shelf.open(page, from: "Color Journal")
-                        } label: {
+                        DrawingLink(shelf: shelf, page: page, origin: "Color Journal") {
                             VStack(alignment: .leading, spacing: 8) {
                                 GalleryPaper(shelf: shelf, page: page, radius: 9, inset: 2)
                                     .frame(width: 132, height: 166)

@@ -108,6 +108,66 @@ final class BookshelfTests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningPrintCannotSwitchDocumentsBlockRecoveryOrSurviveAStaleCallback() async throws {
+        let shelf = launch()
+        let image = try OpenBook.load(.bakeryNap, from: storage, kit: shelf.kit).cover
+        let location = PrintLocation(
+            bounds: CGRect(x: 12, y: 162, width: 180, height: 216), window: CGSize(width: 414, height: 896))
+        let first = OpeningPrint(page: .bakeryNap, image: image, source: location)
+        shelf.open(.moonriseCove, preview: first)
+        XCTAssertNil(shelf.opening)
+        XCTAssertFalse(shelf.busy)
+        shelf.open(.bakeryNap, from: "Search", preview: first)
+        XCTAssertEqual(shelf.opening?.id, first.id)
+        shelf.open(.breadDay)
+        try await settle(shelf)
+        let editor = try XCTUnwrap(shelf.studio)
+        XCTAssertEqual(shelf.editorOrigin, "Search")
+        XCTAssertEqual(editor.artwork, .bakeryNap)
+        XCTAssertFalse(editor.canUndo)
+        shelf.finishOpening(UUID())
+        XCTAssertEqual(shelf.opening?.id, first.id)
+        shelf.finishOpening(first.id)
+        XCTAssertNil(shelf.opening)
+        try await close(shelf, editor: editor)
+
+        // Returning from a modal has no valid tile geometry. A completion
+        // from the previous lift must not remove this new, centered print.
+        shelf.open(.pondPals, from: "My Bookshelf")
+        try await settle(shelf)
+        let current = try XCTUnwrap(shelf.opening)
+        XCTAssertNil(current.source)
+        XCTAssertEqual(current.page, .pondPals)
+        shelf.finishOpening(first.id)
+        XCTAssertEqual(shelf.opening?.id, current.id)
+        try await close(shelf, editor: XCTUnwrap(shelf.studio))
+        XCTAssertNil(shelf.opening)
+    }
+
+    @MainActor
+    func testFailedOpenClearsThePrintAndReenablesBrowsing() async throws {
+        // A stale in-memory catalogue is insufficient. The real document
+        // must still be authorized by the local receipt on disk.
+        let old = GalleryCatalog(unlocked: [.moonriseCove])
+        let shelf = Bookshelf(storage: storage, catalog: old)
+        let image = try OpenBook.load(.bakeryNap, from: storage, kit: shelf.kit).cover
+        let print = OpeningPrint(page: .moonriseCove, image: image, source: nil)
+        shelf.open(.moonriseCove, from: "Search", preview: print)
+        XCTAssertEqual(shelf.opening?.id, print.id)
+        try await settle(shelf)
+        XCTAssertNil(shelf.opening)
+        XCTAssertNil(shelf.studio)
+        XCTAssertNotNil(shelf.problem)
+        XCTAssertFalse(shelf.busy)
+        shelf.problem = nil
+        shelf.open(.bakeryNap, from: "Search")
+        try await settle(shelf)
+        let editor = try XCTUnwrap(shelf.studio)
+        XCTAssertEqual(editor.artwork, .bakeryNap)
+        try await close(shelf, editor: editor)
+    }
+
+    @MainActor
     func testSeparateAdAccessAndReopeningWithOffersDisabled() async throws {
         let shelf = launch()
         shelf.open(.moonriseCove)
@@ -157,11 +217,14 @@ final class BookshelfTests: XCTestCase {
         let shelf = launch()
         shelf.change(.breadDay, .starter(false))
         try await settle(shelf)
+        let image = try OpenBook.load(.breadDay, from: storage, kit: shelf.kit).cover
+        let preview = OpeningPrint(page: .breadDay, image: image, source: nil)
         let damaged = root.appendingPathComponent("bread-day/page.json")
         let bytes = Data("interrupted".utf8)
         try bytes.write(to: damaged, options: .atomic)
-        shelf.open(.breadDay)
+        shelf.open(.breadDay, preview: preview)
         try await settle(shelf)
+        XCTAssertNil(shelf.opening, "A stale preview must never cover recovery actions")
         XCTAssertNotNil(shelf.studio?.recovery)
         XCTAssertFalse(shelf.studio?.editing ?? true)
         shelf.cancelRecovery()
@@ -348,6 +411,50 @@ final class BookshelfTests: XCTestCase {
         }
 
         @MainActor
+        func testPrintOriginFollowsHostScrollingAndDetachment() async throws {
+            let scene = try XCTUnwrap(
+                UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            let parent = UIViewController()
+            window.rootViewController = parent
+            window.isHidden = false
+            defer {
+                window.isHidden = true
+                window.rootViewController = nil
+            }
+            let scroll = UIScrollView(frame: CGRect(x: 14, y: 65, width: 240, height: 240))
+            scroll.contentInsetAdjustmentBehavior = .never
+            scroll.contentSize = CGSize(width: 240, height: 720)
+            parent.view.addSubview(scroll)
+            let anchor = PrintAnchor()
+            let image = try OpenBook.load(.bakeryNap, from: storage, kit: BrushKit()).cover
+            let host = UIHostingController(
+                rootView: Color.white.frame(width: 122, height: 146)
+                    .locatePrint(.bakeryNap, image: image, at: anchor))
+            parent.addChild(host)
+            host.view.frame = CGRect(x: 22, y: 64, width: 122, height: 146)
+            scroll.addSubview(host.view)
+            host.didMove(toParent: parent)
+            window.layoutIfNeeded()
+            host.view.layoutIfNeeded()
+            await Task.yield()
+            let start = try XCTUnwrap(anchor.snapshot(for: .bakeryNap)?.source)
+            let target = host.view.convert(host.view.bounds, to: window)
+            XCTAssertEqual(start.bounds.midX, target.midX, accuracy: 1)
+            XCTAssertEqual(start.bounds.midY, target.midY, accuracy: 1)
+            XCTAssertEqual(start.bounds.width, 122, accuracy: 1)
+            XCTAssertEqual(start.bounds.height, 146, accuracy: 1)
+            XCTAssertNil(anchor.snapshot(for: .breadDay))
+            scroll.setContentOffset(CGPoint(x: 0, y: 52), animated: false)
+            let moved = try XCTUnwrap(anchor.snapshot(for: .bakeryNap)?.source)
+            XCTAssertEqual(start.bounds.minY - moved.bounds.minY, 52, accuracy: 1)
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+            XCTAssertNil(anchor.snapshot(for: .bakeryNap))
+        }
+
+        @MainActor
         func testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve() {
             #if compiler(>=6.2)
                 if #available(iOS 26, *) {
@@ -367,7 +474,8 @@ final class BookshelfTests: XCTestCase {
                     XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
                     XCTAssertEqual(routes.path.count, 1)
                     let animator = delegate.tabBarController(
-                        controller, animationControllerForTransitionFrom: UIViewController(), to: UIViewController())
+                        controller, animationControllerForTransitionFrom: UIViewController(), to: UIViewController()
+                    )
                     XCTAssertEqual(animator?.transitionDuration(using: nil), 0)
                 }
             #endif

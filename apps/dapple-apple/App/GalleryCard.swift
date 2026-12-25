@@ -6,6 +6,7 @@ struct PageImage: View {
     let shelf: Bookshelf
     let page: Artwork
     var wholePage = false
+    @Environment(\.printAnchor) private var anchor
     @State private var image: CGImage?
     @State private var loaded = ""
 
@@ -50,6 +51,7 @@ struct PageImage: View {
         return Image(decorative: image, scale: 1)
             .resizable().interpolation(.high)
             .frame(width: CGFloat(image.width) * scale, height: height)
+            .locatePrint(page, image: image, at: anchor)
             .offset(y: y)
     }
 }
@@ -145,9 +147,7 @@ private struct PageButton<Content: View>: View {
         let state =
             status.finished ? "Finished" : status.personal ? "Saved on this device" : page.difficulty.rawValue
         let action = status.needsReview ? "Review " : (status.personal ? "Continue " : "Start ")
-        Button {
-            shelf.open(page, from: origin)
-        } label: {
+        DrawingLink(shelf: shelf, page: page, origin: origin) {
             content().contentShape(Rectangle())
         }
         // The whole gallery becomes inert during opening. Keep the painting

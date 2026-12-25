@@ -44,6 +44,9 @@ while IFS=$'\t' read -r kind identifier version name; do
         testClippedAwningAndColorAfterEraser testLargeTypeDarkControls \
         testAnchoredBrushStripColorShortcutAndHistory testPullDownTrayKeepsPigmentHistoryAndTool testMixColorAndResume \
         testWheelPreviewCommitsOnceBeforeDrawingSuspendingOrClosing \
+        testOpeningUsesTheActualPrintThenLandsExactlyOnFit testOpeningRejectsOffscreenInvalidAndPreRotationLocations \
+        testFailedOpenClearsThePrintAndReenablesBrowsing testPrintOriginFollowsHostScrollingAndDetachment \
+        testOpeningPrintCannotSwitchDocumentsBlockRecoveryOrSurviveAStaleCallback \
         testAllPagesOpenAndRefitUprightAcrossOrientationChanges testScenicPagesOpenInLandscapeAndReturnToFit \
         testTabletToolbarsShareTheSafeCenterAndSpreadTheirTargets \
         testTabletFitKeepsCenteredPaperClearOfControlsAndAllMenuChoices \
