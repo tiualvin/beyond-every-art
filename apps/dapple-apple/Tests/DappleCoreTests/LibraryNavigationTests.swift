@@ -207,6 +207,21 @@ final class LibraryNavigationTests: XCTestCase {
         }
     }
 
+    func testSmallerDockGraphicsLeaveTheWholeTargetAvailable() {
+        XCTAssertEqual(GalleryLayout.dockSymbolSize / 23, 0.75, accuracy: 0.001)
+        XCTAssertEqual(GalleryLayout.dockLabelSize / 13, 0.75, accuracy: 0.025)
+        for width: CGFloat in [320, 375, 390, 414, 430, 744, 834, 1194, 1366] {
+            let dock = GalleryLayout(
+                viewport: CGSize(width: width, height: 730), tab: .home,
+                accessibility: false, largeType: false)
+            XCTAssertGreaterThanOrEqual(dock.tabWidth, 68)
+            XCTAssertGreaterThanOrEqual(dock.tabHeight, 44)
+            XCTAssertGreaterThanOrEqual(dock.dockHeight, 44)
+            XCTAssertLessThan(dock.tabBarWidth + dock.dockHeight, dock.dockWidth)
+            XCTAssertEqual(dock.dockWidth, min(424, width - 32))
+        }
+    }
+
     func testLowDockSharesOneSafeAreaAndDoesNotStretchOnIPad() {
         for (inset, expected) in [(0, 8), (20, 16), (21, 16), (34, 22)] {
             let phone = GalleryLayout(

@@ -13,6 +13,18 @@ enum GalleryDestination: Hashable { case settings, journal, bookshelf, palettes,
     }
 }
 
+/// The tab controller and the rest of the app use the same navigation stack,
+/// even when the tapped button belongs to a child hosting controller.
+struct GalleryLink<Label: View>: View {
+    let value: GalleryDestination
+    @ViewBuilder let label: () -> Label
+    @Environment(GalleryRouter.self) private var routes
+
+    var body: some View {
+        Button { routes.show(value) } label: { label() }
+    }
+}
+
 struct LibraryView: View {
     @Bindable var shelf: Bookshelf
     @State private var routes = GalleryRouter()
@@ -21,68 +33,88 @@ struct LibraryView: View {
 
     var body: some View {
         NavigationStack(path: $routes.path) {
-            GeometryReader { window in
-                let layout = GalleryLayout(
-                    viewport: window.size, tab: shelf.selection.tab,
-                    accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge,
-                    bottomSafeArea: window.safeAreaInsets.bottom)
-                // Reserve the dock's entire row. Filters and cards should
-                // never be visible or tappable through a translucent control.
-                VStack(spacing: 0) {
-                    GalleryFeed(shelf: shelf, selection: $shelf.selection, layout: layout)
-                        .id(shelf.selection.tab)
-                        .transition(.identity)
-                        .transaction(value: shelf.selection.tab) { transaction in
-                            // Only the dock indicator moves when switching tabs.
-                            transaction.animation = nil
-                            transaction.disablesAnimations = true
-                        }
-                    HStack(spacing: GalleryLayout.dockGap) {
-                        GalleryTabs(selected: shelf.selection.tab, select: select, layout: layout)
-                        Button {
-                            routes.show(.search(.all))
-                        } label: {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 19, weight: .semibold))
-                                .frame(width: layout.dockHeight, height: layout.dockHeight)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(PressFeedback())
-                        .controlSurface(Circle(), interactive: true)
-                        .accessibilityLabel("Search")
-                        .accessibilityIdentifier("open-search")
-                        .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
+            gallery
+                .background(theme.background.ignoresSafeArea())
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: GalleryDestination.self) { destination in
+                    switch destination {
+                    case .search(let subject):
+                        GallerySearch(shelf: shelf, subject: subject)
+                    case .journal:
+                        ColorJournalView(shelf: shelf)
+                    case .bookshelf:
+                        MyBookshelfView(shelf: shelf)
+                    case .palettes:
+                        MyPalettesView(shelf: shelf)
+                    case .settings:
+                        settingsPage
                     }
-                    .symbolRenderingMode(.monochrome)
-                    .tint(Color.primary)
-                    .padding(.top, GalleryLayout.dockTop)
-                    .padding(.bottom, layout.dockBottom)
-                    .frame(maxWidth: .infinity)
+                }
+        }
+        .environment(routes)
+    }
+
+    @ViewBuilder private var gallery: some View {
+        #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                SystemGallery(shelf: shelf, routes: routes)
+                    .ignoresSafeArea(.container)
                     .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
                         old != new && shelf.kit.haptics
                     }
-                }
-                // Count the home indicator only once and respect side cutouts.
-                .ignoresSafeArea(.container, edges: .bottom)
+            } else {
+                fallbackGallery
             }
-            .background(theme.background.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: GalleryDestination.self) { destination in
-                switch destination {
-                case .search(let subject):
-                    GallerySearch(shelf: shelf, subject: subject)
-                case .journal:
-                    ColorJournalView(shelf: shelf)
-                case .bookshelf:
-                    MyBookshelfView(shelf: shelf)
-                case .palettes:
-                    MyPalettesView(shelf: shelf)
-                case .settings:
-                    settingsPage
+        #else
+            fallbackGallery
+        #endif
+    }
+
+    private var fallbackGallery: some View {
+        GeometryReader { window in
+            let layout = GalleryLayout(
+                viewport: window.size, tab: shelf.selection.tab,
+                accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge,
+                bottomSafeArea: window.safeAreaInsets.bottom)
+            // Reserve the dock's entire row. Filters and cards should
+            // never be visible or tappable through a translucent control.
+            VStack(spacing: 0) {
+                GalleryFeed(shelf: shelf, selection: $shelf.selection, layout: layout)
+                    .id(shelf.selection.tab)
+                    .transition(.identity)
+                    .transaction(value: shelf.selection.tab) { transaction in
+                        // Only the dock indicator moves when switching tabs.
+                        transaction.animation = nil
+                        transaction.disablesAnimations = true
+                    }
+                HStack(spacing: GalleryLayout.dockGap) {
+                    GalleryTabs(selected: shelf.selection.tab, select: select, layout: layout)
+                    Button {
+                        routes.show(.search(.all))
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 19, weight: .semibold))
+                            .frame(width: layout.dockHeight, height: layout.dockHeight)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressFeedback())
+                    .controlSurface(Circle(), interactive: true)
+                    .accessibilityLabel("Search")
+                    .accessibilityIdentifier("open-search")
+                    .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
+                }
+                .symbolRenderingMode(.monochrome)
+                .tint(Color.primary)
+                .padding(.top, GalleryLayout.dockTop)
+                .padding(.bottom, layout.dockBottom)
+                .frame(maxWidth: .infinity)
+                .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
+                    old != new && shelf.kit.haptics
                 }
             }
+            // Count the home indicator only once and respect side cutouts.
+            .ignoresSafeArea(.container, edges: .bottom)
         }
-        .environment(routes)
     }
 
     private var settingsPage: some View {
@@ -143,7 +175,8 @@ private struct GalleryTabs: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.layoutDirection) private var direction
-    @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 66
+    @ScaledMetric(relativeTo: .caption2) private var labelWidth: CGFloat = 51
+    @ScaledMetric(relativeTo: .caption2) private var labelSize: CGFloat = GalleryLayout.dockLabelSize
     @GestureState private var tracking: GalleryTab?
 
     var body: some View {
@@ -159,11 +192,11 @@ private struct GalleryTabs: View {
                 } label: {
                     VStack(spacing: 2) {
                         Image(systemName: tab.dockSymbol(selected: active))
-                            .font(.system(size: 23, weight: .medium))
-                            .frame(width: 30, height: 28)
+                            .font(.system(size: GalleryLayout.dockSymbolSize, weight: .medium))
+                            .frame(width: 26, height: 22)
                         if labels {
                             Text(tab.rawValue)
-                                .font(.footnote.weight(active ? .bold : .medium))
+                                .font(.system(size: labelSize, weight: active ? .bold : .medium))
                                 .lineLimit(1)
                         }
                     }
@@ -242,7 +275,7 @@ private struct GallerySearch: View {
     }
 }
 
-private struct GalleryFeed: View {
+struct GalleryFeed: View {
     let shelf: Bookshelf
     @Binding var selection: GallerySelection
     let layout: GalleryLayout

@@ -32,7 +32,7 @@ struct StudioLanding: View {
 
     private func shelfLink(_ layout: StudioLayout) -> some View {
         let books = shelf.collection.value.featured
-        return NavigationLink(value: GalleryDestination.bookshelf) {
+        return GalleryLink(value: GalleryDestination.bookshelf) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Text("My Bookshelf").studioHeading()
@@ -191,7 +191,7 @@ struct TodayInColor: View {
     }
 
     private func journalLinkView(wide: Bool, separatePrint: Bool) -> some View {
-        NavigationLink(value: GalleryDestination.journal) {
+        GalleryLink(value: GalleryDestination.journal) {
             if separatePrint {
                 summary(wide: true)
                     .multilineTextAlignment(.leading)

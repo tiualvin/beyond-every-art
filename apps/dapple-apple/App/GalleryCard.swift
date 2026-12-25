@@ -252,7 +252,7 @@ struct LibraryPicks: View {
                 }
             } else {
                 // Continue already leads to today's one document.
-                NavigationLink(value: GalleryDestination.journal) {
+                GalleryLink(value: GalleryDestination.journal) {
                     HStack {
                         Label("Today’s Color Journal", systemImage: "book")
                             .font(.headline)
@@ -274,7 +274,7 @@ struct LibraryPicks: View {
 
     private func today(_ page: Artwork) -> some View {
         ZStack(alignment: .bottomTrailing) {
-            NavigationLink(value: GalleryDestination.journal) {
+            GalleryLink(value: GalleryDestination.journal) {
                 VStack(alignment: .leading, spacing: GalleryPickSizes.captionGap) {
                     GalleryPaper(shelf: shelf, page: page, inset: 2).frame(height: sizes.railHeight)
                     VStack(alignment: .leading, spacing: 2) {

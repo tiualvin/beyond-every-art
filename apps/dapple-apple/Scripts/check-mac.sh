@@ -60,7 +60,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
         testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
         testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningLibraryFillsSpaceAboveTheDock \
-        testSearchSurvivesDrawingAndReturnsToTheOriginalSection \
+        testSearchSurvivesDrawingAndReturnsToTheOriginalSection testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve \
         testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \

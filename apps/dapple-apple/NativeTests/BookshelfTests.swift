@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 #if canImport(UIKit)
     import UIKit
+    import SwiftUI
 #endif
 @testable import Dapple
 
@@ -335,8 +336,41 @@ final class BookshelfTests: XCTestCase {
                     let icon = try XCTUnwrap(UIImage(systemName: name), name)
                     XCTAssertTrue(icon.isSymbolImage, name)
                     XCTAssertEqual(name.hasSuffix(".fill"), selected)
+                    #if compiler(>=6.2)
+                        if #available(iOS 26, *) {
+                            let small = try XCTUnwrap(SystemGallery.icon(tab, selected: selected))
+                            XCTAssertEqual(small.renderingMode, .alwaysTemplate)
+                            XCTAssertLessThan(small.size.height, 25)
+                        }
+                    #endif
                 }
             }
+        }
+
+        @MainActor
+        func testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve() {
+            #if compiler(>=6.2)
+                if #available(iOS 26, *) {
+                    let shelf = launch()
+                    let routes = GalleryRouter()
+                    let delegate = SystemGallery.Coordinator(shelf: shelf, routes: routes)
+                    let controller = UITabBarController()
+                    let library = UITab(title: "Library", image: nil, identifier: GalleryTab.library.id)
+                    let search = UISearchTab(viewControllerProvider: nil)
+                    XCTAssertTrue(delegate.tabBarController(controller, shouldSelectTab: library))
+                    delegate.tabBarController(controller, didSelectTab: library, previousTab: nil)
+                    shelf.selection.selectProjects()
+                    let before = shelf.selection
+                    XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
+                    XCTAssertEqual(routes.path.count, 1)
+                    XCTAssertEqual(shelf.selection, before)
+                    XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
+                    XCTAssertEqual(routes.path.count, 1)
+                    let animator = delegate.tabBarController(
+                        controller, animationControllerForTransitionFrom: UIViewController(), to: UIViewController())
+                    XCTAssertEqual(animator?.transitionDuration(using: nil), 0)
+                }
+            #endif
         }
 
         func testAllBundledImagesAndGalleryThumbnailsDecode() async throws {

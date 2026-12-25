@@ -21,7 +21,7 @@ struct GalleryHeader: View {
                 .frame(height: GalleryLayout.headerHeight)
             }
             title
-            NavigationLink(value: GalleryDestination.settings) {
+            GalleryLink(value: GalleryDestination.settings) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 21, weight: .medium))
                     .frame(width: 44, height: 44)

@@ -8,6 +8,10 @@ struct GalleryLayout {
     static let gap: CGFloat = 12
     static let dockInset: CGFloat = 4
     static let dockGap: CGFloat = 10
+    // Keep the bubble and hit targets full size. Only the artwork and type
+    // inside a tab get smaller, relative to the old 23 pt / 13 pt pair.
+    static let dockSymbolSize: CGFloat = 23 * 0.75
+    static let dockLabelSize: CGFloat = 10
     static let dockTop: CGFloat = 12
     let headerWidth: CGFloat
     let width: CGFloat
