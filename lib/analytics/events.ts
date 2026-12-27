@@ -97,7 +97,8 @@ export type ArticleEvent =
 
 export function sendEvent(
   target: TagTarget,
-  name: ArticleEvent | typeof AD_SLOT_EVENT | 'ad_slot_resolution',
+  name:
+    AffiliateEvent | ArticleEvent | typeof AD_SLOT_EVENT | 'ad_slot_resolution',
   params: Record<string, string | number>,
 ) {
   if (target.tag === ('gtm' satisfies AnalyticsTag['kind'])) {
@@ -143,4 +144,27 @@ export function reportArticle(
   details: Record<string, string | number> = {},
 ) {
   sendEvent(pageTarget(), name, { ...metrics, ...details })
+}
+
+export type AffiliateMetrics = {
+  product_id: number
+  product_category: string
+  merchant: string
+  article_id: string
+  article_slug: string
+  article_locale: string
+  block_variant: string
+  block_id: string
+  product_position: number
+  marketplace: string
+}
+export type AffiliateEvent =
+  'affiliate_product_impression' | 'affiliate_product_click'
+
+export function reportAffiliate(
+  name: AffiliateEvent,
+  metrics: AffiliateMetrics,
+) {
+  if (document.documentElement.dataset.analyticsConsent !== 'granted') return
+  sendEvent(pageTarget(), name, metrics)
 }

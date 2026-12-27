@@ -42,11 +42,8 @@
  * and this is one of the scripts to check when it happens: a consent default
  * that silently fails to run is indistinguishable from never having had one.
  *
- * What this does not do is read consent back. The signals are declared and both
- * Google tags honour them; nothing else on the page sets a non-essential
- * cookie, so there is nothing yet to gate. A reader belongs here when something
- * non-Google needs one, and not before — §9's seam is the signal on
- * `dataLayer`, not an API this file would have to invent a consumer for.
+ * The bootstrap reflects explicit analytics_storage updates for affiliate
+ * measurement. Defaults are regional and cannot prove a reader's grant.
  */
 export function ConsentMode({ bootstrap }: { bootstrap: string }) {
   return (

@@ -77,3 +77,28 @@ test('the denied default names regions rather than denying everywhere', async ({
   expect(script).not.toContain('"US"')
   expect(script).toContain('"wait_for_update":500')
 })
+
+test('only explicit analytics consent updates open the affiliate gate', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const consent = page.locator('script#consent-mode')
+  test.skip(!(await consent.count()), 'no Google tags')
+  await expect(page.locator('.site-header__actions[data-ready]')).toBeAttached()
+  const decisions = await page.evaluate(() => {
+    const { gtag } = window as unknown as { gtag: (...args: unknown[]) => void }
+    const value = () =>
+      document.documentElement.dataset.analyticsConsent ?? null
+    const states = [value()]
+    for (const update of [
+      { ad_storage: 'granted' },
+      { analytics_storage: 'granted' },
+      { analytics_storage: 'denied' },
+    ]) {
+      gtag('consent', 'update', update)
+      states.push(value())
+    }
+    return states
+  })
+  expect(decisions).toEqual([null, null, 'granted', 'denied'])
+})
