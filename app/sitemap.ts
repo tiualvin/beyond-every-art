@@ -4,14 +4,17 @@ import { productEntries } from '@/lib/app-pages/notices'
 import { gleam } from '@/lib/app-pages/gleam'
 import { cachedRead, CONTENT_TAGS } from '@/lib/cache/content'
 import { toMediaImage } from '@/lib/content/media'
-import { live } from '@/lib/content/schedule'
+import { live, liveIn } from '@/lib/content/schedule'
 import { getLocaleIndex } from '@/lib/i18n/locale-index'
+import { DEFAULT_LOCALE, LOCALE_CODES, type Locale } from '@/lib/i18n/locales'
 import { getPayloadClient } from '@/lib/payload'
 import { getSiteUrl } from '@/lib/seo/site'
+import { sitemapBodyImagesForLocale } from '@/lib/seo/sitemap-body-images'
 import {
   buildSitemapEntries,
   listableTags,
   type SitemapDoc,
+  type SitemapBodyImages,
 } from '@/lib/seo/sitemap'
 
 // Rendered per request so canonical URLs, feeds and JSON-LD come from the
@@ -188,13 +191,65 @@ const readSlugs = cachedRead(
   ],
 )
 
+/**
+ * Independently cached optional enrichment, not part of the shared locale
+ * index or the URL list. One batch read per active locale, no N+1 fetches.
+ * A failed read must never remove the existing URLs or their covers.
+ */
+const readBodyImages = cachedRead(
+  'sitemap-body-images',
+  async (locale: Locale, siteUrl: string): Promise<SitemapBodyImages> => {
+    const payload = await getPayloadClient()
+    const posts = await payload.find({
+      collection: 'posts',
+      overrideAccess: true,
+      draft: false,
+      locale,
+      fallbackLocale: false,
+      depth: 1,
+      pagination: false,
+      limit: 0,
+      where: { and: [liveIn(locale), { visibility: { equals: 'public' } }] },
+      select: {
+        slug: true,
+        title: true,
+        content: true,
+        legacyHTML: true,
+        visibility: true,
+        noindex: true,
+      },
+    })
+
+    return sitemapBodyImagesForLocale(posts.docs, locale, siteUrl)
+  },
+  [CONTENT_TAGS.posts, CONTENT_TAGS.media],
+)
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl()
   const products = await productEntries(gleam, siteUrl)
 
   try {
     const [slugs, locales] = await Promise.all([readSlugs(), getLocaleIndex()])
-    return [...buildSitemapEntries({ siteUrl, ...slugs, locales }), ...products]
+    const activeLocales = LOCALE_CODES.filter(
+      (locale) =>
+        locale === DEFAULT_LOCALE ||
+        locales.posts.some((post) => post.locales[locale]),
+    )
+    // Enrichment fails closed independently per locale. Preserve the existing
+    // cover-only sitemap during an optional body media query failure.
+    const bodyImages = Object.assign(
+      {},
+      ...(await Promise.all(
+        activeLocales.map((locale) =>
+          readBodyImages(locale, siteUrl).catch(() => ({})),
+        ),
+      )),
+    ) as SitemapBodyImages
+    return [
+      ...buildSitemapEntries({ siteUrl, ...slugs, locales, bodyImages }),
+      ...products,
+    ]
   } catch {
     // If the database is unavailable (e.g. during a build), still emit a valid
     // sitemap containing the homepage rather than failing the route.
