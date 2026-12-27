@@ -974,19 +974,11 @@ export function localeState(
   locale: Locale,
   now: Date,
 ): LocaleState {
-  const slug = (inLocale(live?.slug, locale) ??
-    inLocale(newest?.slug, locale)) as string | undefined
   const englishLive =
     live?._status === 'published' &&
     !isScheduled('published', asIso(live?.publishedAt), now)
   const status = inLocale(live?.translationStatus, locale)
   const at = asIso(inLocale(live?.translationPublishedAt, locale))
-  const translatedFrom = (inLocale(live?.translatedFrom, locale) ??
-    inLocale(newest?.translatedFrom, locale)) as Row | undefined
-  const changed = englishChangedSince(live, {
-    englishModifiedAt: asIso(translatedFrom?.englishModifiedAt),
-  })
-
   let state: LocaleState['state'] = 'missing'
   if (live?._status === 'published' && status === 'published') {
     state =
@@ -999,6 +991,23 @@ export function localeState(
   ) {
     state = 'draft'
   }
+
+  // Report provenance and address from the same edition as its state. A
+  // refreshed draft is not stale just because the unpublished row is old,
+  // and a fresh draft must never make an older live translation look current.
+  const edition =
+    state === 'published' || state === 'scheduled'
+      ? live
+      : state === 'draft'
+        ? newest
+        : null
+  const slug = inLocale(edition?.slug, locale) as string | undefined
+  const translatedFrom = inLocale(edition?.translatedFrom, locale) as
+    Row | undefined
+  const changed = englishChangedSince(live, {
+    englishModifiedAt: asIso(translatedFrom?.englishModifiedAt),
+  })
+
   return {
     state,
     slug: slug ?? null,
