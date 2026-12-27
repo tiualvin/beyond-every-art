@@ -1,7 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '@playwright/test'
 import { fixtures } from './fixtures'
 import { variants } from '../lib/affiliates/catalog'
 import { blockNode, objectId, withChildren } from '../lib/mcp/placement'
+
+async function signIn(request: APIRequestContext) {
+  const login = await request.post('/api/users/login/', {
+    data: { email: fixtures.mcp.limitedEmail, password: fixtures.mcp.password },
+  })
+  expect(login.ok()).toBe(true)
+}
 
 test('the catalog and draft previews are private', async ({ request }) => {
   expect((await request.get('/api/products/')).status()).toBe(403)
@@ -25,10 +32,7 @@ test('a shared product reflects edits and deactivation on every cached article',
     'Only the disposable loopback CI server has the synthetic tracking tag.',
   )
   // This context signs in for writes. The page context stays anonymous.
-  const login = await request.post('/api/users/login/', {
-    data: { email: fixtures.mcp.limitedEmail, password: fixtures.mcp.password },
-  })
-  expect(login.ok()).toBe(true)
+  await signIn(request)
   const stamp = Date.now()
   const created = await request.post('/api/products/', {
     data: {
@@ -135,13 +139,7 @@ for (const variant of variants) {
   test(`editor preview of ${variant} has inseparable disclosures and no live links`, async ({
     page,
   }) => {
-    const login = await page.request.post('/api/users/login/', {
-      data: {
-        email: fixtures.mcp.limitedEmail,
-        password: fixtures.mcp.password,
-      },
-    })
-    expect(login.ok()).toBeTruthy()
+    await signIn(page.request)
     const response = await page.goto(
       '/api/preview/?collection=posts&slug=bea-colour-study-' + variant,
     )
@@ -167,40 +165,50 @@ for (const variant of variants) {
   })
 }
 
+async function materialsCopy(
+  request: APIRequestContext,
+  status: 'draft' | 'published',
+) {
+  test.skip(
+    Boolean(process.env.PLAYWRIGHT_BASE_URL),
+    'Create temporary fixture posts only on the disposable local server.',
+  )
+  await signIn(request)
+  const source = await request.get(
+    '/api/posts/?where[slug][equals]=bea-colour-study-materials&draft=true&depth=0',
+  )
+  const [draft] = (await source.json()).docs
+  const created = await request.post(
+    '/api/posts/?locale=en&draft=' + (status === 'draft'),
+    {
+      data: {
+        title: 'Materials preview',
+        slug: 'e2e-materials-preview-' + Date.now(),
+        content: draft.content,
+        authors: draft.authors,
+        visibility: 'public',
+        publishedAt: '2018-01-01T00:00:00.000Z',
+        _status: status,
+      },
+    },
+  )
+  expect(created.status()).toBe(201)
+  const { doc } = await created.json()
+  return doc as { id: number; slug: string }
+}
+
 test('an editor can change the heading and reorder products in an open Live Preview', async ({
   page,
   baseURL,
 }) => {
-  test.skip(
-    Boolean(process.env.PLAYWRIGHT_BASE_URL),
-    'Create a temporary draft only on the local test server.',
-  )
   test.setTimeout(60_000)
+  const doc = await materialsCopy(page.request, 'draft')
   await page.route('**/*', (route) =>
     new URL(route.request().url()).origin === baseURL
       ? route.continue()
       : route.abort(),
   )
   await page.setViewportSize({ width: 1400, height: 960 })
-  const login = await page.request.post('/api/users/login/', {
-    data: { email: fixtures.mcp.limitedEmail, password: fixtures.mcp.password },
-  })
-  expect(login.ok()).toBe(true)
-  const source = await page.request.get(
-    '/api/posts/?where[slug][equals]=bea-colour-study-materials&draft=true&depth=0',
-  )
-  const [draft] = (await source.json()).docs
-  const created = await page.request.post('/api/posts/?locale=en&draft=true', {
-    data: {
-      title: 'Materials preview',
-      slug: 'e2e-materials-preview-' + Date.now(),
-      content: draft.content,
-      authors: draft.authors,
-      _status: 'draft',
-    },
-  })
-  expect(created.status()).toBe(201)
-  const { doc } = await created.json()
   await page.goto('/admin/collections/posts/' + doc.id + '/')
   await expect(
     page.getByText('BEA fixture — Matte colour paper', { exact: true }).first(),
@@ -226,4 +234,76 @@ test('an editor can change the heading and reorder products in an open Live Prev
     'Matte colour paper',
   ])
   await expect(frame.locator('[data-affiliate-link]')).toHaveCount(0)
+})
+
+test('keyboard navigation works with or without consent and sends one click only when granted', async ({
+  page,
+  request,
+  context,
+  baseURL,
+}) => {
+  test.skip(
+    !process.env.CI,
+    'Requires the loopback server with synthetic tags.',
+  )
+  const doc = await materialsCopy(request, 'published')
+  // Fulfil navigations ourselves. No connection to a merchant or Google.
+  const destination =
+    'https://www.amazon.com/dp/BEADEMO002/ref=nosim?tag=bea-e2e-20'
+  await context.route('**/*', (route) => {
+    const url = route.request().url()
+    if (new URL(url).origin === baseURL) return route.continue()
+    if (url === destination)
+      return route.fulfill({ contentType: 'text/html', body: 'Fixture' })
+    return route.abort()
+  })
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/' + doc.slug + '/')
+  await expect(page.locator('.site-header__actions[data-ready]')).toBeAttached()
+  const link = page.locator('a[data-affiliate-link]').first()
+  await page.locator('.recommendation').scrollIntoViewIfNeeded()
+  const events = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { dataLayer: (IArguments & { event?: string })[] }
+      ).dataLayer
+        .map((entry) => entry.event ?? (entry[0] === 'event' ? entry[1] : ''))
+        .filter((name) => String(name).startsWith('affiliate_product_')),
+    )
+  const consent = (value: string) =>
+    page.evaluate((analytics_storage) => {
+      const { gtag } = window as unknown as {
+        gtag: (...args: unknown[]) => void
+      }
+      gtag('consent', 'update', { analytics_storage })
+    }, value)
+  async function follow() {
+    const popup = context.waitForEvent('page')
+    await link.press('Enter')
+    const tab = await popup
+    await expect(tab).toHaveURL(destination)
+    await tab.waitForLoadState()
+    expect(
+      await tab.evaluate(() => ({
+        isolated: window.opener === null,
+        referrer: document.referrer,
+      })),
+    ).toEqual({
+      isolated: true,
+      referrer: baseURL + '/',
+    })
+    await tab.close()
+  }
+  await follow()
+  expect(await events()).toEqual([])
+  await consent('granted')
+  const impressions = [
+    'affiliate_product_impression',
+    'affiliate_product_impression',
+  ]
+  await expect.poll(events).toEqual(impressions)
+  await follow()
+  await consent('denied')
+  await follow()
+  expect(await events()).toEqual([...impressions, 'affiliate_product_click'])
 })

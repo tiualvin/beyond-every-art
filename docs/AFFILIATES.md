@@ -80,10 +80,12 @@ migration would discard the catalog and its history.
 
 Run `pnpm exec vitest run tests/affiliates` for link validation, rendering,
 SEO, ad boundaries, consent and timing. The [browser suite](../e2e/README.md)
-exercises previews, MCP permissions and the OAuth consent form. Its CI server
-on loopback uses a synthetic US ID for the cache test. It reads the HTML of
-two local fixture articles before and after a catalog correction and
-deactivation without following either link. Use a disposable database.
+exercises live heading and order changes, MCP permissions and the OAuth
+consent form. Its CI server on loopback uses a synthetic US ID. It reads the
+HTML of two local fixture articles before and after a catalog correction and
+deactivation. A browser test intercepts all external requests while checking
+keyboard navigation, the referring origin, popup isolation and analytics
+before, during and after a consent grant. Use a disposable database.
 For the additional opt-in AdSense simulations follow [Advertising](ADVERTISING.md).
 
 ## US program review and activation checklist
