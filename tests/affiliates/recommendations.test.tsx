@@ -239,10 +239,21 @@ describe('affiliate boundaries', () => {
           'As an Amazon Associate I earn from qualifying purchases.',
         )
         const t = dictionaryFor(locale).blocks.affiliate
-        expect(html).toContain(t.cta)
+        const visual = variant === 'shop' || variant === 'carousel'
+        expect(html).toContain(visual ? t.shopNow : t.cta)
+        expect(html.includes('button button--primary')).toBe(visual)
+        if (variant === 'carousel') {
+          expect(html).toContain(t.previous)
+          expect(html).toContain(t.next)
+          expect(html).toContain(t.position(1, 2))
+          expect(html).toContain(t.show('First'))
+          expect(html).toContain(t.carouselRole)
+        } else {
+          expect(html).not.toContain('recommendation__controls')
+        }
         expect(html).toContain(t.paid)
         expect(html.match(/data-affiliate-link/g)).toHaveLength(
-          variant === 'single' ? 1 : 2,
+          variant === 'single' || variant === 'shop' ? 1 : 2,
         )
         expect(html).toContain('sponsored nofollow noopener')
         expect(html).toContain('strict-origin-when-cross-origin')
@@ -255,6 +266,54 @@ describe('affiliate boundaries', () => {
       }
     },
   )
+  it('keeps one valid slide as an ordinary shop card and omits an empty carousel', async () => {
+    for (const docs of [[book], []]) {
+      find.mockResolvedValueOnce({ docs })
+      const resolved = await resolveRecommendations(
+        post(block('carousel')),
+        'en',
+        false,
+      )
+      const html = renderToStaticMarkup(
+        <ArticleBody
+          body={resolved.body}
+          recommendations={resolved.recommendations}
+        />,
+      )
+      expect(html).not.toMatch(
+        /recommendation__track|recommendation__controls|aria-roledescription/,
+      )
+      expect(html.includes('Shop now')).toBe(docs.length === 1)
+      expect(html.includes('(paid link)')).toBe(docs.length === 1)
+      expect(html.includes('qualifying purchases.')).toBe(docs.length === 1)
+      expect(html).not.toContain('<img')
+    }
+  })
+  it('keeps a portrait cover whole in a responsive shop image', async () => {
+    const image = {
+      url: '/api/media/file/cover.jpg/',
+      width: 560,
+      height: 800,
+      alt: 'Book cover',
+    }
+    find.mockResolvedValueOnce({ docs: [{ ...book, id: 6, image }] })
+    const resolved = await resolveRecommendations(
+      post(block('shop')),
+      'en',
+      false,
+    )
+    const html = renderToStaticMarkup(
+      <ArticleBody
+        body={resolved.body}
+        recommendations={resolved.recommendations}
+      />,
+    )
+    expect(html).toContain('alt="Book cover"')
+    expect(html).toContain('data-portrait=""')
+    expect(html).toContain(
+      'sizes="(max-width: 38rem) calc(100vw - 3rem), 288px"',
+    )
+  })
   it('reserves image space for BEA media and ignores unknown or merchant sources', async () => {
     const image = {
       url: '/api/media/file/study.jpg/',
@@ -303,32 +362,35 @@ describe('affiliate boundaries', () => {
       )
     }
   })
-  it('never splits on either side or counts commercial words', () => {
-    const p = {
-      type: 'paragraph',
-      children: [{ type: 'text', text: 'word '.repeat(200) }],
-    }
-    const recommendation = { ...block(), text: 'ad '.repeat(900) }
-    const blank = { type: 'paragraph', children: [] }
-    const root = {
-      root: {
-        children: [p, p, blank, recommendation, blank, p, p, p, p, p, p],
-      },
-    }
-    expect(inlineProfile({ kind: 'lexical', content: root }).words).toBe(1600)
-    for (const mode of [
-      'reading',
-      'control',
-      'cap',
-      'short',
-      'sections',
-    ] as const) {
-      const parts = splitLexicalForAds(root, false, mode)
-      for (const part of parts) {
-        const visible = part.root.children!.filter((node) => node !== blank)
-        expect(visible[0]).not.toBe(recommendation)
-        expect(visible.at(-1)).not.toBe(recommendation)
+  it.each(variants)(
+    'never splits beside %s or counts its commercial words',
+    (variant) => {
+      const p = {
+        type: 'paragraph',
+        children: [{ type: 'text', text: 'word '.repeat(200) }],
       }
-    }
-  })
+      const recommendation = { ...block(variant), text: 'ad '.repeat(900) }
+      const blank = { type: 'paragraph', children: [] }
+      const root = {
+        root: {
+          children: [p, p, blank, recommendation, blank, p, p, p, p, p, p],
+        },
+      }
+      expect(inlineProfile({ kind: 'lexical', content: root }).words).toBe(1600)
+      for (const mode of [
+        'reading',
+        'control',
+        'cap',
+        'short',
+        'sections',
+      ] as const) {
+        const parts = splitLexicalForAds(root, false, mode)
+        for (const part of parts) {
+          const visible = part.root.children!.filter((node) => node !== blank)
+          expect(visible[0]).not.toBe(recommendation)
+          expect(visible.at(-1)).not.toBe(recommendation)
+        }
+      }
+    },
+  )
 })

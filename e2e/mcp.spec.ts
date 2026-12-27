@@ -1537,20 +1537,21 @@ test('product capabilities propose inactive records and place approved products 
     { articleId, variant: 'single', products: [product.id] },
   )
   expect(refused).toContain('"isError":true')
-  const found = await rpc(request, editorKey, 'tools/call', {
-    name: 'findProducts',
-    arguments: {
-      where: JSON.stringify({ asin: { equals: 'BEADEMO000' } }),
-      depth: 0,
-    },
-  })
-  const catalog = (found.result as { content: { text: string }[] }).content[0]
-    .text
-  expect(catalog).toContain('Interaction of Color')
-  expect(catalog).not.toContain('Synthetic fixture')
-  const approved = JSON.parse(
-    catalog.split('\n').find((line) => line.startsWith('{'))!,
-  )
+  async function findProduct(asin: string) {
+    const found = await rpc(request, editorKey, 'tools/call', {
+      name: 'findProducts',
+      arguments: {
+        where: JSON.stringify({ asin: { equals: asin } }),
+        depth: 0,
+      },
+    })
+    const catalog = (found.result as { content: { text: string }[] }).content[0]
+      .text
+    expect(catalog).not.toContain('Synthetic fixture')
+    return JSON.parse(catalog.split('\n').find((line) => line.startsWith('{'))!)
+  }
+  const approved = await findProduct('BEADEMO000')
+  expect(approved.title).toBe('Interaction of Color')
   const saved = await callToolJson(
     request,
     editorKey,
@@ -1571,6 +1572,38 @@ test('product capabilities propose inactive records and place approved products 
     },
   )
   expect(replaced).toMatchObject({ blockId: saved.blockId, status: 'draft' })
+  const card = await callToolJson(
+    request,
+    editorKey,
+    'setProductRecommendation',
+    {
+      articleId,
+      blockId: saved.blockId,
+      variant: 'shop',
+      products: [approved.id],
+    },
+  )
+  expect(card).toMatchObject({ blockId: saved.blockId, status: 'draft' })
+  const second = await findProduct('BEADEMO001')
+  const items = {
+    articleId,
+    blockId: saved.blockId,
+    products: [second.id, approved.id],
+  }
+  const tooMany = await callTool(
+    request,
+    editorKey,
+    'setProductRecommendation',
+    { ...items, variant: 'shop' },
+  )
+  expect(tooMany).toContain('"isError":true')
+  const carousel = await callToolJson(
+    request,
+    editorKey,
+    'setProductRecommendation',
+    { ...items, variant: 'carousel' },
+  )
+  expect(carousel).toMatchObject({ blockId: saved.blockId, status: 'draft' })
   const matches: unknown[] = []
   let page = 1
   do {

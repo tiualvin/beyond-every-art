@@ -13,7 +13,7 @@
 
 import type { Block, Field } from 'payload'
 
-import { productIds } from '../lib/affiliates/catalog'
+import { productIds, productLimit } from '../lib/affiliates/catalog'
 import type { LinkRelationship } from '../lib/content/link-rel'
 import { BLOCK_GROUPS, BLOCK_ICONS, type BlockIconName } from './icons'
 
@@ -1075,7 +1075,13 @@ export const ProductRecommendationBlock: Block = {
         { value: 'single', label: 'Single recommendation' },
         { value: 'reading', label: 'Recommended reading' },
         { value: 'materials', label: 'Materials and tools' },
+        { value: 'shop', label: 'Shop card' },
+        { value: 'carousel', label: 'Shop carousel' },
       ],
+      admin: {
+        description:
+          'Choose Shop card for one featured product or Shop carousel for up to three. Both use a larger image and a Shop now button.',
+      },
     },
     {
       name: 'heading',
@@ -1102,8 +1108,7 @@ export const ProductRecommendationBlock: Block = {
       maxRows: 3,
       validate: (value, { siblingData }) => {
         const count = Array.isArray(value) ? value.length : 0
-        const max =
-          (siblingData as { variant?: string }).variant === 'single' ? 1 : 3
+        const max = productLimit((siblingData as { variant?: string }).variant)
         return (
           (count > 0 &&
             count <= max &&

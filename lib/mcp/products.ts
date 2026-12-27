@@ -7,6 +7,7 @@ import {
   approvedProducts,
   categories,
   productIds,
+  productLimit,
   validAsin,
   variants,
 } from '../affiliates/catalog'
@@ -37,7 +38,11 @@ const draft = {
 const placement = {
   articleId: id,
   products: z.array(id).min(1).max(3),
-  variant: z.enum(variants),
+  variant: z
+    .enum(variants)
+    .describe(
+      'Use single for one editorial link or shop for one visual shop card. Reading, materials and carousel take up to three products. Only shop and carousel have a Shop now button.',
+    ),
   heading: z.string().trim().max(100).optional(),
   commentary: z.string().trim().max(350).optional(),
   afterHeading: z
@@ -120,9 +125,11 @@ export const productTools: McpTool[] = [
       } = z.object(placement).parse(args)
       if (
         new Set(products).size !== products.length ||
-        (variant === 'single' && products.length !== 1)
+        products.length > productLimit(variant)
       )
-        throw new Error('Choose distinct products and exactly one for single.')
+        throw new Error(
+          'Choose distinct products and exactly one for single or shop.',
+        )
       const doc = await req.payload.findByID({
         ...options,
         collection: 'posts',

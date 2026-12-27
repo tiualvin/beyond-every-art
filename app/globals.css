@@ -6780,3 +6780,213 @@ h1.archive__title {
     font-size: 1.5rem;
   }
 }
+
+/* Optional shop layouts. Keep the card and the controls in the text column. */
+.prose .recommendation--visual {
+  border: 0;
+  padding: 0;
+}
+.recommendation--visual .recommendation__label {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.recommendation--visual .recommendation__label::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid var(--color-rule);
+}
+.prose .recommendation--visual ul {
+  margin-top: 1rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+.prose .recommendation--visual li {
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  gap: 0;
+}
+.recommendation--visual .recommendation__image {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--color-paper) 75%, var(--color-line));
+}
+.prose .recommendation--visual .recommendation__image img {
+  min-height: 0;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+/* Keep portrait covers and reproductions whole in the wider mobile frame. */
+.prose .recommendation--visual .recommendation__image img[data-portrait] {
+  object-fit: contain;
+}
+.recommendation--visual .recommendation__image small {
+  background: var(--color-surface);
+  padding: 0.4rem 0.75rem;
+}
+.recommendation--visual .recommendation__copy {
+  flex: 1;
+  align-content: center;
+  padding: 1.25rem;
+}
+.recommendation--visual .recommendation__title {
+  font-size: clamp(1.5rem, 4vw, 1.875rem);
+  line-height: 1.16;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.prose .recommendation--visual .recommendation__copy p {
+  margin-top: 0.8rem;
+}
+.recommendation--visual .recommendation__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin-top: 1.1rem;
+  font-size: 0.8125rem;
+}
+.recommendation--visual .recommendation__action .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.72rem 1.1rem;
+  line-height: 1.3;
+  color: var(--color-on-dark);
+  text-decoration: none;
+}
+.recommendation--visual .recommendation__action span.button {
+  cursor: default;
+  background: var(--color-burgundy);
+}
+.recommendation--visual .recommendation__disclosure {
+  margin-top: 0.8rem;
+}
+@media (min-width: 38rem) {
+  .prose .recommendation--visual li {
+    flex-direction: row;
+  }
+  .recommendation--visual .recommendation__image {
+    flex-basis: 41%;
+  }
+  .prose .recommendation--visual .recommendation__image img {
+    flex: 1 0 auto;
+    aspect-ratio: 1;
+  }
+  .recommendation--visual .recommendation__copy {
+    padding: 1.75rem;
+  }
+}
+
+/* Use one scrollable row, with no cloned slides or timed progression. */
+.recommendation__track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.recommendation__track li {
+  scroll-snap-align: start;
+}
+.recommendation__controls,
+.recommendation__thumbs,
+.recommendation__steps {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.recommendation__controls {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 0.7rem;
+}
+.recommendation__controls button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-rule);
+  background: transparent;
+  color: var(--color-burgundy);
+  cursor: pointer;
+  font: 600 0.875rem/1 var(--font-sans);
+  border-radius: var(--radius);
+}
+.recommendation__thumbs button {
+  padding: 2px;
+  border: 2px solid transparent;
+  background: var(--color-surface);
+}
+.prose .recommendation__thumbs img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.recommendation__thumbs [aria-current],
+.recommendation__controls button:hover {
+  border-color: var(--color-burgundy);
+}
+.recommendation__steps [role='status'] {
+  min-width: 2.75rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.recommendation--visual :is(a, button, ul):focus-visible {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: 2px;
+}
+@media (max-width: 22rem) {
+  .recommendation--visual .recommendation__copy {
+    padding: 1rem 0.875rem;
+  }
+  .recommendation--visual .recommendation__action {
+    gap: 0.5rem;
+  }
+  .recommendation--visual .recommendation__action .button {
+    gap: 0.4rem;
+    padding-inline: 0.5rem;
+  }
+  /* Keep all five 44px targets on one line at 320px. */
+  .recommendation__controls,
+  .recommendation__thumbs,
+  .recommendation__steps {
+    gap: 0.1875rem;
+  }
+  .recommendation__steps [role='status'] {
+    min-width: 2.25rem;
+  }
+}
+@media (min-width: 38rem) {
+  .recommendation__thumbs button {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+  .recommendation__steps,
+  .recommendation__thumbs {
+    gap: 0.65rem;
+  }
+}
+@media print, (scripting: none) {
+  .recommendation__controls {
+    display: none;
+  }
+  .recommendation__track {
+    display: block;
+    overflow: visible;
+  }
+  .prose .recommendation__track li + li {
+    border-top: 1px solid var(--color-line);
+  }
+}

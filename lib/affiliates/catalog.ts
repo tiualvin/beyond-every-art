@@ -14,8 +14,19 @@ export const categories = [
 // Marketplace is a property of the offer, independent of the reader's language.
 export const marketplaces = ['US', 'UK', 'DE', 'FR', 'CA', 'AU', 'ES'] as const
 export type Marketplace = (typeof marketplaces)[number]
-export const variants = ['single', 'reading', 'materials'] as const
+export const variants = [
+  'single',
+  'reading',
+  'materials',
+  'shop',
+  'carousel',
+] as const
 export type Variant = (typeof variants)[number]
+
+/** The editor, draft tools and public resolver must agree on what fits. */
+export function productLimit(variant: unknown) {
+  return variant === 'single' || variant === 'shop' ? 1 : 3
+}
 
 export function validAsin(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Z0-9]{10}$/.test(value)

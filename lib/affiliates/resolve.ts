@@ -8,6 +8,7 @@ import {
   approvedProducts,
   categories,
   productIds,
+  productLimit,
   variants,
   type Variant,
   validAsin,
@@ -50,7 +51,7 @@ function placement({ fields }: BodyNode) {
     return []
   const ids = [...new Set(productIds(fields?.items))].slice(
     0,
-    variant === 'single' ? 1 : 3,
+    productLimit(variant),
   )
   return [
     {
