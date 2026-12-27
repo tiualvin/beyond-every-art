@@ -16,11 +16,13 @@ function ProductContent({
   offer,
   t,
   visual,
+  imageSizes,
   preview,
 }: {
   offer: Offer
   t: Labels
   visual: boolean
+  imageSizes: string
   preview: boolean
 }) {
   const { image } = offer
@@ -55,11 +57,7 @@ function ProductContent({
             }
             width={image.width}
             height={image.height}
-            sizes={
-              visual
-                ? '(max-width: 38rem) calc(100vw - 3rem), 288px'
-                : '(max-width: 35rem) 72px, 104px'
-            }
+            sizes={imageSizes}
           />
           {image.credit && (
             <small>
@@ -114,9 +112,20 @@ export function ProductRecommendation({
   const heading = block.heading || t[block.variant]
   const visual = block.variant === 'shop' || block.variant === 'carousel'
   const carousel = block.variant === 'carousel' && block.offers.length > 1
+  const imageSizes = carousel
+    ? `(max-width: 44rem) calc(100vw - 5.5rem), ${block.offers.length === 2 ? 344 : 224}px`
+    : visual
+      ? '(max-width: 38rem) calc(100vw - 3rem), 288px'
+      : '(max-width: 35rem) 72px, 104px'
   const rows = block.offers.map((offer, index) => {
     const body = (
-      <ProductContent offer={offer} visual={visual} preview={preview} t={t} />
+      <ProductContent
+        offer={offer}
+        visual={visual}
+        imageSizes={imageSizes}
+        preview={preview}
+        t={t}
+      />
     )
     if (preview || !offer.href) return <li key={offer.id}>{body}</li>
     return (
@@ -143,7 +152,6 @@ export function ProductRecommendation({
     <section
       className={`recommendation recommendation--${block.variant}${visual ? ' recommendation--visual' : ''}`}
       aria-label={heading}
-      aria-roledescription={carousel ? t.carouselRole : undefined}
       data-nosnippet=""
     >
       <div className="recommendation__label">{heading}</div>
@@ -154,6 +162,7 @@ export function ProductRecommendation({
         <ProductCarousel
           key={block.offers.map((offer) => offer.id).join('-')}
           heading={heading}
+          carouselRole={t.carouselRole}
           previous={t.previous}
           next={t.next}
           slides={block.offers.map((offer, index) => ({

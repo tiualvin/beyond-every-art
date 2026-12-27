@@ -200,9 +200,56 @@ for (const variant of variants) {
       ).toBe(true)
       if (variant === 'carousel') {
         const controls = recommendation.locator('.recommendation__controls')
-        expect(
-          await controls.evaluate((el) => el.clientHeight),
-        ).toBeLessThanOrEqual(56)
+        const track = recommendation.locator('.recommendation__track')
+        const cards = track.locator('li')
+        if (width < 704) {
+          await expect(controls).toBeVisible()
+          await expect(track.locator('li[inert]')).toHaveCount(2)
+          await expect(
+            recommendation.locator('[aria-roledescription="carousel"]'),
+          ).toBeVisible()
+          expect(
+            await controls.evaluate((el) => el.clientHeight),
+          ).toBeLessThanOrEqual(56)
+          const peek = await track.evaluate((list) => {
+            const [first, second] = [...list.children].map((item) =>
+              item.getBoundingClientRect(),
+            )
+            const rect = list.getBoundingClientRect()
+            return {
+              left: first.left - rect.left,
+              next: rect.right - second.left,
+              width: first.width,
+            }
+          })
+          expect(Math.abs(peek.left)).toBeLessThan(1)
+          expect(peek.next).toBeGreaterThan(20)
+          expect(peek.next).toBeLessThan(peek.width / 4)
+        } else {
+          await expect(controls).toBeHidden()
+          await expect(track.locator('li[inert]')).toHaveCount(0)
+          await expect(
+            recommendation.locator('[aria-roledescription]'),
+          ).toHaveCount(0)
+          const row = await cards.evaluateAll((items) =>
+            items.map((item) => {
+              const { left, right, top, width } = item.getBoundingClientRect()
+              const action = item
+                .querySelector('.button')!
+                .getBoundingClientRect()
+              return { left, right, top, width, action: action.top }
+            }),
+          )
+          expect(
+            await track.evaluate((el) => el.scrollWidth),
+          ).toBeLessThanOrEqual(704)
+          for (const [index, item] of row.entries()) {
+            expect(item.top).toBe(row[0].top)
+            expect(item.action).toBe(row[0].action)
+            expect(item.width).toBeGreaterThan(200)
+            if (index) expect(item.left).toBeGreaterThan(row[index - 1].right)
+          }
+        }
       }
     }
   })
@@ -290,10 +337,12 @@ test('an editor can change heading, order and layout in an open Live Preview', a
   const carousel = frame.locator('.recommendation--carousel')
   await expect(carousel).toBeVisible()
   await expect(label).toHaveText('Materials for this project')
-  const selected = carousel.locator('li:not([inert]) .recommendation__title')
-  await expect(selected).toHaveText('Removable drafting tape')
-  await carousel.getByRole('button', { name: 'Next product' }).click()
-  await expect(selected).toHaveText('Matte colour paper')
+  await expect(carousel.locator('.recommendation__title')).toHaveText([
+    'Removable drafting tape',
+    'Matte colour paper',
+  ])
+  await expect(carousel.locator('.recommendation__controls')).toBeHidden()
+  await expect(carousel.locator('li[inert]')).toHaveCount(0)
   await selector.filter({ hasText: 'Shop carousel' }).click({ timeout: 8_000 })
   await page
     .getByText('Materials and tools', { exact: true })
@@ -419,6 +468,13 @@ test('carousel buttons, thumbnails and keyboard move one product without moving 
     .getByRole('button', { name: 'Show Porcelain mixing palette' })
     .click()
   await expect(current).toContainText('Porcelain mixing palette')
+  const previousEdge = await track.evaluate(
+    (list) =>
+      list.children[1].getBoundingClientRect().right -
+      list.getBoundingClientRect().left,
+  )
+  expect(previousEdge).toBeGreaterThan(20)
+  expect(previousEdge).toBeLessThan(65)
   await expect(card.locator('[aria-current]')).toHaveAttribute(
     'aria-label',
     'Show Porcelain mixing palette',
@@ -447,8 +503,78 @@ test('carousel buttons, thumbnails and keyboard move one product without moving 
   }
   await page.setViewportSize({ width: 1440, height: 960 })
   await card.scrollIntoViewIfNeeded()
-  await expect(current).toContainText('Porcelain mixing palette')
-  await expect(current).toBeInViewport({ ratio: 0.95 })
+  await expect(current).toHaveCount(3)
+  await expect(track).not.toHaveAttribute('tabindex')
+  await expect(next).toBeHidden()
+  for (const item of await current.all()) {
+    await expect(item).toBeInViewport({ ratio: 0.95 })
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(current).toHaveCount(1)
+  await expect(track).toHaveAttribute('tabindex', '0')
+  await expect(next).toBeVisible()
+})
+
+test.describe('touch navigation', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+
+  test('swiping from the exposed edge snaps to the next card and back', async ({
+    page,
+    context,
+  }) => {
+    await signIn(page.request)
+    await page.goto(
+      '/api/preview/?collection=posts&slug=bea-colour-study-carousel',
+    )
+    const card = page.locator('.recommendation--carousel')
+    const track = card.getByRole('list')
+    await expect(track.locator('li[inert]')).toHaveCount(2)
+    await expect(
+      page.locator('.site-header__actions[data-ready]'),
+    ).toBeAttached()
+    await page.evaluate(() => document.fonts.ready)
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await expect(card).toBeInViewport({ ratio: 0.99 })
+    const { left, right, y } = await track.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return { left: rect.left, right: rect.right, y: rect.top + 70 }
+    })
+    // Chromium drives native scrolling and CSS snap, including a touch
+    // starting on the inert preview. No component methods are called.
+    const session = await context.newCDPSession(page)
+    for (const [x, distance, index] of [
+      [right - 15, -220, 1],
+      [left + 25, 220, 0],
+    ]) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      })
+      // Slow down before lifting the finger to avoid flinging past a card.
+      for (let step = 1; step <= 16; step++) {
+        const travel = distance * Math.sin((Math.PI * step) / 32)
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: x + travel, y }],
+        })
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+      }
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      })
+      const item = track.locator('li').nth(index)
+      await expect(item).not.toHaveAttribute('inert')
+      await expect(item).toBeInViewport({ ratio: 0.99 })
+      await expect(card.getByRole('status')).toContainText(
+        `Product ${index + 1} of 3`,
+      )
+    }
+  })
 })
 
 test.describe('without JavaScript', () => {
@@ -457,6 +583,7 @@ test.describe('without JavaScript', () => {
     page,
   }) => {
     await signIn(page.request)
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(
       '/api/preview/?collection=posts&slug=bea-colour-study-carousel',
       { waitUntil: 'domcontentloaded' },
@@ -474,7 +601,7 @@ test.describe('without JavaScript', () => {
   })
 })
 
-test('only the visible slide earns an impression and changing slides never records a click', async ({
+test('count visible products across mobile and desktop without counting a peek or navigation', async ({
   page,
   request,
   baseURL,
@@ -494,7 +621,7 @@ test('only the visible slide earns an impression and changing slides never recor
       return route.fulfill({ contentType: 'text/html', body: 'Fixture' })
     return route.abort()
   })
-  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/' + doc.slug + '/')
   const card = page.locator('.recommendation--carousel')
   const next = card.getByRole('button', { name: 'Next product' })
@@ -551,4 +678,23 @@ test('only the visible slide earns an impression and changing slides never recor
     second,
     ['affiliate_product_click', 2],
   ])
+
+  // The desktop row exposes the third product for the first time. Products
+  // already seen on the phone stay deduplicated across the breakpoint.
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await card.scrollIntoViewIfNeeded()
+  await expect(links).toHaveCount(3)
+  await links.first().focus()
+  for (const index of [1, 2]) {
+    await page.keyboard.press('Tab')
+    await expect(links.nth(index)).toBeFocused()
+  }
+  await expect
+    .poll(events)
+    .toEqual([
+      first,
+      second,
+      ['affiliate_product_click', 2],
+      ['affiliate_product_impression', 3],
+    ])
 })

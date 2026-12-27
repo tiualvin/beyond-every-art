@@ -250,7 +250,8 @@ describe('affiliate boundaries', () => {
           expect(html).toContain(t.next)
           expect(html).toContain(t.position(1, 2))
           expect(html).toContain(t.show('First'))
-          expect(html).toContain(t.carouselRole)
+          // Without a measured overflow, all links must be reachable.
+          expect(html).not.toMatch(/aria-roledescription|inert=/)
         } else {
           expect(html).not.toContain('recommendation__controls')
         }

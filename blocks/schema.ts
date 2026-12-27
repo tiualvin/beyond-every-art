@@ -1080,7 +1080,7 @@ export const ProductRecommendationBlock: Block = {
       ],
       admin: {
         description:
-          'Choose Shop card for one featured product or Shop carousel for up to three. Both use a larger image and a Shop now button.',
+          'Shop card features one product. Shop carousel shows up to three side by side on desktop and lets readers swipe on mobile. Both include a Shop now button.',
       },
     },
     {

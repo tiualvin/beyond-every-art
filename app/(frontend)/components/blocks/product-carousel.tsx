@@ -17,6 +17,23 @@ type Slide = {
   announcement: string
 }
 
+// The stride includes the gap between cards. The final snap stops at the
+// right edge of the list, a little short of a full stride.
+function stride(list: HTMLUListElement) {
+  const [first, second] = list.children
+  return (
+    second.getBoundingClientRect().left - first.getBoundingClientRect().left
+  )
+}
+
+function activeSlide(list: HTMLUListElement) {
+  if (list.scrollWidth <= list.clientWidth) return null
+  const step = stride(list)
+  if (step <= 0) return null
+  const index = Math.round(list.scrollLeft / step)
+  return Math.max(0, Math.min(list.children.length - 1, index))
+}
+
 /**
  * A single, server-rendered list. Native scrolling handles touch and clips
  * off-screen rows for the same IntersectionObserver the other variants use.
@@ -25,41 +42,62 @@ type Slide = {
 export function ProductCarousel({
   children,
   heading,
+  carouselRole,
   slides,
   previous,
   next,
 }: {
   children: ReactNode
   heading: string
+  carouselRole: string
   slides: Slide[]
   previous: string
   next: string
 }) {
   const id = useId()
   const track = useRef<HTMLUListElement>(null)
-  const [current, setCurrent] = useState(0)
+  // null means every product fits. The server and no-script view start with
+  // all links reachable, independent of any viewport or device detection.
+  const [active, setActive] = useState<number | null>(null)
+  const current = active ?? 0
 
   useEffect(() => {
     const list = track.current
     if (!list) return
-    // Without JS every link remains reachable. Once enhanced, tabbing should
-    // never carry the reader to a different slide unexpectedly.
+    const sync = () => setActive(activeSlide(list))
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const list = track.current
+    if (!list) return
     for (const [i, child] of Array.from(list.children).entries()) {
-      if (child instanceof HTMLElement) child.inert = i !== current
+      if (child instanceof HTMLElement)
+        child.inert = active !== null && i !== active
     }
-  }, [current, slides])
+  }, [active, slides])
 
   function show(index: number) {
     const list = track.current
     if (!list) return
     const slide = (index + slides.length) % slides.length
     // Only scroll the track. scrollIntoView can scroll the article as well.
-    list.scrollLeft = slide * list.clientWidth
-    setCurrent(slide)
+    list.scrollLeft = slide * stride(list)
+    setActive(slide)
   }
 
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (
+      active === null ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return
     const target = {
       ArrowLeft: current - 1,
       ArrowRight: current + 1,
@@ -75,19 +113,20 @@ export function ProductCarousel({
   }
 
   return (
-    <div role="group" aria-label={heading} onKeyDown={handleKey}>
+    <div
+      role={active === null ? undefined : 'group'}
+      aria-label={active === null ? undefined : heading}
+      aria-roledescription={active === null ? undefined : carouselRole}
+      onKeyDown={handleKey}
+    >
       <ul
         ref={track}
         role="list"
         id={id}
-        tabIndex={0}
+        tabIndex={active === null ? undefined : 0}
         aria-label={heading}
         className="recommendation__track"
-        onScroll={({ currentTarget: list }) => {
-          if (!list.clientWidth) return
-          const index = Math.round(list.scrollLeft / list.clientWidth)
-          setCurrent(Math.max(0, Math.min(slides.length - 1, index)))
-        }}
+        onScroll={({ currentTarget: list }) => setActive(activeSlide(list))}
       >
         {children}
       </ul>
