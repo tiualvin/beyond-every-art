@@ -123,6 +123,14 @@ export const en = {
     moreFromJournal: 'More from the journal',
   },
   blocks: {
+    affiliate: {
+      single: 'From the bookshelf',
+      reading: 'Further reading',
+      materials: 'Materials and tools',
+      cta: 'View on Amazon',
+      paid: '(paid link)',
+      disclosure: 'As an Amazon Associate I earn from qualifying purchases.',
+    },
     hex: {
       copy: 'Copy hex',
       copied: 'Copied',

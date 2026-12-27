@@ -124,6 +124,15 @@ export const es: Dictionary = {
     moreFromJournal: 'Más de la revista',
   },
   blocks: {
+    affiliate: {
+      single: 'De la biblioteca',
+      reading: 'Para seguir leyendo',
+      materials: 'Materiales y herramientas',
+      cta: 'Ver en Amazon',
+      paid: '(enlace de pago)',
+      disclosure:
+        'Como afiliado de Amazon, obtengo ingresos por las compras que cumplen los requisitos.',
+    },
     hex: {
       copy: 'Copiar hex',
       copied: 'Copiado',

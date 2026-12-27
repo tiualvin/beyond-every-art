@@ -297,7 +297,13 @@ function holdsWords(value: unknown, key?: string): boolean {
 }
 
 /** A module's own label fields: the words a reader meets before its items. */
-const LABELS = ['heading', 'caption', 'intro', 'rowHeader'] as const
+const LABELS = [
+  'heading',
+  'caption',
+  'intro',
+  'commentary',
+  'rowHeader',
+] as const
 
 /**
  * Modules in a translated body still showing English: copied across by

@@ -27,6 +27,7 @@ import {
   KEY_TAKEAWAYS_BLOCK,
   MEDIA_TEXT_BLOCK,
   PAYWALL_BLOCK,
+  PRODUCT_BLOCK,
   PULL_QUOTE_BLOCK,
   SIGNUP_BLOCK,
   type BlockSlug,
@@ -49,6 +50,7 @@ const blockJsonLd: Record<BlockSlug, (fields: unknown) => JsonLdNode[]> = {
   // and the licensing metadata that would justify `ImageObject` per plate is
   // not on the block yet.
   [ACCORDION_BLOCK]: NOTHING,
+  [PRODUCT_BLOCK]: NOTHING,
   [PULL_QUOTE_BLOCK]: NOTHING,
   [CALLOUT_BLOCK]: NOTHING,
   [BUTTON_BLOCK]: NOTHING,

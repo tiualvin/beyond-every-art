@@ -123,6 +123,15 @@ export const id: Dictionary = {
     moreFromJournal: 'Lainnya dari jurnal',
   },
   blocks: {
+    affiliate: {
+      single: 'Dari rak buku',
+      reading: 'Bacaan lanjutan',
+      materials: 'Bahan dan alat',
+      cta: 'Lihat di Amazon',
+      paid: '(tautan berbayar)',
+      disclosure:
+        'Sebagai Amazon Associate, saya memperoleh komisi dari pembelian yang memenuhi syarat.',
+    },
     hex: {
       copy: 'Salin hex',
       copied: 'Tersalin',

@@ -13,6 +13,7 @@
 
 import type { Block, Field } from 'payload'
 
+import { productIds } from '../lib/affiliates/catalog'
 import type { LinkRelationship } from '../lib/content/link-rel'
 import { BLOCK_GROUPS, BLOCK_ICONS, type BlockIconName } from './icons'
 
@@ -30,6 +31,7 @@ export const FAQ_BLOCK = 'faq'
 export const FEATURE_LIST_BLOCK = 'featureList'
 export const MEDIA_TEXT_BLOCK = 'mediaText'
 export const COMPARISON_TABLE_BLOCK = 'comparisonTable'
+export const PRODUCT_BLOCK = 'productRecommendation'
 export const KEY_FACTS_BLOCK = 'keyFacts'
 
 /** Every block slug this repository knows how to render. */
@@ -48,6 +50,7 @@ export const BLOCK_SLUGS = [
   FEATURE_LIST_BLOCK,
   MEDIA_TEXT_BLOCK,
   COMPARISON_TABLE_BLOCK,
+  PRODUCT_BLOCK,
   KEY_FACTS_BLOCK,
 ] as const
 
@@ -1055,7 +1058,81 @@ function presented(block: Block): Block {
   }
 }
 
+export const ProductRecommendationBlock: Block = {
+  slug: PRODUCT_BLOCK,
+  interfaceName: 'ProductRecommendationBlock',
+  labels: {
+    singular: 'Product recommendation',
+    plural: 'Product recommendations',
+  },
+  fields: [
+    {
+      name: 'variant',
+      type: 'select',
+      defaultValue: 'single',
+      required: true,
+      options: [
+        { value: 'single', label: 'Single recommendation' },
+        { value: 'reading', label: 'Recommended reading' },
+        { value: 'materials', label: 'Materials and tools' },
+      ],
+    },
+    {
+      name: 'heading',
+      type: 'text',
+      maxLength: 100,
+      admin: {
+        description: 'Leave blank for the default heading in this language.',
+      },
+    },
+    {
+      name: 'commentary',
+      type: 'textarea',
+      maxLength: 350,
+      admin: {
+        description:
+          'Why these choices matter here. No pricing, availability, ratings or copied reviews.',
+      },
+    },
+    {
+      name: 'items',
+      type: 'array',
+      required: true,
+      minRows: 1,
+      maxRows: 3,
+      validate: (value, { siblingData }) => {
+        const count = Array.isArray(value) ? value.length : 0
+        const max =
+          (siblingData as { variant?: string }).variant === 'single' ? 1 : 3
+        return (
+          (count > 0 &&
+            count <= max &&
+            new Set(productIds(value)).size === count) ||
+          (max === 1
+            ? 'Choose one product.'
+            : 'Choose one to three different products.')
+        )
+      },
+      fields: [
+        {
+          name: 'product',
+          type: 'relationship',
+          relationTo: 'products',
+          required: true,
+          maxDepth: 0,
+          admin: {
+            allowCreate: false,
+            description:
+              'Only active, approved US products with translated copy appear. Drag rows to reorder.',
+          },
+        },
+      ],
+    },
+  ],
+}
+
 export const CONTENT_BLOCKS: Block[] = [
+  ProductRecommendationBlock,
   KeyTakeawaysBlock,
   KeyFactsBlock,
   FaqBlock,

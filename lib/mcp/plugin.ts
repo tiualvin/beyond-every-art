@@ -105,6 +105,11 @@ export const mcpPluginConfig: MCPPluginConfig = {
         'image attached. Editing and deleting stay in the admin panel.',
       enabled: { find: true },
     },
+    products: {
+      description:
+        'Editor-only catalog. Search by title, ASIN or id. Only draftProduct can propose a new record. Approval stays in Payload.',
+      enabled: { find: true },
+    },
     posts: {
       description:
         'Articles. Bodies are stored as Lexical rich text, so use ' +

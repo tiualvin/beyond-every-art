@@ -226,6 +226,7 @@ describe('version history access', () => {
       'apps',
       'pages',
       'posts',
+      'products',
       'publications',
     ])
     for (const collection of versioned) {

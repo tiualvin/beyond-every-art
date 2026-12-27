@@ -6681,3 +6681,102 @@ h1.archive__title {
   margin: 0 0 1.2rem;
   color: color-mix(in srgb, var(--color-ink) 82%, var(--color-paper));
 }
+
+/* Editorial recommendations stay within the reading measure. */
+.prose .recommendation {
+  margin-block: 2.25rem;
+  border-block: 1px solid var(--color-rule);
+  padding-block: 1.25rem;
+  overflow-wrap: anywhere;
+  font: 400 1rem/1.55 var(--font-sans);
+}
+.recommendation__label {
+  color: var(--color-burgundy);
+  font: 700 0.8125rem/1.45 var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.prose .recommendation p {
+  margin: 0.5rem 0 0;
+}
+.prose .recommendation ul {
+  margin: 0;
+  list-style: none;
+  padding: 0;
+}
+.prose .recommendation li {
+  margin: 0;
+  padding: 1.1rem 0;
+  display: flex;
+  gap: 1rem;
+}
+.recommendation li + li {
+  border-top: 1px solid var(--color-line);
+}
+.recommendation__image {
+  flex: 0 0 4.5rem;
+  min-width: 0;
+  color: var(--color-muted);
+}
+.prose .recommendation img {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  display: block;
+  border-radius: 0;
+}
+.recommendation__copy {
+  min-width: 0;
+}
+.recommendation__title {
+  display: block;
+  font: 600 1.375rem/1.25 var(--font-serif);
+}
+.recommendation--single .recommendation__title {
+  font-size: 1.6rem;
+}
+.recommendation--materials .recommendation__title {
+  font: 600 1.0625rem/1.4 var(--font-sans);
+}
+.prose .recommendation--materials li {
+  padding-block: 0.9rem;
+}
+.recommendation__author {
+  margin-top: 0.2rem;
+  font-size: 0.9375rem;
+  color: var(--color-muted);
+}
+.recommendation__action {
+  margin-top: 0.55rem;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+.recommendation__action > :first-child {
+  display: inline-block;
+  padding-block: 0.25rem;
+  margin-right: 0.25rem;
+  color: var(--color-burgundy);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.recommendation__action a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.recommendation__disclosure {
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+@media (min-width: 35rem) {
+  .recommendation__image {
+    flex-basis: 6.5rem;
+  }
+  .prose .recommendation li {
+    gap: 1.5rem;
+  }
+  .recommendation__title {
+    font-size: 1.5rem;
+  }
+}
