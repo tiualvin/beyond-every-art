@@ -22,26 +22,28 @@ import UIKit
         }
 
         func makeUIViewController(context: Context) -> DockController {
+            makeDockController(coordinator: context.coordinator, phase: context.environment.scenePhase)
+        }
+
+        func makeDockController(coordinator: Coordinator, phase: ScenePhase) -> DockController {
             let controller = DockController()
             // Retain a bottom dock on iPad. Restore the actual window class on
             // its children so the Studio and sheet layouts remain adaptive.
             controller.traitOverrides.horizontalSizeClass = .compact
             controller.mode = .tabBar
-            controller.delegate = context.coordinator
+            controller.delegate = coordinator
             let sections = GalleryTab.allCases.map { section in
-                let root = TabLanding(
-                    shelf: shelf, routes: routes, section: section, phase: context.environment.scenePhase)
+                let root = TabLanding(shelf: shelf, routes: routes, section: section, phase: phase)
                 let host = UIHostingController(rootView: root)
-                context.coordinator.hosts.append(host)
+                coordinator.hosts.append(host)
                 return UITab(
                     title: section.rawValue, image: Self.icon(section, selected: false),
                     identifier: section.id
                 ) { _ in host }
             }
-            // A search-role tab gives the magnifier its own glass bubble.
-            // The delegate pushes it on the existing stack, preserving the
-            // selected tab underneath and leaving the keyboard down.
-            let search = UISearchTab(viewControllerProvider: nil)
+            // UIKit requires a controller for every root tab, even though the
+            // delegate intercepts Search and pushes it on the existing stack.
+            let search = UISearchTab { _ in UIViewController() }
             search.automaticallyActivatesSearch = true
             controller.tabs = sections + [search]
             controller.selectedTab = sections.first { $0.identifier == shelf.selection.tab.id }
