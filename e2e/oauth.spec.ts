@@ -99,6 +99,17 @@ async function authorize(
   expect(page.status()).toBe(200)
   const html = await page.text()
 
+  // These must be visible and unticked, even for an editor who can manage
+  // the catalog in Payload. An existing drafting grant is not an opt-in.
+  for (const capability of [
+    'products.find',
+    'tool.draftProduct',
+    'tool.setProductRecommendation',
+    'tool.findProductArticles',
+  ]) {
+    expect(html).toContain(`name="capability" value="${capability}">`)
+  }
+
   const sealed = /name="request" value="([^"]+)"/.exec(html)?.[1]
   expect(sealed, 'consent page carried no sealed request').toBeTruthy()
 

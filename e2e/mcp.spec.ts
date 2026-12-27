@@ -436,6 +436,10 @@ test.describe('MCP endpoint', () => {
       'convertLegacyArticle',
       'uploadGeneratedImage',
       'localeWorkQueue',
+      'findProducts',
+      'draftProduct',
+      'setProductRecommendation',
+      'findProductArticles',
     ]) {
       const refused = await callTool(request, fixtures.mcp.limitedKey, name, {
         slug: fixtures.duplicateTitlePost.slug,
@@ -1476,4 +1480,112 @@ test.describe('MCP endpoint', () => {
     // output rather than an HTTP status — see `lib/mcp/publish-guard.ts`.
     expect(attempt).toContain('administrator')
   })
+})
+
+test('product capabilities propose inactive records and place approved products in drafts only', async ({
+  request,
+}) => {
+  const { editorKey, limitedKey } = fixtures.mcp
+  const tools = await rpc(request, editorKey, 'tools/list')
+  const names = (tools.result as { tools: Array<{ name: string }> }).tools.map(
+    (t) => t.name,
+  )
+  expect(names).toEqual(
+    expect.arrayContaining([
+      'findProducts',
+      'draftProduct',
+      'findProductArticles',
+      'setProductRecommendation',
+    ]),
+  )
+  for (const forbidden of [
+    'updateProducts',
+    'createProducts',
+    'deleteProducts',
+  ])
+    expect(names).not.toContain(forbidden)
+  const limited = await rpc(request, limitedKey, 'tools/list')
+  expect(JSON.stringify(limited.result)).not.toMatch(
+    /findProducts|draftProduct|findProductArticles|setProductRecommendation/,
+  )
+  const stamp = Date.now()
+  const product = await callToolJson(request, editorKey, 'draftProduct', {
+    internalName: 'E2E ' + stamp,
+    title: 'A studio notebook',
+    description: 'A place to keep the first colour studies together.',
+    category: 'art-supplies',
+    asin: 'BEADEMO999',
+  })
+  expect(product).toMatchObject({ active: false, approval: 'draft' })
+  const slug = 'e2e-placements-' + stamp
+  await callToolJson(request, editorKey, 'draftArticle', {
+    slug,
+    title: 'A studio exercise',
+    markdown: 'A small study in grey.',
+  })
+  const article = await callToolJson(
+    request,
+    editorKey,
+    'readArticleMarkdown',
+    { slug },
+  )
+  const articleId = Number(article.id)
+  const refused = await callTool(
+    request,
+    editorKey,
+    'setProductRecommendation',
+    { articleId, variant: 'single', products: [product.id] },
+  )
+  expect(refused).toContain('"isError":true')
+  const found = await rpc(request, editorKey, 'tools/call', {
+    name: 'findProducts',
+    arguments: {
+      where: JSON.stringify({ asin: { equals: 'BEADEMO000' } }),
+      depth: 0,
+    },
+  })
+  const catalog = (found.result as { content: { text: string }[] }).content[0]
+    .text
+  expect(catalog).toContain('Interaction of Color')
+  expect(catalog).not.toContain('Synthetic fixture')
+  const approved = JSON.parse(
+    catalog.split('\n').find((line) => line.startsWith('{'))!,
+  )
+  const saved = await callToolJson(
+    request,
+    editorKey,
+    'setProductRecommendation',
+    { articleId, variant: 'single', products: [approved.id] },
+  )
+  expect(saved).toMatchObject({ status: 'draft', blockId: expect.any(String) })
+  const replaced = await callToolJson(
+    request,
+    editorKey,
+    'setProductRecommendation',
+    {
+      articleId,
+      blockId: saved.blockId,
+      products: [approved.id],
+      variant: 'reading',
+      heading: 'Explore colour',
+    },
+  )
+  expect(replaced).toMatchObject({ blockId: saved.blockId, status: 'draft' })
+  const matches: unknown[] = []
+  let page = 1
+  do {
+    const used = await callToolJson(request, editorKey, 'findProductArticles', {
+      productId: approved.id,
+      drafts: true,
+      page,
+    })
+    matches.push(...(used.matches as unknown[]))
+    page = Number(used.nextPage)
+  } while (page)
+  expect(matches).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ slug, blocks: [saved.blockId] }),
+    ]),
+  )
+  expect((await request.get('/' + slug + '/')).status()).toBe(404)
 })

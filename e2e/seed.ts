@@ -526,6 +526,7 @@ async function upsertKeyedUser(
     authors: { find: true },
     media: { find: true },
     posts: { create: true, find: true, update: true },
+    products: { find: email === fixtures.mcp.editorEmail },
     tags: { find: true, update: true },
     // Custom tools default to enabled on a new key; set explicitly so the
     // suite does not depend on that default staying put.
@@ -540,6 +541,9 @@ async function upsertKeyedUser(
       editLegacyHtml: true,
       convertLegacyArticle: true,
       setKeyFactsBlock: true,
+      draftProduct: email === fixtures.mcp.editorEmail,
+      setProductRecommendation: email === fixtures.mcp.editorEmail,
+      findProductArticles: email === fixtures.mcp.editorEmail,
       setFAQBlock: true,
       setTableBlock: true,
       uploadMedia: true,

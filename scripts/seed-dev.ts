@@ -1,3 +1,4 @@
+import { seedAffiliates } from './seed-affiliates'
 import config from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 import sharp from 'sharp'
@@ -329,6 +330,17 @@ async function seed(): Promise<void> {
     })
   }
 
+  const colourStudy = await upsertMedia(payload, {
+    filename: 'seed-colour-study.jpg',
+    alt: 'An abstract study in rust, ochre and blue.',
+    width: 800,
+    height: 1050,
+    from: '#d4552e',
+    to: '#14334d',
+    accent: '#ffcd68',
+  })
+  await seedAffiliates(payload, Number(livia), Number(colourStudy))
+
   // --- Page ------------------------------------------------------------
   await upsertBySlug(payload, 'pages', 'about', {
     title: 'About',
@@ -437,7 +449,7 @@ async function seed(): Promise<void> {
   }
 
   payload.logger.info(
-    `Seed complete: ${posts.length} posts, 3 images, 3 tags, 1 author, 1 page, ` +
+    `Seed complete: ${posts.length} posts, 3 recommendation drafts, 4 products, 4 images, 3 tags, 1 author, 1 page, ` +
       `${apps.length} apps, 3 globals.`,
   )
 }
