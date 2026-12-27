@@ -51,13 +51,13 @@ product relationships, section heading and commentary. To change a list
 into a single item, leave one row before publishing. Existing articles
 retain their current presentation. No automatic insertion or rotation runs.
 
-| Variant                           | Products | When to use it                                                                             |
-| --------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| Single recommendation (`single`)  | 1        | A short editorial aside with a text link. The default.                                     |
-| Recommended reading (`reading`)   | 1–3      | Books presented together for comparison.                                                   |
-| Materials and tools (`materials`) | 1–3      | A compact checklist with text links.                                                       |
-| Shop card (`shop`)                | 1        | One visual feature with a large image and a **Shop now** button.                           |
-| Shop carousel (`carousel`)        | 1–3      | A small selection a reader can browse in place. Each item has its own **Shop now** button. |
+| Variant                           | Products | When to use it                                                                   |
+| --------------------------------- | -------- | -------------------------------------------------------------------------------- |
+| Single recommendation (`single`)  | 1        | A short editorial aside with a text link. The default.                           |
+| Recommended reading (`reading`)   | 1–3      | Books presented together for comparison.                                         |
+| Materials and tools (`materials`) | 1–3      | A compact checklist with text links.                                             |
+| Shop card (`shop`)                | 1        | One visual feature with a large image and a **Shop now** button.                 |
+| Shop carousel (`carousel`)        | 1–3      | Two or three products side by side on desktop. A swipeable selection on a phone. |
 
 Use a carousel after a paragraph that introduces the materials, leaving
 the instructions in the article. Insert another block only where it helps
@@ -67,12 +67,18 @@ images keep the full frame so readers can see the whole cover. A product
 without imagery retains its title, copy and button. The numbered selectors
 stand in for missing thumbnails.
 
-Readers can swipe, select a thumbnail, use the previous and next controls
-or press Left, Right, Home or End inside the carousel. It never auto-advances.
-The position and title are announced to assistive technology. With one
-eligible product the carousel becomes a static card. With scripting
-disabled or in print the items are stacked. The shop buttons are direct
-sponsored Amazon links on the live site and inert examples in draft preview.
+At a viewport width of 44rem or more, all eligible products share one row
+inside the reading column. The controls disappear and every product link is
+keyboard accessible. On narrower screens one card is visible in full, with
+an edge of the next card to suggest swiping. The final card shows the edge
+of the previous one. Readers can swipe, choose a thumbnail, use the previous
+and next controls or press Left, Right, Home or End. The title and position
+are announced to assistive technology. The carousel never auto-advances.
+
+With one eligible product the carousel becomes a static card. With scripting
+disabled, mobile cards stack and wider screens keep the row. In print all
+products appear without controls. Each **Shop now** button is a direct
+sponsored Amazon link on the live site and an inert example in draft preview.
 
 ## Layout previews
 
@@ -124,8 +130,9 @@ HTML of two local fixture articles before and after a catalog correction and
 deactivation. A browser test intercepts all external requests while checking
 keyboard navigation, the referring origin, popup isolation and analytics
 before, during and after a consent grant. Use a disposable database.
-The suite also checks keyboard and thumbnail controls, reading without
-JavaScript, and per-slide impressions and clicks. The CI storage plugin
+The suite checks the desktop row, swipes starting on the exposed edge,
+keyboard and thumbnail controls, reading without JavaScript, and individual
+product impressions and clicks across viewport changes. The CI storage plugin
 points to a dummy bucket, so the browser test serves the three studio images
 from the corresponding local fixture files. For the additional opt-in
 AdSense simulations follow [Advertising](ADVERTISING.md).
@@ -221,6 +228,9 @@ count enhanced-measurement outbound clicks in the same numerator.
 
 Use `block_variant` to compare the five options in the table above. A
 carousel counts only the individual slides meeting the visibility threshold.
+On desktop all three products can qualify at once. On phones the sliver of
+the adjacent card is below the 50% threshold. Resizing keeps the same IDs
+and the same one-impression-per-placement rule.
 Navigating the carousel never counts as an affiliate click. Returning to a
 previously counted slide in the same page view adds no impression.
 
