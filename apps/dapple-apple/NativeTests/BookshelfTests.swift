@@ -168,6 +168,35 @@ final class BookshelfTests: XCTestCase {
     }
 
     @MainActor
+    func testPremiumPageRequiresSessionAfterColdLaunch() async throws {
+        let shelf = launch()
+        shelf.open(.starGarden)
+        XCTAssertFalse(shelf.busy)
+        XCTAssertThrowsError(try OpenBook.load(.starGarden, from: storage, kit: shelf.kit))
+        #if DEBUG
+            shelf.previewPremium = true
+            shelf.open(.starGarden)
+            try await settle(shelf)
+            let editor = try XCTUnwrap(shelf.studio)
+            XCTAssertTrue(editor.painting.begin(at: Sample(180, 220), kit: editor.kit))
+            editor.committed(try XCTUnwrap(editor.painting.end()))
+            try await close(shelf, editor: editor)
+            let cold = launch()
+            XCTAssertFalse(cold.access.premium)
+            XCTAssertNil(cold.catalog.feature)
+            cold.open(.starGarden)
+            XCTAssertFalse(cold.busy)
+            cold.previewPremium = true
+            XCTAssertEqual(cold.catalog.feature, .starGarden)
+            cold.open(.starGarden)
+            try await settle(cold)
+            let resumed = try XCTUnwrap(cold.studio)
+            XCTAssertTrue(resumed.painting.document.started)
+            try await close(cold, editor: resumed)
+        #endif
+    }
+
+    @MainActor
     func testSeparateAdAccessAndReopeningWithOffersDisabled() async throws {
         let shelf = launch()
         shelf.open(.moonriseCove)

@@ -28,11 +28,12 @@ final class Bookshelf {
     let journal: PersonalStore<ColorJournal>
     var composing: JournalDraft?
     private(set) var editorOrigin = "Home"
+    var access: CreativeAccess { catalog.access }
     #if DEBUG
-        var previewPremium = false
-        var access: CreativeAccess { CreativeAccess(premium: previewPremium) }
-    #else
-        var access: CreativeAccess { CreativeAccess() }
+        var previewPremium: Bool {
+            get { access.premium }
+            set { catalog.access.premium = newValue }
+        }
     #endif
     let previews: PagePreviews
     let offersTestAds: Bool
@@ -118,10 +119,10 @@ final class Bookshelf {
         Task {
             defer { busy = false }
             await settingsTask?.value
-            let library = storage, tools = kit
+            let library = storage, tools = kit, access = self.access
             do {
                 let book = try await Task.detached(priority: .userInitiated) {
-                    try OpenBook.load(page, from: library, kit: tools)
+                    try OpenBook.load(page, from: library, kit: tools, access: access)
                 }.value
                 // A quick first tap can land before the launch task finishes.
                 if !collection.loaded && !collection.unavailable { await collection.load() }
@@ -176,12 +177,13 @@ final class Bookshelf {
         guard !busy, studio == nil, catalog.permits(page) else { return }
         busy = true
         let library = storage, previous = catalog[page]
-        let revision = previous.revision
+        let revision = previous.revision, access = self.access
         Task {
             defer { busy = false }
             do {
                 catalog[page] = try await Task.detached(priority: .userInitiated) {
-                    try library.change(edit, guide: ArtResources.guide(for: page), revision: revision)
+                    try library.change(
+                        edit, guide: ArtResources.guide(for: page), revision: revision, access: access)
                 }.value
                 if edit == .finished(true) {
                     let result = catalog[page], day = LocalDay()
@@ -215,8 +217,6 @@ final class Bookshelf {
     func applyReward(_ item: Reward) {
         guard offersTestAds, reward == item, storage.receipts.contains(item) else { return }
         catalog.unlocked.insert(item)
-        if item == .moonriseCove {
-            catalog[.moonriseCove] = storage.summary(.moonriseCove)
-        }
+        if let page = item.page { catalog[page] = storage.summary(page) }
     }
 }

@@ -107,7 +107,7 @@ struct GallerySelection: Equatable {
         }
     }
 
-    // The Themes tile can leave the level row just like the inline button.
+    // The Themes menu can leave the level row just like the inline button.
     mutating func chooseSubject(_ subject: PageFilter) {
         guard tab == .home, tab.filters.contains(subject) else { return }
         if byLevel { lastLevel = filter }
@@ -183,7 +183,8 @@ struct GalleryCatalog: Sendable {
     var kit = BrushKit()
     var status: [String: PageSummary] = [:]
     var unlocked = Set<Reward>()
-    var available: [Artwork] { unlocked.contains(.moonriseCove) ? Artwork.all : Artwork.free }
+    var access = CreativeAccess()
+    var available: [Artwork] { Artwork.all.filter { permits($0) } }
 
     subscript(page: Artwork) -> PageSummary {
         get { status[page.id] ?? PageSummary(page) }
@@ -219,7 +220,7 @@ struct GalleryCatalog: Sendable {
         return Array(picks.filter { seen.insert($0.id).inserted }.prefix(6))
     }
 
-    func permits(_ page: Artwork) -> Bool { !page.isBonus || unlocked.contains(.moonriseCove) }
+    func permits(_ page: Artwork) -> Bool { page.access.permits(access, earned: unlocked.contains) }
     func permits(_ theme: Appearance) -> Bool { !theme.needsUnlock || unlocked.contains(.dawnAndDusk) }
 }
 

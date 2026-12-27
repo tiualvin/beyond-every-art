@@ -64,7 +64,7 @@ struct MyPalettesView: View {
     }
 }
 
-private struct PaletteStudy: View {
+struct PaletteStudy: View {
     let colors: [UInt32]
     var body: some View {
         Canvas { context, size in
@@ -288,7 +288,7 @@ private struct PaletteDesigner: View {
     private func extract(_ page: Artwork) {
         busy = true
         Task {
-            let colors = await shelf.previews.palette(for: page, summary: shelf.catalog[page])
+            let colors = await shelf.previews.palette(for: page, summary: shelf.catalog[page], access: shelf.access)
             busy = false
             failed = colors.isEmpty
             if !failed { apply(colors, feature: .extraction) }

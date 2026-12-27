@@ -117,10 +117,37 @@ extension Artwork {
         guideHash: "7a2b4a1004b03bcbb269dc4c24996b2ae1fbc3468a7f1091f534a8d12d1da364",
         rasterChecksum: 0x56dc67a653a38050)
 
+    static let daybreakPeaks = Artwork(
+        id: "daybreak-peaks", title: "Daybreak Peaks",
+        description: "First light falls on a mountain lake between the pines.",
+        collection: nil, category: "Places", difficulty: .medium,
+        keywords: ["sun", "lake", "trees", "mountain", "landscape"],
+        kind: .drawing, heightPoints: 440, sourceRegions: 34,
+        guideHash: "4256ccd3702439791fb0971de38492d299b90f1dc18f92984ec2b549bb571bb2",
+        rasterChecksum: 0x329345a251582239)
+
+    static let starGarden = Artwork(
+        id: "star-garden", title: "Star Garden",
+        description: "A rosette of pointed petals framed by a constellation of tiny stars.",
+        collection: nil, category: "Botanicals", difficulty: .hard,
+        keywords: ["petals", "mandala", "flower", "stars"],
+        kind: .drawing, heightPoints: 440, sourceRegions: 82,
+        guideHash: "da7d428ecb63440809a33ddf6110d9c8055880cbae8047968d6c7d52792881f8",
+        rasterChecksum: 0x271d6f74a289c25)
+
+    static let aboveTheClouds = Artwork(
+        id: "above-the-clouds", title: "Above the Clouds",
+        description: "A striped balloon drifts over the hills and a ribbon of river.",
+        collection: nil, category: "Places", difficulty: .medium,
+        keywords: ["balloon", "clouds", "river", "hills", "sky"],
+        kind: .drawing, heightPoints: 440, sourceRegions: 34,
+        guideHash: "9da6cded04925350189456d871dc62afee16e18b543f1a4db5e9ac0c6de333c7",
+        rasterChecksum: 0x1eafbcc53fe08595)
+
     static let all: [Artwork] = [
         .bakeryNap, .breadDay, .windowSeat, .pondPals,
         .flowerShop, .moonlitStory, .gardenAnemones, .hillsideCottages,
         .oliveGrove, .teaForTwo, .lunaMoth, .coastalWalk,
-        .moonriseCove,
+        .moonriseCove, .daybreakPeaks, .starGarden, .aboveTheClouds,
     ]
 }

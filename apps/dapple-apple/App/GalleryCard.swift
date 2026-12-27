@@ -14,7 +14,7 @@ struct PageImage: View {
         let status = shelf.catalog[page]
         // Leave the same drawing onscreen until its replacement pixels arrive.
         // A different drawing or a changed recovery state must start clean.
-        let identity = "\(page.id)-\(status.needsReview)"
+        let identity = "\(page.id)-\(status.needsReview)-\(shelf.catalog.permits(page))"
         let key = "\(identity)-\(status.revision)"
         GeometryReader { frame in
             ZStack {
@@ -31,7 +31,7 @@ struct PageImage: View {
             .clipped()
         }
         .task(id: key) {
-            let result = await shelf.previews.thumbnail(for: page, summary: status)
+            let result = await shelf.previews.thumbnail(for: page, summary: status, access: shelf.access)
             guard !Task.isCancelled else { return }
             image = result
             loaded = identity
@@ -134,7 +134,7 @@ struct PageOptions: View {
     }
 }
 
-private struct PageButton<Content: View>: View {
+struct PageButton<Content: View>: View {
     let shelf: Bookshelf
     let page: Artwork
     var prefix = ""
@@ -179,11 +179,10 @@ struct GalleryPaper: View {
     }
 }
 
-private struct ContinueCard: View {
+struct ContinueCard: View {
     let shelf: Bookshelf
     let page: Artwork
     let layout: GalleryLayout
-    let sizes: GalleryPickSizes
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
 
@@ -200,7 +199,7 @@ private struct ContinueCard: View {
             ) {
                 row {
                     GalleryPaper(shelf: shelf, page: page, radius: 14, inset: 3)
-                        .frame(width: sizes.resumeWidth, height: sizes.resumeHeight)
+                        .frame(width: layout.resumeWidth, height: layout.resumeWidth * 1.2)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Continue")
                             .font(.system(layout.width < 320 ? .title2 : .title, design: .serif, weight: .bold))
@@ -213,136 +212,12 @@ private struct ContinueCard: View {
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding([.vertical, .leading], GalleryPickSizes.coverInset)
+                .padding([.vertical, .leading], 11)
             }
             PageOptions(shelf: shelf, page: page, floating: false, placement: "continue-")
         }
         .padding(.trailing, 5)
         .background(theme.panel, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-}
-
-struct LibraryPicks: View {
-    let shelf: Bookshelf
-    let display: GalleryPresentation
-    let layout: GalleryLayout
-    let sizes: GalleryPickSizes
-    let chooseTheme: (PageFilter) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let page = display.featured {
-                ContinueCard(shelf: shelf, page: page, layout: layout, sizes: sizes)
-                    .padding(.top, GalleryPickSizes.top)
-            }
-            if let daily = display.daily {
-                Text("Today & themes")
-                    .font(.system(.title2, design: .serif, weight: .bold))
-                    .accessibilityAddTraits(.isHeader)
-                    .frame(minHeight: GalleryPickSizes.headingHeight)
-                    .padding(.top, GalleryPickSizes.headingTop)
-                    .padding(.bottom, GalleryPickSizes.headingBottom)
-                let rail =
-                    layout.columns == 1
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
-                    : AnyLayout(HStackLayout(alignment: .top, spacing: GalleryLayout.gap))
-                rail {
-                    today(daily)
-                    themes(compact: false)
-                }
-            } else {
-                // Continue already leads to today's one document.
-                GalleryLink(value: GalleryDestination.journal) {
-                    HStack {
-                        Label("Today’s Color Journal", systemImage: "book")
-                            .font(.headline)
-                        Spacer()
-                        Image(systemName: "chevron.forward").font(.caption.bold())
-                    }
-                    .frame(minHeight: 48).contentShape(Rectangle())
-                }
-                .buttonStyle(PressFeedback())
-                .accessibilityIdentifier("home-journal")
-                .padding(.top, 14)
-                themes(compact: true).padding(.top, 10)
-            }
-            if display.bonus {
-                BonusPage(shelf: shelf).padding(.top, GalleryPickSizes.bonusTop)
-            }
-        }
-    }
-
-    private func today(_ page: Artwork) -> some View {
-        ZStack(alignment: .bottomTrailing) {
-            GalleryLink(value: GalleryDestination.journal) {
-                VStack(alignment: .leading, spacing: GalleryPickSizes.captionGap) {
-                    GalleryPaper(shelf: shelf, page: page, inset: 2).frame(height: sizes.railHeight)
-                    VStack(alignment: .leading, spacing: 2) {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text("Today").font(.system(.title2, design: .serif, weight: .bold))
-                                Text("Free").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            }.fixedSize()
-                            Text("Today · Free").font(.subheadline.weight(.semibold))
-                        }
-                        Text(page.title).font(.footnote).foregroundStyle(.secondary)
-                        if shelf.catalog[page].needsReview {
-                            Label("Review save", systemImage: "exclamationmark.circle").font(.caption)
-                        }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: GalleryPickSizes.captionHeight, alignment: .leading)
-                    .padding(.trailing, 44)
-                }
-                .multilineTextAlignment(.leading)
-            }
-            .buttonStyle(PressFeedback(pressedScale: 0.985))
-            .contextMenu { PageActions(shelf: shelf, page: page) }
-            .accessibilityLabel("Today, Color Journal. Free page, " + page.title)
-            .accessibilityHint("Open today’s drawing and journal.")
-            .accessibilityIdentifier("today-" + page.id)
-            PageOptions(shelf: shelf, page: page, floating: false, placement: "today-")
-        }
-        .frame(minWidth: 0, maxWidth: .infinity)
-    }
-
-    private func themes(compact: Bool) -> some View {
-        let preview: Artwork = display.featured == .pondPals ? .breadDay : .pondPals
-        let group =
-            compact
-            ? AnyLayout(HStackLayout(spacing: 12))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: GalleryPickSizes.captionGap))
-        return Menu {
-            ForEach(GalleryTab.home.filters, id: \.self) { filter in
-                Button {
-                    chooseTheme(filter)
-                } label: {
-                    Text(filter.rawValue)
-                }
-                .accessibilityIdentifier("theme-filter-" + filter.rawValue.lowercased())
-            }
-        } label: {
-            group {
-                GalleryPaper(shelf: shelf, page: preview, radius: compact ? 9 : 13, inset: compact ? 5 : 2)
-                    .frame(width: compact ? 56 : nil, height: compact ? 66 : sizes.railHeight)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text("Themes").font(.system(.title2, design: .serif, weight: .bold))
-                        Image(systemName: "chevron.forward").font(.caption.bold())
-                    }
-                    Text("Browse by subject").font(.footnote).foregroundStyle(.secondary)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: GalleryPickSizes.captionHeight, alignment: .leading)
-            }
-            .multilineTextAlignment(.leading)
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Themes")
-        .accessibilityHint("Choose a subject to browse matching drawings.")
-        .accessibilityIdentifier("browse-themes")
     }
 }
 
@@ -413,63 +288,5 @@ struct GalleryCard: View {
                 .padding(2)
             }
         }
-    }
-}
-
-private struct BonusPage: View {
-    let shelf: Bookshelf
-    private let page: Artwork = .moonriseCove
-    @Environment(\.dappleTheme) private var theme
-
-    private var locked: Bool { !shelf.catalog.permits(page) }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            if locked {
-                Button {
-                    shelf.reward = .moonriseCove
-                } label: {
-                    label
-                }
-                .buttonStyle(PressFeedback())
-                .accessibilityLabel("Moonrise Cove. Unlock bonus page with a simulated ad.")
-                .accessibilityIdentifier("offer-moonrise-cove")
-            } else {
-                PageButton(shelf: shelf, page: page, prefix: "Bonus page. ", placement: "bonus-") {
-                    label
-                }
-                PageOptions(shelf: shelf, page: page, floating: false, placement: "bonus-")
-            }
-        }
-        .padding(.trailing, 4)
-        .background(theme.panel, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-    }
-
-    private var label: some View {
-        HStack(spacing: 12) {
-            GalleryPaper(shelf: shelf, page: page, radius: 9, inset: 2)
-                .frame(width: 45, height: 54)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
-                Text(locked ? "Bonus page · Simulated ad" : "Bonus page · Unlocked")
-                    .font(.footnote).foregroundStyle(.secondary)
-                if shelf.catalog[page].needsReview {
-                    Label("Review save", systemImage: "exclamationmark.circle").font(.caption)
-                }
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if locked {
-                HStack(spacing: 6) {
-                    Image(systemName: "lock")
-                    Image(systemName: "chevron.forward").font(.footnote.bold())
-                }
-                .foregroundStyle(theme.accent)
-            }
-        }
-        .padding(.horizontal, 9).padding(.vertical, 8)
-        .frame(minHeight: GalleryPickSizes.bonusHeight)
-        .contentShape(Rectangle())
     }
 }

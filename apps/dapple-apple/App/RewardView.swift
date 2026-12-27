@@ -16,7 +16,7 @@ struct RewardView: View {
     }
 
     private var reward: Reward { simulation.reward }
-    private var page: Bool { reward == .moonriseCove }
+    private var page: Bool { reward.page != nil }
 
     var body: some View {
         NavigationStack {
@@ -57,8 +57,8 @@ struct RewardView: View {
 
     private var preview: some View {
         HStack(spacing: 14) {
-            if page {
-                PageImage(shelf: shelf, page: .moonriseCove)
+            if let artwork = reward.page {
+                PageImage(shelf: shelf, page: artwork)
                     .frame(width: 72, height: 88)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             } else {
@@ -81,7 +81,7 @@ struct RewardView: View {
 
     private var kicker: String {
         if case .playing = simulation.phase { return "Simulated ad" }
-        return page ? "Bonus page" : "Theme pack"
+        return page ? "Today’s unlock" : "Theme pack"
     }
 
     private var message: String {
@@ -101,7 +101,7 @@ struct RewardView: View {
             return "Couldn’t save access. \(reward.title) is still locked. Free some space and try again."
         case .unlocked:
             return page
-                ? "You can now open Moonrise Cove from the Library on this device."
+                ? "You can now open \(reward.title) in Search on this device."
                 : "Both themes are saved on this device. You can switch between them in Settings."
         }
     }
@@ -119,10 +119,10 @@ struct RewardView: View {
                     .accessibilityIdentifier("fail-ad")
             }
         case .unlocked:
-            if page {
-                primary("Open Moonrise Cove", id: "open-reward") {
+            if let artwork = reward.page {
+                primary("Open \(artwork.title)", id: "open-reward") {
                     close()
-                    shelf.open(.moonriseCove)
+                    shelf.open(artwork)
                 }
             } else {
                 ForEach([Appearance.dawn, .dusk], id: \.self) { choice in
@@ -137,7 +137,7 @@ struct RewardView: View {
                 guard shelf.offersTestAds, scene == .active else { return }
                 simulation.start()
             }
-            SecondaryAction(title: page ? "Back to Library" : "Back to Settings", action: close)
+            SecondaryAction(title: page ? "Back to Home" : "Back to Settings", action: close)
         }
     }
 

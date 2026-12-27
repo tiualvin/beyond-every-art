@@ -718,8 +718,11 @@ final class DappleUITests: XCTestCase {
         let gear = find("open-settings")
         XCTAssertGreaterThan(gear.frame.midX, find("gallery-heading").frame.maxX)
         let themes = find("browse-themes")
-        let bonus = find("offer-moonrise-cove")
-        XCTAssertLessThanOrEqual(themes.frame.maxY, bonus.frame.minY)
+        let rail = find("home-carousel")
+        XCTAssertLessThanOrEqual(themes.frame.maxY, rail.frame.minY)
+        XCTAssertTrue(rail.frame.intersects(find(dailyOffer()).frame))
+        revealGallery("start-home-trial")
+        XCTAssertLessThan(rail.frame.maxY, find("start-home-trial").frame.minY)
         find("gallery-scroll").swipeUp()
         XCTAssertFalse(item("levels").exists)
         XCTAssertFalse(item("open-bakery").exists)
@@ -837,28 +840,98 @@ final class DappleUITests: XCTestCase {
         checkDock("Studio")
     }
 
+    private func dailyOffer() -> String {
+        let offers = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "offer-"))
+        XCTAssertTrue(offers.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(offers.count, 1)
+        return offers.firstMatch.identifier
+    }
+
+    private func scrollCarousel(to tile: XCUIElement) {
+        let rail = find("home-carousel")
+        for _ in 0..<6 {
+            if tile.exists && tile.isHittable
+                && rail.frame.contains(CGPoint(x: tile.frame.midX, y: tile.frame.midY))
+            {
+                return
+            }
+            let from = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4))
+            let to = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.4))
+            from.press(forDuration: 0.06, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTFail("Couldn’t expose drawing in Today & themes")
+    }
+
     func testTodayUsesOneContinueRouteAfterDrawing() {
         app.launch()
-        let match = NSPredicate(
-            format: "identifier BEGINSWITH %@ AND NOT (identifier BEGINSWITH %@)", "today-", "today-options-")
-        let today = app.buttons.matching(match).firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: 8))
-        let page = String(today.identifier.dropFirst("today-".count))
-        XCTAssertTrue(today.label.localizedCaseInsensitiveContains("free page"))
-        today.tap()
-        XCTAssertFalse(item("tab-home").exists && item("tab-home").isHittable)
-        tap("journal-color-today")
-        XCTAssertEqual(find("close-editor").label, "Back to Color Journal")
+        let today = app.buttons.matching(
+            NSPredicate(
+                format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@", "home-pick-", "Today · Free")
+        ).firstMatch
+        scrollCarousel(to: today)
+        let id = today.identifier
+        let page = String(id.dropFirst("home-pick-".count))
+        tap(id)
+        XCTAssertEqual(find("close-editor").label, "Back to Home")
         draw()
         waitUntilEnabled("undo")
         tap("close-editor")
-        closeSettings()
         let resume = find("continue-" + page)
         XCTAssertTrue(resume.label.contains("Today"))
-        XCTAssertFalse(item("today-" + page).exists)
+        XCTAssertFalse(item(id).exists)
         XCTAssertTrue(find("browse-themes").isHittable)
         resume.tap()
         XCTAssertTrue(find("undo").isEnabled)
+    }
+
+    func testCarouselPaywallCancelActivateAndExpire() {
+        app.launch()
+        let locked = "premium-star-garden"
+        scrollCarousel(to: item(locked))
+        tap(locked)
+        find("close-premium").tap()
+        XCTAssertTrue(find(locked).isHittable)
+        tap(locked)
+        reveal("start-drawing-trial", in: "premium-scroll")
+        tap("start-drawing-trial")
+        XCTAssertTrue(find("paper").label.contains("Star Garden"))
+        draw()
+        waitUntilEnabled("undo")
+        tap("close-editor")
+        XCTAssertTrue(find("continue-star-garden").exists)
+        XCTAssertFalse(item("start-home-trial").exists)
+        app.terminate()
+        app.launchArguments.append("-DappleDisableTestAds")
+        app.launch()
+        XCTAssertTrue(find("home-carousel").exists)
+        XCTAssertFalse(item("offer-moonrise-cove").exists)
+        XCTAssertFalse(item("offer-daybreak-peaks").exists)
+        XCTAssertFalse(item("continue-star-garden").exists)
+        revealGallery("start-home-trial")
+        tap("start-home-trial")
+        XCTAssertTrue(find("home-premium-active").exists)
+        revealGallery("continue-star-garden", towardsTop: true)
+        tap("continue-star-garden")
+        XCTAssertTrue(find("undo").isEnabled)
+    }
+
+    func testHomeFeatureDestinations() {
+        app.launch()
+        revealGallery("home-cozy")
+        tap("home-cozy")
+        XCTAssertTrue(find("filter-cozy").isSelected)
+        tap("close-search")
+        revealGallery("home-journal")
+        tap("home-journal")
+        tap("journal-color-today")
+        XCTAssertEqual(find("close-editor").label, "Back to Color Journal")
+        tap("close-editor")
+        closeSettings()
+        revealGallery("home-palettes")
+        tap("home-palettes")
+        XCTAssertTrue(find("new-palette").exists)
+        closeSettings()
+        checkDock("Home")
     }
 
     func testPinnedSettingsAndInlineLevels() {
@@ -911,7 +984,7 @@ final class DappleUITests: XCTestCase {
         }
     }
 
-    func testReturningLibraryFillsSpaceAboveTheDock() {
+    func testReturningHomeKeepsContinueAboveCarousel() {
         app.launch()
         openSearch()
         revealGallery("open-window-seat")
@@ -928,16 +1001,10 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(resume.isHittable)
         let themes = find("browse-themes")
         XCTAssertLessThan(resume.frame.maxY, themes.frame.minY)
-        let window = app.windows.firstMatch.frame
-        if UIDevice.current.userInterfaceIdiom == .phone && window.width >= 375 && window.height >= 812 {
-            let bonus = find("offer-moonrise-cove")
-            XCTAssertTrue(bonus.isHittable)
-            XCTAssertLessThan(themes.frame.maxY, bonus.frame.minY)
-            let gap = find("tab-home").frame.minY - 4 - bonus.frame.maxY
-            XCTAssertGreaterThanOrEqual(gap, 10)
-            XCTAssertLessThanOrEqual(gap, 40)
-        }
-        record("Returning Home with Window Seat and spaced dock")
+        let rail = find("home-carousel")
+        XCTAssertLessThanOrEqual(themes.frame.maxY, rail.frame.minY)
+        XCTAssertTrue(find(dailyOffer()).isHittable)
+        record("Returning Home with Window Seat and carousel")
         let library = find("tab-home")
         let studio = find("tab-studio")
         library.press(forDuration: 0.12, thenDragTo: studio)
@@ -1183,14 +1250,20 @@ final class DappleUITests: XCTestCase {
         tap("theme-dawn")
         XCTAssertTrue(find("theme-dawn").isSelected)
         closeSettings()
-        XCTAssertFalse(item("open-moonrise-cove").exists)
-        revealGallery("offer-moonrise-cove")
-        tap("offer-moonrise-cove")
+        let offer = dailyOffer()
+        let page = String(offer.dropFirst("offer-".count))
+        let title = page == "moonrise-cove" ? "Moonrise Cove" : "Daybreak Peaks"
+        revealGallery(offer)
+        tap(offer)
+        outcome("start-ad")
+        outcome("skip-ad")
+        find("close-reward").tap()
+        tap(offer)
         outcome("start-ad")
         outcome("complete-ad")
         outcome("open-reward")
-        XCTAssertTrue(find("paper").label.contains("Moonrise Cove"))
-        record("21 Bonus page")
+        XCTAssertTrue(find("paper").label.contains(title))
+        record("21 Today’s unlock")
         draw()
         waitUntilEnabled("undo")
         tap("close-editor")
@@ -1198,7 +1271,7 @@ final class DappleUITests: XCTestCase {
         app.terminate()
         app.launchArguments.append("-DappleDisableTestAds")
         app.launch()
-        tap("continue-moonrise-cove")
+        tap("continue-" + page)
         XCTAssertTrue(find("undo").isEnabled)
         tap("close-editor")
         tap("open-settings")

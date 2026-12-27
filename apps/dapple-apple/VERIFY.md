@@ -4,6 +4,21 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Home carousel and Premium preview · 27 December 2026
+
+Swift 6.2 on Linux passed 131 portable tests in Debug, Release and Address Sanitizer with leak detection disabled. The scalar and vector brush checks matched across 3,200 strokes. The Xcode project inventory, Swift syntax, strict core concurrency and 55 asset hashes passed. CanvasKit 0.41.0 reproduced all 16 guides, 10 transparent prints and the Swift catalog. All 150 regions in the three new drawings have visible area.
+
+Ten reviewers covered reward handling, trial behavior, platform and test scope, alternate access routes, drawing regions, SwiftUI compatibility, accessibility, controller behavior, UI tests and catalog permutations. A disposable controller harness used the real storage and drawing engine with display substitutes. It saved strokes on both Premium pages, checked expiry and recovered undo history after reactivation. An independent model sweep passed 10,227 dates in seven time zones, 15,360 combinations of access and saved state, and 33,624 layout configurations. These checks do not render SwiftUI.
+
+### Apple checks still needed
+
+Run `bash Scripts/check-mac.sh` on a Mac with iPhone and iPad Simulators. Check both tab implementations where supported.
+
+1. Swipe horizontally across **Today & themes**. Scroll vertically from a card, rotate, then try Split View, VoiceOver and the largest text size. Check the next card peeks into view and labels wrap. Try Browse → Animals, return and open a free print.
+2. Skip an ad, then complete one. Verify only that print unlocks. Cross local midnight with a sheet open and verify the reward matches the original print. Relaunch with `-DappleDisableTestAds` and verify earned pages in Search.
+3. Dismiss a locked drawing and confirm it stays locked. Start the preview from the drawing, color and quit. On relaunch, start the preview from Home and resume the saved drawing. Verify both the trial terms and the active state. Release should offer no test grants.
+4. Visit each feature and go back. Check Cozy results, today’s journal and the palette editor. Confirm the last feature clears the dock.
+
 ## Search, tab selection and opening artwork · 25 December 2026
 
 This revision starts at `17d7b804e5ed`. The grid, subject picker and level filters now live in **Search** beside the dock. Earlier entries below describe their original builds.
@@ -64,7 +79,7 @@ The phone screenshot showed labels and symbols colliding inside the tab bar and 
 
 Swift 6.1.2 on Linux passed 108 tests in Debug and Release. At 414 × 896 points with 48 and 34 point safe areas, the layout model gives each tab a 99⅓ × 56 point target and leaves 24 points between the bonus row and the dock. These are calculated measurements. The screen render uses simulated system controls.
 
-On a Mac, run **DappleUITests/testReturningLibraryFillsSpaceAboveTheDock** in the Dapple scheme. It saves a Window Seat stroke in a temporary book, relaunches, measures the returning layout and slides to Studio. Run **testGalleryDockSelectionAndReselection** and **testLargestTextDockAndFreshStudio** for light, dark, large text and rotation checks. Check label separation and VoiceOver on a phone as well.
+The current equivalent in the Dapple scheme is **DappleUITests/testReturningHomeKeepsContinueAboveCarousel**. It saves a Window Seat stroke in a temporary book, relaunches, measures the returning layout and slides to Studio. Run **testGalleryDockSelectionAndReselection** and **testLargestTextDockAndFreshStudio** for light, dark, large text and rotation checks. Check label separation and VoiceOver on a phone as well.
 
 ## Centered iPad controls · 22 December 2026
 

@@ -19,7 +19,7 @@ struct GalleryLayout {
     let tileHeight: CGFloat
     let railHeight: CGFloat
     let resumeWidth: CGFloat
-    private let canFitPicks: Bool
+    let cardWidth: CGFloat
     let dockWidth: CGFloat
     let dockHeight: CGFloat
     var tabBarWidth: CGFloat { dockWidth - dockHeight - Self.dockGap }
@@ -49,8 +49,11 @@ struct GalleryLayout {
         tileHeight = max(112, min(440, tile * ratio))
         resumeWidth = min(130, floor(width / 3))
         let shallow = viewport.height < 420
-        railHeight = min(shallow ? 180 : 266, max(112, tile * 1.25))
-        canFitPicks = home && !shallow && !largeType && !accessibility && columns == 2
+        // Leave part of the next print visible as a scrolling cue.
+        let twoFullCards = width >= (accessibility ? 620 : 480)
+        let preferred = twoFullCards ? (width - 64) / 2 : width * (accessibility ? 0.82 : 0.55)
+        cardWidth = max(1, min(accessibility ? 310 : 238, floor(preferred)))
+        railHeight = min(shallow ? 180 : 266, max(112, cardWidth * 1.15))
 
         // Use one inset for the tab pill. Do not add a second home-indicator
         // inset to a floating bar already laid out from the bottom edge.
@@ -69,56 +72,40 @@ struct GalleryLayout {
         let i = min(tabs.count - 1, Int(point.x / tabWidth))
         return tabs[rightToLeft ? tabs.count - 1 - i : i]
     }
-
-    /// Spend surplus height on the two previews. Never stretch a partial
-    /// selection or leave a large gap above the dock on a returning visit.
-    func picks(availableHeight: CGFloat, complete: Bool) -> GalleryPickSizes {
-        let natural = GalleryPickSizes(resumeWidth: resumeWidth, railHeight: railHeight)
-        guard complete, canFitPicks else { return natural }
-        let spare = availableHeight - GalleryPickSizes.clearance - natural.contentHeight
-        if spare < 0 {
-            // Fit the whole bonus row if the rail needs only a small trim.
-            if -spare <= railHeight * 0.12 {
-                return GalleryPickSizes(resumeWidth: resumeWidth, railHeight: railHeight + spare)
-            }
-            // In shorter windows, show both captions before the scroll.
-            // Leave the bonus below them and avoid shrinking art excessively.
-            let deficit = -spare - GalleryPickSizes.bonusTop - GalleryPickSizes.bonusHeight
-            let scale = 1 - deficit / (natural.resumeHeight + railHeight)
-            guard scale >= 0.8, scale < 1 else { return natural }
-            return GalleryPickSizes(resumeWidth: resumeWidth * scale, railHeight: railHeight * scale)
-        }
-        let cover = min(152, floor(width * 0.38), resumeWidth + floor(spare / 3))
-        let used = (cover - resumeWidth) * GalleryPickSizes.resumeRatio
-        return GalleryPickSizes(
-            resumeWidth: cover,
-            railHeight: min(316, railHeight * 1.18, railHeight + max(0, spare - used)))
-    }
 }
 
-struct GalleryPickSizes {
-    static let resumeRatio: CGFloat = 1.2
-    static let clearance: CGFloat = 12
-    static let top: CGFloat = 17
-    static let coverInset: CGFloat = 11
-    static let headingTop: CGFloat = 23
-    static let headingHeight: CGFloat = 28
-    static let headingBottom: CGFloat = 12
-    static let captionGap: CGFloat = 8
-    static let captionHeight: CGFloat = 48
-    static let bonusTop: CGFloat = 18
-    static let bonusHeight: CGFloat = 70
-    let resumeWidth: CGFloat
-    let railHeight: CGFloat
-    var resumeHeight: CGFloat { resumeWidth * Self.resumeRatio }
+struct HomePick: Identifiable, Equatable {
+    enum Action: Equatable {
+        case color, unlock(Reward), premium
+    }
 
-    /// Minimums only. Wrapped titles and Dynamic Type may grow each row
-    /// naturally inside the scroll view without shrinking or clipping text.
-    var contentHeight: CGFloat {
-        let cover = Self.top + 2 * Self.coverInset + resumeHeight
-        let heading = Self.headingTop + Self.headingHeight + Self.headingBottom
-        let rail = railHeight + Self.captionGap + Self.captionHeight
-        return cover + heading + rail + Self.bonusTop + Self.bonusHeight
+    let page: Artwork
+    let action: Action
+    var id: String { page.id }
+
+    // Use the same local-day clock as the journal, but keep its suggestion
+    // free. A receipt always belongs to the print, even across midnight.
+    static func carousel(
+        catalog: GalleryCatalog, today: Artwork, excluding cover: Artwork?, offersTestAds: Bool
+    ) -> [Self] {
+        let index = DailyPage.rotation.firstIndex(of: today) ?? 0
+        let unlock: Artwork = index.isMultiple(of: 2) ? .moonriseCove : .daybreakPeaks
+        let featured: [Artwork] = [.pondPals, .flowerShop, .breadDay, .bakeryNap]
+        let start = index % featured.count
+        let free = (featured[start...] + featured[..<start]).filter { $0 != cover }
+        let first = free[0], second = free[1]
+        let pages: [Artwork] = [unlock, first, .starGarden, today, .aboveTheClouds, second]
+        return pages.compactMap { page in
+            guard page != cover else { return nil }
+            if catalog.permits(page) { return Self(page: page, action: .color) }
+            switch page.access {
+            case .rewarded(let reward) where offersTestAds:
+                return Self(page: page, action: .unlock(reward))
+            case .premium:
+                return Self(page: page, action: .premium)
+            default: return nil
+            }
+        }
     }
 }
 
@@ -126,8 +113,7 @@ struct GalleryPickSizes {
 /// even when the query is empty and the same page is featured on Home.
 struct GalleryPresentation {
     let featured: Artwork?
-    let daily: Artwork?
-    let bonus: Bool
+    let picks: [HomePick]
     let sections: [GallerySection]
     let count: Int
 
@@ -140,8 +126,10 @@ struct GalleryPresentation {
         sections = selection.sections(pages)
         let cover = landing ? catalog.feature : nil
         featured = cover
-        daily = landing && today != cover ? today : nil
-        bonus = landing && cover != .moonriseCove && (offersTestAds || catalog.permits(.moonriseCove))
+        picks =
+            landing
+            ? HomePick.carousel(catalog: catalog, today: today, excluding: cover, offersTestAds: offersTestAds)
+            : []
     }
 }
 

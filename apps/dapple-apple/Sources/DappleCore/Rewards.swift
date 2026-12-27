@@ -1,9 +1,11 @@
 import Foundation
 
 enum Reward: String, CaseIterable, Identifiable, Sendable {
-    case moonriseCove = "moonrise-cove", dawnAndDusk = "dawn-and-dusk"
+    case moonriseCove = "moonrise-cove", daybreakPeaks = "daybreak-peaks"
+    case dawnAndDusk = "dawn-and-dusk"
     var id: String { rawValue }
-    var title: String { self == .moonriseCove ? "Moonrise Cove" : "Dawn & Dusk" }
+    var page: Artwork? { Artwork.page(id: rawValue) }
+    var title: String { page?.title ?? "Dawn & Dusk" }
 }
 
 /// Test receipts are private to this native book. A preference reset or a

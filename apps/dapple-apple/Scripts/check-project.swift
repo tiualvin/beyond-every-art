@@ -58,14 +58,21 @@ let inventory = [
 ]
 let artwork = try manager.contentsOfDirectory(atPath: "App/Resources")
 var resources: Set<String> = ["App/Assets.xcassets"]
-for (kind, count) in [("jpg", 9), ("regions", 13), ("png", 11)] {
+for (kind, count) in [("jpg", 9), ("regions", 16), ("png", 14)] {
     let assets = artwork.filter { $0.hasSuffix("." + kind) }
     check(assets.count == count, "Expected \(count) \(kind) resources")
     for file in assets { resources.insert("App/Resources/" + file) }
 }
+let metadata = try Data(contentsOf: URL(fileURLWithPath: "Scripts/artwork.json"))
+let pages = try JSONSerialization.jsonObject(with: metadata) as! [Properties]
+let layered = Set(
+    pages.compactMap { page -> String? in
+        guard let paths = page["layers"] as? [String], !paths.isEmpty else { return nil }
+        return page["id"] as? String
+    })
 for file in artwork where file.hasSuffix(".regions") {
     let name = (file as NSString).deletingPathExtension
-    check(artwork.contains(name + ".json"), "Missing source guide for \(name)")
+    check(artwork.contains(name + ".json") || layered.contains(name), "Missing source guide for \(name)")
     check(
         artwork.contains(name + ".jpg") != artwork.contains(name + ".png"),
         "Expected one print image for \(name)")

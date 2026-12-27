@@ -10,8 +10,8 @@ final class GalleryTests: XCTestCase {
     func testFreeCatalogFiltersSearchAndGroups() {
         let shelf = GalleryCatalog()
         XCTAssertEqual(shelf.available.count, 12)
-        XCTAssertEqual(Artwork.all.count, 13)
-        XCTAssertEqual(Set(Artwork.all.map(\.id)).count, 13)
+        XCTAssertEqual(Artwork.all.count, 16)
+        XCTAssertEqual(Set(Artwork.all.map(\.id)).count, 16)
         XCTAssertNil(shelf.feature)
         XCTAssertEqual(shelf.available.filter { shelf[$0].starter }.count, 4)
         var gallery = GallerySelection(filter: .allLevels)

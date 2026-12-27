@@ -16,6 +16,7 @@
 		1ABD04CEC7A56FB6BA0DEB10 /* EditorView.swift in Sources */ = { isa = PBXBuildFile; fileRef = 9108AA2D10810FFC58272386 /* EditorView.swift */; };
 		73447D3288754CFD82CD561D /* OpeningArtwork.swift in Sources */ = { isa = PBXBuildFile; fileRef = 97CE689800A14B29A2A78DD4 /* OpeningArtwork.swift */; };
 		44B4F39EC6B6357C55F7645F /* GalleryCard.swift in Sources */ = { isa = PBXBuildFile; fileRef = F000905A97346F51472D63BB /* GalleryCard.swift */; };
+		39BDFA46F44F77159C608460 /* HomeView.swift in Sources */ = { isa = PBXBuildFile; fileRef = F507BADDBE782C8A758E1EB2 /* HomeView.swift */; };
 		DE1548022313D1F9A9537FAF /* MyPalettesView.swift in Sources */ = { isa = PBXBuildFile; fileRef = D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */; };
 		D11ABE71AC418A01C962B4C3 /* PortfolioExport.swift in Sources */ = { isa = PBXBuildFile; fileRef = E7635A0623A6803612EBA8FD /* PortfolioExport.swift */; };
 		D49B8F0EA4E1935D92994F38 /* PrintViewer.swift in Sources */ = { isa = PBXBuildFile; fileRef = D7A72C997F826630B47F4E39 /* PrintViewer.swift */; };
@@ -88,7 +89,13 @@
 		19755262C1CD5F20C118827F /* moonlit-story.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 3BF2539DB210E5AF79241DD3 /* moonlit-story.jpg */; };
 		D41400081D7400F98D0C3BC0 /* moonlit-story.regions in Resources */ = { isa = PBXBuildFile; fileRef = 2D836DA259CC542EDCFABDCC /* moonlit-story.regions */; };
 		51BE40618E18B7BBA3D5FC2D /* moonrise-cove.png in Resources */ = { isa = PBXBuildFile; fileRef = 6DA3966C5312131253514FF7 /* moonrise-cove.png */; };
+		724493CD294DC4EE29228D18 /* star-garden.png in Resources */ = { isa = PBXBuildFile; fileRef = 90E93BCD635361ABED2DF168 /* star-garden.png */; };
+		AB9632AC4A2C4186A62FF582 /* above-the-clouds.png in Resources */ = { isa = PBXBuildFile; fileRef = D9B134992F84E3DD815FAB92 /* above-the-clouds.png */; };
+		65ACBBC98FF0028F26E041EF /* daybreak-peaks.png in Resources */ = { isa = PBXBuildFile; fileRef = 6137A7CCD94E8B21628C24B3 /* daybreak-peaks.png */; };
 		865A933AC2CFEF8CECF88290 /* moonrise-cove.regions in Resources */ = { isa = PBXBuildFile; fileRef = A45B4BC151D149727E705AFF /* moonrise-cove.regions */; };
+		15F3009C2C4F97BE31D2BF53 /* star-garden.regions in Resources */ = { isa = PBXBuildFile; fileRef = E11395520C34B49126DA4492 /* star-garden.regions */; };
+		F98A7012232F47F64E250526 /* above-the-clouds.regions in Resources */ = { isa = PBXBuildFile; fileRef = BD448FA0801BD5DD92790530 /* above-the-clouds.regions */; };
+		9ADFF0B15CE8353613E2B179 /* daybreak-peaks.regions in Resources */ = { isa = PBXBuildFile; fileRef = 06CF5981172C55BBD98527FC /* daybreak-peaks.regions */; };
 		7947613F355FD84DA5D1BD44 /* olive-grove.png in Resources */ = { isa = PBXBuildFile; fileRef = 299B6632DCDC43EB907E3397 /* olive-grove.png */; };
 		1C3BD2B895BE0AEDA5B083FD /* olive-grove.regions in Resources */ = { isa = PBXBuildFile; fileRef = A2D633FB1D12ADBF6AD9A5D1 /* olive-grove.regions */; };
 		05CDA9B5DA223FF735F07789 /* pond-pals.jpg in Resources */ = { isa = PBXBuildFile; fileRef = 291D6F4164C20BCD2C8C8223 /* pond-pals.jpg */; };
@@ -146,6 +153,7 @@
 		9108AA2D10810FFC58272386 /* EditorView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
 		97CE689800A14B29A2A78DD4 /* OpeningArtwork.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningArtwork.swift; sourceTree = "<group>"; };
 		F000905A97346F51472D63BB /* GalleryCard.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryCard.swift; sourceTree = "<group>"; };
+		F507BADDBE782C8A758E1EB2 /* HomeView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyPalettesView.swift; sourceTree = "<group>"; };
 		E7635A0623A6803612EBA8FD /* PortfolioExport.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioExport.swift; sourceTree = "<group>"; };
 		D7A72C997F826630B47F4E39 /* PrintViewer.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintViewer.swift; sourceTree = "<group>"; };
@@ -198,7 +206,13 @@
 		2D836DA259CC542EDCFABDCC /* moonlit-story.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "moonlit-story.regions"; sourceTree = "<group>"; };
 		F3DC2113A33EF2CBFB8F06C2 /* moonrise-cove.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "moonrise-cove.json"; sourceTree = "<group>"; };
 		6DA3966C5312131253514FF7 /* moonrise-cove.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "moonrise-cove.png"; sourceTree = "<group>"; };
+		90E93BCD635361ABED2DF168 /* star-garden.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "star-garden.png"; sourceTree = "<group>"; };
+		D9B134992F84E3DD815FAB92 /* above-the-clouds.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "above-the-clouds.png"; sourceTree = "<group>"; };
+		6137A7CCD94E8B21628C24B3 /* daybreak-peaks.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "daybreak-peaks.png"; sourceTree = "<group>"; };
 		A45B4BC151D149727E705AFF /* moonrise-cove.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "moonrise-cove.regions"; sourceTree = "<group>"; };
+		E11395520C34B49126DA4492 /* star-garden.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "star-garden.regions"; sourceTree = "<group>"; };
+		BD448FA0801BD5DD92790530 /* above-the-clouds.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "above-the-clouds.regions"; sourceTree = "<group>"; };
+		06CF5981172C55BBD98527FC /* daybreak-peaks.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "daybreak-peaks.regions"; sourceTree = "<group>"; };
 		A978A83470EFA4EC14C1F4FD /* olive-grove.json */ = { isa = PBXFileReference; lastKnownFileType = text.json; path = "olive-grove.json"; sourceTree = "<group>"; };
 		299B6632DCDC43EB907E3397 /* olive-grove.png */ = { isa = PBXFileReference; lastKnownFileType = image.png; path = "olive-grove.png"; sourceTree = "<group>"; };
 		A2D633FB1D12ADBF6AD9A5D1 /* olive-grove.regions */ = { isa = PBXFileReference; lastKnownFileType = file; path = "olive-grove.regions"; sourceTree = "<group>"; };
@@ -324,7 +338,13 @@
 				2D836DA259CC542EDCFABDCC /* moonlit-story.regions */,
 				F3DC2113A33EF2CBFB8F06C2 /* moonrise-cove.json */,
 				6DA3966C5312131253514FF7 /* moonrise-cove.png */,
+				90E93BCD635361ABED2DF168 /* star-garden.png */,
+				D9B134992F84E3DD815FAB92 /* above-the-clouds.png */,
+				6137A7CCD94E8B21628C24B3 /* daybreak-peaks.png */,
 				A45B4BC151D149727E705AFF /* moonrise-cove.regions */,
+				E11395520C34B49126DA4492 /* star-garden.regions */,
+				BD448FA0801BD5DD92790530 /* above-the-clouds.regions */,
+				06CF5981172C55BBD98527FC /* daybreak-peaks.regions */,
 				A978A83470EFA4EC14C1F4FD /* olive-grove.json */,
 				299B6632DCDC43EB907E3397 /* olive-grove.png */,
 				A2D633FB1D12ADBF6AD9A5D1 /* olive-grove.regions */,
@@ -358,6 +378,7 @@
 				9108AA2D10810FFC58272386 /* EditorView.swift */,
 				97CE689800A14B29A2A78DD4 /* OpeningArtwork.swift */,
 				F000905A97346F51472D63BB /* GalleryCard.swift */,
+				F507BADDBE782C8A758E1EB2 /* HomeView.swift */,
 				D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */,
 				E7635A0623A6803612EBA8FD /* PortfolioExport.swift */,
 				D7A72C997F826630B47F4E39 /* PrintViewer.swift */,
@@ -640,7 +661,13 @@
 				19755262C1CD5F20C118827F /* moonlit-story.jpg in Resources */,
 				D41400081D7400F98D0C3BC0 /* moonlit-story.regions in Resources */,
 				51BE40618E18B7BBA3D5FC2D /* moonrise-cove.png in Resources */,
+				724493CD294DC4EE29228D18 /* star-garden.png in Resources */,
+				AB9632AC4A2C4186A62FF582 /* above-the-clouds.png in Resources */,
+				65ACBBC98FF0028F26E041EF /* daybreak-peaks.png in Resources */,
 				865A933AC2CFEF8CECF88290 /* moonrise-cove.regions in Resources */,
+				15F3009C2C4F97BE31D2BF53 /* star-garden.regions in Resources */,
+				F98A7012232F47F64E250526 /* above-the-clouds.regions in Resources */,
+				9ADFF0B15CE8353613E2B179 /* daybreak-peaks.regions in Resources */,
 				7947613F355FD84DA5D1BD44 /* olive-grove.png in Resources */,
 				1C3BD2B895BE0AEDA5B083FD /* olive-grove.regions in Resources */,
 				05CDA9B5DA223FF735F07789 /* pond-pals.jpg in Resources */,
@@ -686,6 +713,7 @@
 				1ABD04CEC7A56FB6BA0DEB10 /* EditorView.swift in Sources */,
 				73447D3288754CFD82CD561D /* OpeningArtwork.swift in Sources */,
 				44B4F39EC6B6357C55F7645F /* GalleryCard.swift in Sources */,
+				39BDFA46F44F77159C608460 /* HomeView.swift in Sources */,
 				DE1548022313D1F9A9537FAF /* MyPalettesView.swift in Sources */,
 				D11ABE71AC418A01C962B4C3 /* PortfolioExport.swift in Sources */,
 				D49B8F0EA4E1935D92994F38 /* PrintViewer.swift in Sources */,

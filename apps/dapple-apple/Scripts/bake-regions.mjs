@@ -35,10 +35,30 @@ function lineArtwork(page, height) {
   paint.setStyle(sk.PaintStyle.Stroke)
   paint.setStrokeCap(sk.StrokeCap.Round)
   paint.setStrokeJoin(sk.StrokeJoin.Round)
+  // For layered drawings the frontmost closed path wins, just as in
+  // regions(). Erase covered lines before stroking each new silhouette.
+  const guides = []
+  if (page.layers) {
+    for (const svg of [...page.layers].reverse()) {
+      const path = sk.Path.MakeFromSVGString(svg)
+      assert(path && svg.endsWith('Z'))
+      guides.unshift([...path.getBounds(), svg])
+      paint.setStyle(sk.PaintStyle.Fill)
+      paint.setBlendMode(sk.BlendMode.Clear)
+      canvas.drawPath(path, paint)
+      paint.setBlendMode(sk.BlendMode.SrcOver)
+      paint.setStyle(sk.PaintStyle.Stroke)
+      paint.setColor(sk.Color(57, 54, 60, 1))
+      paint.setStrokeWidth(1.7)
+      canvas.drawPath(path, paint)
+      path.delete()
+    }
+  }
   for (const [paths, weight, rgb] of [
     [page.outlines, 1.7, [57, 54, 60]],
     [page.details, 0.95, [87, 83, 91]],
   ]) {
+    if (!paths) continue
     const path = sk.Path.MakeFromSVGString(paths.join(' '))
     assert(path)
     paint.setColor(sk.Color(...rgb, 1))
@@ -54,14 +74,19 @@ function lineArtwork(page, height) {
   image.delete()
   paint.delete()
   surface.delete()
+  return guides
 }
 
-function regions(page, height) {
-  const raw = readFileSync(resource(page.id + '.json'))
+function regions(page, height, guides) {
+  // A layered print is its own guide source. Hash the same canonical
+  // bytes at every bake without storing a second copy of its paths.
+  const raw = page.layers
+    ? Buffer.from(JSON.stringify(guides) + '\n')
+    : readFileSync(resource(page.id + '.json'))
   const paths = JSON.parse(raw)
   assert(paths.length > 0 && paths.length < 255)
   const labels = Buffer.alloc(width * height, 255)
-  if (!page.outlines) {
+  if (!page.outlines && !page.layers) {
     const radius = page.paperHeight === 420 ? 32 : 10
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -106,6 +131,11 @@ function regions(page, height) {
       }
     }
     path.delete()
+  }
+  if (page.layers) {
+    for (const i of paths.keys()) {
+      assert(labels.includes(i + 1), `${page.id}: hidden layer ${i + 1}`)
+    }
   }
   const header = Buffer.alloc(42)
   header.write('DPR1')
@@ -157,15 +187,16 @@ const text = JSON.stringify
 for (const page of pages) {
   const points = page.paperHeight ?? 440
   const height = points * scale
-  if (page.outlines) lineArtwork(page, height)
-  const guide = regions(page, height)
+  const guides = page.outlines || page.layers ? lineArtwork(page, height) : []
+  const guide = regions(page, height, guides)
   const key = page.id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())
   keys.push(key)
-  const kind = page.outlines
-    ? 'drawing'
-    : page.lineArt
-      ? 'lineIllustration'
-      : 'illustration'
+  const kind =
+    page.outlines || page.layers
+      ? 'drawing'
+      : page.lineArt
+        ? 'lineIllustration'
+        : 'illustration'
   swift += '    static let ' + key + ' = Artwork(\n'
   swift +=
     '        id: ' + text(page.id) + ', title: ' + text(page.title) + ',\n'
