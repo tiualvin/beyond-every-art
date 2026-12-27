@@ -127,7 +127,7 @@ export default async function FrontendLayout({
         />
         {adsenseClient && <AdSense client={adsenseClient} />}
         {analyticsTag && <Analytics tag={analyticsTag} />}
-        {preview.live && <LivePreviewListener serverURL={getSiteUrl()} />}
+        {preview.live && <LivePreviewListener />}
       </body>
     </html>
   )

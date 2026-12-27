@@ -166,3 +166,64 @@ for (const variant of variants) {
     }
   })
 }
+
+test('an editor can change the heading and reorder products in an open Live Preview', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    Boolean(process.env.PLAYWRIGHT_BASE_URL),
+    'Create a temporary draft only on the local test server.',
+  )
+  test.setTimeout(60_000)
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).origin === baseURL
+      ? route.continue()
+      : route.abort(),
+  )
+  await page.setViewportSize({ width: 1400, height: 960 })
+  const login = await page.request.post('/api/users/login/', {
+    data: { email: fixtures.mcp.limitedEmail, password: fixtures.mcp.password },
+  })
+  expect(login.ok()).toBe(true)
+  const source = await page.request.get(
+    '/api/posts/?where[slug][equals]=bea-colour-study-materials&draft=true&depth=0',
+  )
+  const [draft] = (await source.json()).docs
+  const created = await page.request.post('/api/posts/?locale=en&draft=true', {
+    data: {
+      title: 'Materials preview',
+      slug: 'e2e-materials-preview-' + Date.now(),
+      content: draft.content,
+      authors: draft.authors,
+      _status: 'draft',
+    },
+  })
+  expect(created.status()).toBe(201)
+  const { doc } = await created.json()
+  await page.goto('/admin/collections/posts/' + doc.id + '/')
+  await expect(
+    page.getByText('BEA fixture — Matte colour paper', { exact: true }).first(),
+  ).toBeVisible()
+  if (!(await page.locator('iframe:visible').count())) {
+    await page.getByRole('button', { name: 'Live Preview' }).first().click()
+  }
+  const frame = page.frameLocator('iframe:visible').first()
+  const label = frame.locator('.recommendation__label')
+  await expect(label).toHaveText('Try this technique')
+  await expect(
+    frame.locator('.site-header__actions[data-ready]'),
+  ).toBeAttached()
+
+  const heading = page.locator('main input[name$=heading]').first()
+  await heading.fill('Materials for this project')
+  await heading.blur()
+  await expect(label).toHaveText('Materials for this project')
+  await page.locator('main .array-actions__button').first().click()
+  await page.getByText('Move Down', { exact: true }).click()
+  await expect(frame.locator('.recommendation__title')).toHaveText([
+    'Removable drafting tape',
+    'Matte colour paper',
+  ])
+  await expect(frame.locator('[data-affiliate-link]')).toHaveCount(0)
+})
