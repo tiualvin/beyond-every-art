@@ -304,6 +304,130 @@ describe('translationStatus', () => {
     })
   })
 
+  it('reports the refreshed draft rather than the stale unpublished row', () => {
+    const unpublished = {
+      ...live,
+      translationStatus: { es: 'draft' },
+    }
+    const newest = {
+      ...unpublished,
+      slug: { en: 'blue', es: 'azul-revisado' },
+      translatedFrom: { es: { englishModifiedAt: '2026-05-01T00:00:00Z' } },
+    }
+    expect(
+      localeState(unpublished, { ...newest, slug: unpublished.slug }, 'es', now)
+        .englishChangedSince,
+    ).toBe(false)
+    expect(localeState(unpublished, newest, 'es', now)).toEqual({
+      state: 'draft',
+      slug: 'azul-revisado',
+      url: null,
+      publishedAt: null,
+      englishChangedSince: false,
+    })
+  })
+
+  it('keeps the published and scheduled editions stale despite a fresh draft', () => {
+    const newest = {
+      ...live,
+      slug: { en: 'blue', es: 'azul-revisado' },
+      translatedFrom: { es: { englishModifiedAt: '2026-05-01T00:00:00Z' } },
+    }
+    expect(localeState(live, newest, 'es', now)).toMatchObject({
+      state: 'published',
+      slug: 'azul',
+      url: expect.stringMatching(/\/es\/azul\/$/),
+      englishChangedSince: true,
+    })
+    const scheduled = {
+      ...live,
+      translationPublishedAt: { es: '2026-12-01T00:00:00Z' },
+    }
+    expect(localeState(scheduled, newest, 'es', now)).toMatchObject({
+      state: 'scheduled',
+      slug: 'azul',
+      url: null,
+      publishedAt: '2026-12-01T00:00:00Z',
+      englishChangedSince: true,
+    })
+  })
+
+  it('does not borrow provenance from another edition when it is missing', () => {
+    const unpublished = { ...live, translationStatus: { es: 'draft' } }
+    const draftWithoutSource = { ...unpublished, translatedFrom: {} }
+    expect(
+      localeState(unpublished, draftWithoutSource, 'es', now),
+    ).toMatchObject({
+      state: 'draft',
+      englishChangedSince: null,
+    })
+    const liveWithoutSource = { ...live, translatedFrom: {} }
+    expect(localeState(liveWithoutSource, live, 'es', now)).toMatchObject({
+      state: 'published',
+      englishChangedSince: null,
+    })
+  })
+
+  it('reports independent draft and live translations through the tool', async () => {
+    const row = {
+      ...live,
+      id: 320,
+      slug: { en: 'blue', es: 'azul', de: 'blau' },
+      title: { en: 'Blue', es: 'Azul', de: 'Blau' },
+      translationStatus: { es: 'published', de: 'draft' },
+      translatedFrom: {
+        es: { englishModifiedAt: '2026-02-01T00:00:00Z' },
+        de: { englishModifiedAt: '2026-02-01T00:00:00Z' },
+      },
+    }
+    const newest = {
+      ...row,
+      slug: { ...row.slug, de: 'blau-neu' },
+      translatedFrom: {
+        es: { englishModifiedAt: '2026-05-01T00:00:00Z' },
+        de: { englishModifiedAt: '2026-05-01T00:00:00Z' },
+      },
+    }
+    const find = vi
+      .fn()
+      .mockResolvedValueOnce({
+        docs: [row],
+        page: 1,
+        totalPages: 1,
+        totalDocs: 1,
+      })
+      .mockResolvedValueOnce({ docs: [newest] })
+    const update = vi.fn()
+    const result = await tool('translationStatus').handler(
+      {},
+      { payload: { find, update }, user: { id: 1 } } as never,
+      undefined,
+    )
+    expect(JSON.parse(result.content[0].text)).toMatchObject({
+      articles: [
+        {
+          id: 320,
+          translations: {
+            es: { state: 'published', slug: 'azul', englishChangedSince: true },
+            de: {
+              state: 'draft',
+              slug: 'blau-neu',
+              englishChangedSince: false,
+            },
+            fr: { state: 'missing', slug: null, englishChangedSince: null },
+          },
+        },
+      ],
+    })
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(find.mock.calls[1]?.[0]).toMatchObject({
+      draft: true,
+      locale: 'all',
+      where: { id: { in: [320] } },
+    })
+    expect(update).not.toHaveBeenCalled()
+  })
+
   it('tells a draft from a missing translation', () => {
     const newest = {
       ...live,
