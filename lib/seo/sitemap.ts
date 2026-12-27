@@ -41,6 +41,9 @@ export type SitemapDoc = {
   images?: readonly string[] | null
 }
 
+/** Body media of the exact public post path, never shared across locales. */
+export type SitemapBodyImages = Readonly<Record<string, readonly string[]>>
+
 export type SitemapEntry = {
   url: string
   lastModified?: string
@@ -114,6 +117,21 @@ function withImages(
   return images.length > 0 ? { ...entry, images } : entry
 }
 
+/** Combine a shared cover with only this edition's body media. */
+function withPostImages(
+  entry: SitemapEntry,
+  cover: SitemapDoc,
+  body: SitemapBodyImages,
+  path: string,
+  siteUrl: string,
+): SitemapEntry {
+  return withImages(
+    entry,
+    { ...cover, images: [...(cover.images ?? []), ...(body[path] ?? [])] },
+    siteUrl,
+  )
+}
+
 function toIso(value: string | Date | null | undefined): string | undefined {
   if (!value) return undefined
   const date = new Date(value)
@@ -161,6 +179,7 @@ export function buildSitemapEntries({
   authors = [],
   apps = [],
   locales,
+  bodyImages = {},
 }: {
   siteUrl: string
   posts?: readonly SitemapDoc[]
@@ -173,6 +192,7 @@ export function buildSitemapEntries({
    * read, or a caller that predates translations — means English only.
    */
   locales?: LocaleIndex
+  bodyImages?: SitemapBodyImages
 }): SitemapEntry[] {
   // The homepage keeps no alternates: home pages are not translations of
   // each other, and the pages themselves declare none (see the layout).
@@ -206,7 +226,7 @@ export function buildSitemapEntries({
     if (!post.slug || post.noindex) continue
     entries.push(
       withLanguages(
-        withImages(
+        withPostImages(
           {
             url: absoluteUrl(postPath(post.slug), siteUrl),
             lastModified: toIso(post.updatedAt) ?? toIso(post.publishedAt),
@@ -214,6 +234,8 @@ export function buildSitemapEntries({
             priority: 0.7,
           },
           post,
+          bodyImages,
+          postPath(post.slug),
           siteUrl,
         ),
         locales,
@@ -289,7 +311,8 @@ export function buildSitemapEntries({
     )
   }
 
-  if (locales) entries.push(...translatedEntries(locales, posts, siteUrl))
+  if (locales)
+    entries.push(...translatedEntries(locales, posts, siteUrl, bodyImages))
 
   return entries
 }
@@ -308,6 +331,7 @@ function translatedEntries(
   locales: LocaleIndex,
   englishPosts: readonly SitemapDoc[],
   siteUrl: string,
+  bodyImages: SitemapBodyImages,
 ): SitemapEntry[] {
   const listed = new Map(
     englishPosts
@@ -335,15 +359,17 @@ function translatedEntries(
       const path = localePostPath(entry.slug, locale)
       entries.push(
         withLanguages(
-          withImages(
+          withPostImages(
             {
               url: absoluteUrl(path, siteUrl),
               lastModified: toIso(entry.modifiedAt) ?? toIso(entry.publishedAt),
               changeFrequency: 'weekly',
               priority: 0.7,
             },
-            // The same picture opens every language's version.
+            // Only the cover is shared. Body media belongs to this edition.
             english,
+            bodyImages,
+            path,
             siteUrl,
           ),
           locales,
