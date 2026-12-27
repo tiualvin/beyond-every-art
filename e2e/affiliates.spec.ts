@@ -3,6 +3,24 @@ import { fixtures } from './fixtures'
 import { variants } from '../lib/affiliates/catalog'
 import { blockNode, objectId, withChildren } from '../lib/mcp/placement'
 
+// CI enables the R2 admin plugin against an intentionally nonexistent bucket.
+// Serve only the three local studio fixtures to exercise real image decoding.
+test.beforeEach(async ({ page, baseURL }) => {
+  if (process.env.PLAYWRIGHT_BASE_URL) return
+  await page.route(/\/_next\/image\/?\?/, (route) => {
+    const url = new URL(route.request().url())
+    const media = url.searchParams
+      .get('url')
+      ?.match(
+        /^\/api\/media\/file\/seed-studio-(paintbox|brushes|palette)(?:-\d+)?\.webp\/?$/,
+      )
+    if (url.origin !== baseURL || !media) return route.fallback()
+    return route.fulfill({
+      path: `scripts/fixtures/affiliates/${media[1]}.webp`,
+    })
+  })
+})
+
 async function signIn(request: APIRequestContext) {
   const login = await request.post('/api/users/login/', {
     data: { email: fixtures.mcp.limitedEmail, password: fixtures.mcp.password },
@@ -54,7 +72,7 @@ test('a shared product reflects edits and deactivation on every cached article',
     variant: 'single',
     items: [{ id: objectId(), product: doc.id }],
   }
-  const body = (items = fields.items) =>
+  const body = (items = fields.items, variant = 'single') =>
     withChildren(null, [
       {
         type: 'paragraph',
@@ -63,7 +81,7 @@ test('a shared product reflects edits and deactivation on every cached article',
           { type: 'text', version: 1, text: 'Look at the first line.' },
         ],
       },
-      blockNode({ ...fields, items }),
+      blockNode({ ...fields, variant, items }),
     ])
   const article = {
     title: 'A line exercise',
@@ -81,9 +99,13 @@ test('a shared product reflects edits and deactivation on every cached article',
     },
   })
   expect(invalid.status()).toBe(400)
-  for (const slug of slugs) {
+  for (const [index, slug] of slugs.entries()) {
     const created = await request.post('/api/posts/?locale=en', {
-      data: { ...article, slug },
+      data: {
+        ...article,
+        slug,
+        content: body(fields.items, index === 0 ? 'single' : 'shop'),
+      },
     })
     expect(created.status()).toBe(201)
   }
@@ -97,8 +119,9 @@ test('a shared product reflects edits and deactivation on every cached article',
       }),
     )
   }
-  for (const html of await readBoth()) {
+  for (const [index, html] of (await readBoth()).entries()) {
     expect(html).toContain('A study in lines')
+    expect(html).toContain(index === 0 ? 'View on Amazon' : 'Shop now')
     expect(html).toContain(
       'https://www.amazon.com/dp/BEADEMO123/ref=nosim?tag=bea-e2e-20',
     )
@@ -148,26 +171,42 @@ for (const variant of variants) {
       'As an Amazon Associate I earn from qualifying purchases.',
     )
     await expect(recommendation).toBeVisible()
-    await expect(recommendation.locator('li')).toHaveCount(
-      variant === 'single' ? 1 : 2,
-    )
+    const count = { single: 1, reading: 2, materials: 2, shop: 1, carousel: 3 }[
+      variant
+    ]
+    await expect(recommendation.locator('li')).toHaveCount(count)
+    await expect(
+      recommendation.getByText('Shop now', { exact: true }),
+    ).toHaveCount(variant === 'carousel' || variant === 'shop' ? count : 0)
     await expect(
       recommendation.getByText('(paid link)', { exact: true }),
-    ).toHaveCount(variant === 'single' ? 1 : 2)
+    ).toHaveCount(count)
     await expect(recommendation.locator('a[href*="amazon.com"]')).toHaveCount(0)
     await expect(recommendation.locator('ins')).toHaveCount(0)
+    if (variant === 'shop' || variant === 'carousel') {
+      await recommendation.scrollIntoViewIfNeeded()
+      const cover = recommendation.locator('.recommendation__image img').first()
+      await cover.evaluate((img: HTMLImageElement) => img.decode())
+    }
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       expect(
         await recommendation.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true)
+      if (variant === 'carousel') {
+        const controls = recommendation.locator('.recommendation__controls')
+        expect(
+          await controls.evaluate((el) => el.clientHeight),
+        ).toBeLessThanOrEqual(56)
+      }
     }
   })
 }
 
-async function materialsCopy(
+async function recommendationCopy(
   request: APIRequestContext,
   status: 'draft' | 'published',
+  variant: 'materials' | 'carousel' = 'materials',
 ) {
   test.skip(
     Boolean(process.env.PLAYWRIGHT_BASE_URL),
@@ -175,7 +214,9 @@ async function materialsCopy(
   )
   await signIn(request)
   const source = await request.get(
-    '/api/posts/?where[slug][equals]=bea-colour-study-materials&draft=true&depth=0',
+    '/api/posts/?where[slug][equals]=bea-colour-study-' +
+      variant +
+      '&draft=true&depth=0',
   )
   const [draft] = (await source.json()).docs
   const created = await request.post(
@@ -183,7 +224,7 @@ async function materialsCopy(
     {
       data: {
         title: 'Materials preview',
-        slug: 'e2e-materials-preview-' + Date.now(),
+        slug: 'e2e-' + variant + '-preview-' + Date.now(),
         content: draft.content,
         authors: draft.authors,
         visibility: 'public',
@@ -197,12 +238,12 @@ async function materialsCopy(
   return doc as { id: number; slug: string }
 }
 
-test('an editor can change the heading and reorder products in an open Live Preview', async ({
+test('an editor can change heading, order and layout in an open Live Preview', async ({
   page,
   baseURL,
 }) => {
   test.setTimeout(60_000)
-  const doc = await materialsCopy(page.request, 'draft')
+  const doc = await recommendationCopy(page.request, 'draft')
   await page.route('**/*', (route) =>
     new URL(route.request().url()).origin === baseURL
       ? route.continue()
@@ -233,6 +274,28 @@ test('an editor can change the heading and reorder products in an open Live Prev
     'Removable drafting tape',
     'Matte colour paper',
   ])
+  // Switching presentation should preserve the edited heading and order.
+  const selector = page.locator('main .rs__control')
+  await selector
+    .filter({ hasText: 'Materials and tools' })
+    .click({ timeout: 8_000 })
+  await page
+    .getByText('Shop carousel', { exact: true })
+    .click({ timeout: 8_000 })
+  const carousel = frame.locator('.recommendation--carousel')
+  await expect(carousel).toBeVisible()
+  await expect(label).toHaveText('Materials for this project')
+  const selected = carousel.locator('li:not([inert]) .recommendation__title')
+  await expect(selected).toHaveText('Removable drafting tape')
+  await carousel.getByRole('button', { name: 'Next product' }).click()
+  await expect(selected).toHaveText('Matte colour paper')
+  await selector.filter({ hasText: 'Shop carousel' }).click({ timeout: 8_000 })
+  await page
+    .getByText('Materials and tools', { exact: true })
+    .click({ timeout: 8_000 })
+  await expect(
+    frame.locator('.recommendation--materials .recommendation__title'),
+  ).toHaveText(['Removable drafting tape', 'Matte colour paper'])
   await expect(frame.locator('[data-affiliate-link]')).toHaveCount(0)
 })
 
@@ -246,7 +309,7 @@ test('keyboard navigation works with or without consent and sends one click only
     !process.env.CI,
     'Requires the loopback server with synthetic tags.',
   )
-  const doc = await materialsCopy(request, 'published')
+  const doc = await recommendationCopy(request, 'published')
   // Fulfil navigations ourselves. No connection to a merchant or Google.
   const destination =
     'https://www.amazon.com/dp/BEADEMO002/ref=nosim?tag=bea-e2e-20'
@@ -306,4 +369,158 @@ test('keyboard navigation works with or without consent and sends one click only
   await consent('denied')
   await follow()
   expect(await events()).toEqual([...impressions, 'affiliate_product_click'])
+})
+
+test('carousel buttons, thumbnails and keyboard move one product without moving the article', async ({
+  page,
+}) => {
+  await signIn(page.request)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(
+    '/api/preview/?collection=posts&slug=bea-colour-study-carousel',
+  )
+  const card = page.locator('.recommendation--carousel')
+  const track = card.getByRole('list')
+  const current = track.locator('li:not([inert])')
+  await expect(current).toHaveCount(1)
+  await page.evaluate(() => document.fonts.ready)
+  await card.scrollIntoViewIfNeeded()
+  const start = await card.boundingBox()
+  const next = card.getByRole('button', { name: 'Next product' })
+  await next.click()
+  await expect(current).toContainText('Round watercolour brushes')
+  await expect(next).toBeFocused()
+  await expect(card.getByRole('status')).toContainText('Product 2 of 3')
+  await card
+    .getByRole('button', { name: 'Show Porcelain mixing palette' })
+    .click()
+  await expect(current).toContainText('Porcelain mixing palette')
+  await expect(card.locator('[aria-current]')).toHaveAttribute(
+    'aria-label',
+    'Show Porcelain mixing palette',
+  )
+  await next.click()
+  await expect(current).toContainText('Pocket watercolour set')
+  await card.getByRole('button', { name: 'Previous product' }).click()
+  await expect(current).toContainText('Porcelain mixing palette')
+  await track.focus()
+  for (const [key, title] of [
+    ['Home', 'Pocket watercolour set'],
+    ['ArrowRight', 'Round watercolour brushes'],
+    ['ArrowLeft', 'Pocket watercolour set'],
+    ['End', 'Porcelain mixing palette'],
+  ]) {
+    await page.keyboard.press(key)
+    await expect(current).toContainText(title)
+    await expect(current).toBeInViewport({ ratio: 0.95 })
+  }
+  const end = await card.boundingBox()
+  expect(Math.abs(end!.height - start!.height)).toBeLessThan(1)
+  expect(Math.abs(end!.y - start!.y)).toBeLessThan(1)
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await card.scrollIntoViewIfNeeded()
+  await expect(current).toContainText('Porcelain mixing palette')
+  await expect(current).toBeInViewport({ ratio: 0.95 })
+})
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false })
+  test('all carousel products and paid labels remain readable', async ({
+    page,
+  }) => {
+    await signIn(page.request)
+    await page.goto(
+      '/api/preview/?collection=posts&slug=bea-colour-study-carousel',
+      { waitUntil: 'domcontentloaded' },
+    )
+    const section = page.locator('.recommendation--carousel')
+    await expect(section.locator('.recommendation__controls')).toBeHidden()
+    const track = section.locator('.recommendation__track')
+    await expect(track.locator('li')).toHaveCount(3)
+    expect(await track.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+    await expect(section.getByText('(paid link)', { exact: true })).toHaveCount(
+      3,
+    )
+  })
+})
+
+test('only the visible slide earns an impression and changing slides never records a click', async ({
+  page,
+  request,
+  baseURL,
+  context,
+}) => {
+  test.skip(
+    !process.env.CI,
+    'Requires the loopback server with synthetic tags.',
+  )
+  const doc = await recommendationCopy(request, 'published', 'carousel')
+  const destination =
+    'https://www.amazon.com/dp/BEADEMO005/ref=nosim?tag=bea-e2e-20'
+  await context.route('**/*', (route) => {
+    const url = route.request().url()
+    if (new URL(url).origin === baseURL) return route.continue()
+    if (url === destination)
+      return route.fulfill({ contentType: 'text/html', body: 'Fixture' })
+    return route.abort()
+  })
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/' + doc.slug + '/')
+  const card = page.locator('.recommendation--carousel')
+  const next = card.getByRole('button', { name: 'Next product' })
+  const links = card
+    .locator('li:not([inert])')
+    .getByRole('link', { name: /Shop now/ })
+  await expect(links).toHaveCount(1)
+  await card.scrollIntoViewIfNeeded()
+  await card.getByRole('list').focus()
+  await page.keyboard.press('Tab')
+  await expect(links).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(
+    card.getByRole('button', { name: 'Show Pocket watercolour set' }),
+  ).toBeFocused()
+  await page.evaluate(() => {
+    const { gtag } = window as unknown as { gtag: (...args: unknown[]) => void }
+    gtag('consent', 'update', { analytics_storage: 'granted' })
+  })
+  const events = () =>
+    page.evaluate(() => {
+      const { dataLayer } = window as unknown as {
+        dataLayer: (IArguments & {
+          event?: string
+          product_position?: number
+          block_variant?: string
+        })[]
+      }
+      return dataLayer.flatMap((entry) => {
+        const name = entry.event ?? (entry[0] === 'event' ? entry[1] : '')
+        const fields = entry.event ? entry : entry[2]
+        return fields?.block_variant === 'carousel'
+          ? [[name, fields.product_position]]
+          : []
+      })
+    })
+  const first = ['affiliate_product_impression', 1]
+  const second = ['affiliate_product_impression', 2]
+  await expect.poll(events).toEqual([first])
+  await next.click()
+  await expect.poll(events).toEqual([first, second])
+  await expect(links).toHaveAttribute('href', destination)
+  const popup = context.waitForEvent('page')
+  await links.press('Enter')
+  const tab = await popup
+  await expect(tab).toHaveURL(destination)
+  await tab.close()
+  await card.getByRole('button', { name: 'Previous product' }).click()
+  await expect(links).toHaveAccessibleName(/Pocket watercolour set/)
+  // Stay past the threshold on an already-counted slide.
+  await page.waitForTimeout(1200)
+  expect(await events()).toEqual([
+    first,
+    second,
+    ['affiliate_product_click', 2],
+  ])
 })
