@@ -239,6 +239,9 @@ describe('affiliate boundaries', () => {
           'As an Amazon Associate I earn from qualifying purchases.',
         )
         const t = dictionaryFor(locale).blocks.affiliate
+        expect(html).toContain(t.disclosure)
+        expect(html).toContain('<span lang="en">As an Amazon Associate')
+        expect(html.match(/As an Amazon Associate I earn/g)).toHaveLength(1)
         const visual = variant === 'shop' || variant === 'carousel'
         expect(html).toContain(visual ? t.shopNow : t.cta)
         expect(html.includes('button button--primary')).toBe(visual)

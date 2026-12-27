@@ -138,7 +138,7 @@ export const en = {
         `Product ${current} of ${total}`,
       cta: 'View on Amazon',
       paid: '(paid link)',
-      disclosure: 'As an Amazon Associate I earn from qualifying purchases.',
+      disclosure: 'We use affiliate links.',
     },
     hex: {
       copy: 'Copy hex',

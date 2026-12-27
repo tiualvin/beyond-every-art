@@ -1,5 +1,9 @@
 import { validAsin, type Marketplace } from './catalog'
 
+// Required US program wording stays in English alongside the local notice.
+export const amazonUSDisclosure =
+  'As an Amazon Associate I earn from qualifying purchases.'
+
 export interface Merchant {
   link(
     productCode: unknown,

@@ -147,8 +147,12 @@ rights or legal clearance. Recheck the applicable terms before activation.
       self-purchases, tracking by individual, merchant-supplied reviews,
       manual price or availability data. Editorial review is essential for
       free text. No automatic classifier enforces these content decisions.
-- [ ] Verify the noneditable statement “As an Amazon Associate I earn from
-      qualifying purchases.” and a visible “(paid link)” beside each link.
+- [ ] Verify the compact note “We use affiliate links.” and the noneditable
+      statement “As an Amazon Associate I earn from qualifying purchases.”
+      Keep both visible without expanding a link or opening a tooltip.
+      The first sentence shortens [9to5Mac’s wording](https://9to5mac.com/affiliate-disclosure/)
+      to reflect BEA’s editorial selection. Every link also needs the
+      visible “(paid link)” label.
       The US Participation Requirements, clause 6(w), require a clear
       destination even on a button. Keep **Amazon** beside **Shop now**
       and in its accessible name. Check this at narrow widths in every

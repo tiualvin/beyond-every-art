@@ -137,8 +137,7 @@ export const id: Dictionary = {
       position: (current, total) => `Produk ${current} dari ${total}`,
       cta: 'Lihat di Amazon',
       paid: '(tautan berbayar)',
-      disclosure:
-        'Sebagai Amazon Associate, saya memperoleh komisi dari pembelian yang memenuhi syarat.',
+      disclosure: 'Kami menggunakan tautan afiliasi.',
     },
     hex: {
       copy: 'Salin hex',

@@ -130,8 +130,7 @@ export const fr: Dictionary = {
       position: (current, total) => `Produit ${current} sur ${total}`,
       cta: 'Voir sur Amazon',
       paid: '(lien rémunéré)',
-      disclosure:
-        'En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.',
+      disclosure: 'Nous utilisons des liens affiliés.',
     },
     hex: {
       copy: 'Copier le code',

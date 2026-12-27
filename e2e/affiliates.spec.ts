@@ -171,6 +171,11 @@ for (const variant of variants) {
       'As an Amazon Associate I earn from qualifying purchases.',
     )
     await expect(recommendation).toBeVisible()
+    await expect(
+      recommendation.locator('.recommendation__disclosure'),
+    ).toHaveText(
+      'We use affiliate links. As an Amazon Associate I earn from qualifying purchases.',
+    )
     const count = { single: 1, reading: 2, materials: 2, shop: 1, carousel: 3 }[
       variant
     ]

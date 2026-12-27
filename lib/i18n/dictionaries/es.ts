@@ -138,8 +138,7 @@ export const es: Dictionary = {
       position: (current, total) => `Producto ${current} de ${total}`,
       cta: 'Ver en Amazon',
       paid: '(enlace de pago)',
-      disclosure:
-        'Como afiliado de Amazon, obtengo ingresos por las compras que cumplen los requisitos.',
+      disclosure: 'Usamos enlaces de afiliados.',
     },
     hex: {
       copy: 'Copiar hex',

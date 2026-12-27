@@ -1,11 +1,12 @@
 import Image from 'next/image'
+import { amazonUSDisclosure } from '@/lib/affiliates/merchant'
 import type {
   Offer,
   Recommendation,
   Recommendations,
 } from '@/lib/affiliates/resolve'
 import { attributionHref } from '@/lib/content/attribution'
-import { dictionaryFor, type Dictionary } from '@/lib/i18n/dictionaries'
+import type { Dictionary } from '@/lib/i18n/dictionaries'
 import { ProductCarousel } from './product-carousel'
 import { ProductRow } from './product-row'
 
@@ -168,10 +169,7 @@ export function ProductRecommendation({
         <ul role="list">{rows}</ul>
       )}
       <div className="recommendation__disclosure">
-        {t.disclosure}
-        {article.locale !== 'en' && (
-          <div lang="en">{dictionaryFor('en').blocks.affiliate.disclosure}</div>
-        )}
+        {t.disclosure} <span lang="en">{amazonUSDisclosure}</span>
       </div>
     </section>
   )

@@ -6765,9 +6765,10 @@ h1.archive__title {
   outline-offset: 3px;
 }
 .recommendation__disclosure {
-  color: var(--color-ink);
-  font-size: 0.875rem;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 @media (min-width: 35rem) {
   .recommendation__image {
