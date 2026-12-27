@@ -455,22 +455,27 @@ final class BookshelfTests: XCTestCase {
         }
 
         @MainActor
-        func testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve() {
+        func testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve() throws {
             #if compiler(>=6.2)
                 if #available(iOS 26, *) {
                     let shelf = launch()
                     let routes = GalleryRouter()
-                    let delegate = SystemGallery.Coordinator(shelf: shelf, routes: routes)
-                    let controller = UITabBarController()
-                    let library = UITab(title: "Library", image: nil, identifier: GalleryTab.library.id)
-                    let search = UISearchTab(viewControllerProvider: nil)
+                    let gallery = SystemGallery(shelf: shelf, routes: routes)
+                    let delegate = gallery.makeCoordinator()
+                    let controller = gallery.makeDockController(coordinator: delegate, phase: .active)
+                    controller.loadViewIfNeeded()
+                    let library = try XCTUnwrap(controller.tabs.first { $0.identifier == GalleryTab.library.id })
+                    let search = try XCTUnwrap(controller.tabs.last as? UISearchTab)
+                    XCTAssertNotNil(search.viewController)
                     XCTAssertTrue(delegate.tabBarController(controller, shouldSelectTab: library))
+                    controller.selectedTab = library
                     delegate.tabBarController(controller, didSelectTab: library, previousTab: nil)
                     shelf.selection.selectProjects()
                     let before = shelf.selection
                     XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
                     XCTAssertEqual(routes.path.count, 1)
                     XCTAssertEqual(shelf.selection, before)
+                    XCTAssertTrue(controller.selectedTab === library)
                     XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
                     XCTAssertEqual(routes.path.count, 1)
                     let animator = delegate.tabBarController(

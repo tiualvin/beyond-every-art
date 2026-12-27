@@ -688,6 +688,7 @@ final class DappleUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(window.maxY - dock.maxY, 0)
         XCTAssertEqual(dock.midX, window.midX, accuracy: 6)
         if selected == "Library" { XCTAssertFalse(item("drawing-count").exists) }
+        let nativeTabBar = app.tabBars.firstMatch.exists
         for (name, button) in zip(names, buttons) {
             XCTAssertTrue(button.isHittable, name)
             XCTAssertEqual(button.label, name)
@@ -696,8 +697,15 @@ final class DappleUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, name)
             XCTAssertEqual(button.frame.width, first.width, accuracy: 1, name)
             XCTAssertEqual(button.frame.midY, first.midY, accuracy: 1, name)
+            // UIKit expands neighboring accessibility frames past the visible
+            // edges. Each tab must still have its own 44-point tap target.
+            let frame = button.frame
+            let target =
+                nativeTabBar
+                ? CGRect(x: frame.midX - 22, y: frame.midY - 22, width: 44, height: 44)
+                : frame.insetBy(dx: 1, dy: 1)
             for other in buttons where other.label != name {
-                XCTAssertFalse(button.frame.insetBy(dx: 1, dy: 1).intersects(other.frame), name)
+                XCTAssertFalse(target.intersects(other.frame), name)
             }
         }
     }
@@ -798,7 +806,17 @@ final class DappleUITests: XCTestCase {
         tap("filter-animals")
         let field = find("search-drawings")
         field.tap()
-        field.typeText("bear\n")
+        let keyboard = app.keyboards.firstMatch
+        let submit = keyboard.buttons.matching(NSPredicate(format: "label ==[c] 'search'")).firstMatch
+        field.typeText("bear")
+        XCTAssertEqual(field.value as? String, "bear")
+        if submit.waitForExistence(timeout: 5) {
+            submit.tap()
+        } else {
+            // A hardware keyboard can leave the software keyboard hidden.
+            field.typeText("\n")
+        }
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 8))
         XCTAssertFalse(item("open-bakery").exists)
         tap("open-bread-day")
         XCTAssertEqual(find("close-editor").label, "Back to Search")
