@@ -328,9 +328,11 @@ jobs:
       - run: pnpm build
       # Assemble the standalone output exactly as the runtime image does. The
       # standalone bundle ships `server.js` and its traced dependencies but not
-      # `.next/static`, which the Dockerfile copies in beside it. Without this
-      # the smoke suite would serve a build missing every static asset.
-      - run: cp -r .next/static .next/standalone/.next/static
+      # `.next/static` or `public`, both copied in by the Dockerfile. Without this
+      # the smoke suite would omit the assets readers get in production.
+      - run: |
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -358,7 +360,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # Build-only smoke test for the main app image. `pnpm build` in `checks`
+    # Build and asset smoke test for the main app image. `pnpm build` in `checks`
     # only proves the Next.js build succeeds outside a container; it does not
     # exercise the Dockerfile itself, so a broken multi-stage COPY (e.g.
     # referencing a directory that does not exist in this repo) would
@@ -370,6 +372,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the app image
         run: docker build --tag beyond-every-art-app:ci .
+      - name: Verify the printmaking worksheet in the app image
+        run: |
+          docker run --rm --entrypoint sh beyond-every-art-app:ci \
+            -c 'printf "%s  %s\n" "$1" "$2" | sha256sum -c -' sh \
+            0879e2817bd7e9ef05df6dbbbedcbbf773588e3881689da0ac2ba0df8a528750 \
+            /app/public/downloads/printmaking-look-guess-verify.pdf
       # The migrator stage is not a dependency of the runtime image, so the
       # build above never touches it. Without this, a broken migrator stage
       # would surface for the first time during a deploy — at the step that now

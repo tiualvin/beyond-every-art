@@ -114,25 +114,10 @@ WORKDIR /app
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-# No `COPY` of `public` here, and that is a live constraint rather than an
-# omission: `output: 'standalone'` does not copy `public` (it assumes a CDN
-# serves it) and nothing else here does either, because the Caddyfile has no
-# `file_server` and reverse proxies every path to this container.
-#
-# So the first file added to a `public` directory in this repository is a 404 in
-# production while working perfectly under `next dev`. Add the directory and a
-# `COPY --from=builder --chown=nextjs:nodejs /app/public ./public` line together,
-# never one without the other — a `COPY` of a directory that does not exist
-# fails the build outright, which is why this line cannot simply be left here
-# against future need.
-#
-# That is not hypothetical: the line has now been added and removed twice. The
-# first time it referenced a `public` that had never existed and broke the
-# build, which is what the `app-image` CI job was added to catch (see
-# docs/DEPLOYMENT_STATUS.md). The second time it arrived with a `public/ads.txt`
-# that has since moved back to the repository root — see docs/ADVERTISING.md §1
-# for why the root is where that particular file belongs.
-#
+# Next standalone does not include public assets. Keep this COPY paired with
+# the tracked public directory so the build and the exact download path work.
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+
 # Payload serves local uploads from `path.resolve('media')`, which is /app/media
 # under this working directory. It must exist and be writable before the volume
 # is mounted over it — see the migrator stage above, and the `media_data` volume
