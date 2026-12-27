@@ -15,7 +15,8 @@ API, widget, redirect, scraping, customer data or new service is involved.
    placement needs the literal string `true` and a valid US tracking ID.
 3. On a disposable development database run `pnpm seed:dev`, then `pnpm dev`.
    Sign in as an editor or administrator. Open the draft posts whose slugs
-   start with `bea-colour-study-` and end in `single`, `reading` and `materials`.
+   start with `bea-colour-study-` and end in `single`, `reading`, `materials`,
+   `shop` or `carousel`.
    The ASINs are synthetic. Never publish these fixtures or run seeds on a
    production database.
 4. Under **Content → Products**, create the catalog record. Choose an internal
@@ -29,9 +30,9 @@ API, widget, redirect, scraping, customer data or new service is involved.
    date, approves the product and marks it active. Both switches are shared
    by all languages. A change to an approved record can go live immediately.
    Deactivate while revising if the change needs further review.
-6. In the post body, insert **Product recommendation**. Choose a single
-   recommendation (one item), recommended reading or materials and tools
-   (one to three). Select distinct products and drag rows into reading order.
+6. In the post body, insert **Product recommendation** between paragraphs.
+   Choose a [variant](#choosing-a-variant), select distinct products and
+   drag rows into reading order.
    The section heading and short commentary belong to this article's locale.
    Blank headings use the locale dictionary. Preview and Live Preview reuse
    BEA's authenticated draft route. Editors and admins see the layout with
@@ -43,16 +44,53 @@ API, widget, redirect, scraping, customer data or new service is involved.
    replace a migrated article's legacy body to insert one. Review and convert
    that article separately before adding modules.
 
+## Choosing a variant
+
+The **Variant** selector is local to each block. Switching it keeps the
+product relationships, section heading and commentary. To change a list
+into a single item, leave one row before publishing. Existing articles
+retain their current presentation. No automatic insertion or rotation runs.
+
+| Variant                           | Products | When to use it                                                                             |
+| --------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| Single recommendation (`single`)  | 1        | A short editorial aside with a text link. The default.                                     |
+| Recommended reading (`reading`)   | 1–3      | Books presented together for comparison.                                                   |
+| Materials and tools (`materials`) | 1–3      | A compact checklist with text links.                                                       |
+| Shop card (`shop`)                | 1        | One visual feature with a large image and a **Shop now** button.                           |
+| Shop carousel (`carousel`)        | 1–3      | A small selection a reader can browse in place. Each item has its own **Shop now** button. |
+
+Use a carousel after a paragraph that introduces the materials, leaving
+the instructions in the article. Insert another block only where it helps
+the reader. Use short descriptions and rights-cleared images with the
+subject near the centre. Preview the crop on mobile and desktop. Portrait
+images keep the full frame so readers can see the whole cover. A product
+without imagery retains its title, copy and button. The numbered selectors
+stand in for missing thumbnails.
+
+Readers can swipe, select a thumbnail, use the previous and next controls
+or press Left, Right, Home or End inside the carousel. It never auto-advances.
+The position and title are announced to assistive technology. With one
+eligible product the carousel becomes a static card. With scripting
+disabled or in print the items are stacked. The shop buttons are direct
+sponsored Amazon links on the live site and inert examples in draft preview.
+
 ## Layout previews
 
 These are authenticated draft previews with the feature off. The book and
 paper study use an original illustration. The tools example uses text alone.
+The watercolour still lifes are original AI-generated illustrations of
+generic studio equipment, used only in development fixtures.
 
 | Variant               | Mobile (390 × 844)                               | Desktop (1440 × 960)                               |
 | --------------------- | ------------------------------------------------ | -------------------------------------------------- |
 | Single recommendation | [Mobile](assets/affiliates/single-mobile.png)    | [Desktop](assets/affiliates/single-desktop.png)    |
 | Recommended reading   | [Mobile](assets/affiliates/reading-mobile.png)   | [Desktop](assets/affiliates/reading-desktop.png)   |
 | Materials and tools   | [Mobile](assets/affiliates/materials-mobile.png) | [Desktop](assets/affiliates/materials-desktop.png) |
+| Shop card             | [Mobile](assets/affiliates/shop-mobile.png)      | [Desktop](assets/affiliates/shop-desktop.png)      |
+| Shop carousel         | [Mobile](assets/affiliates/carousel-mobile.png)  | [Desktop](assets/affiliates/carousel-desktop.png)  |
+
+Compare the first mobile slide above with the [brushes](assets/affiliates/carousel-slide-2.png)
+and [mixing palette](assets/affiliates/carousel-slide-3.png) in the same article.
 
 ## Rendering and rollback
 
@@ -80,13 +118,17 @@ migration would discard the catalog and its history.
 
 Run `pnpm exec vitest run tests/affiliates` for link validation, rendering,
 SEO, ad boundaries, consent and timing. The [browser suite](../e2e/README.md)
-exercises live heading and order changes, MCP permissions and the OAuth
+exercises live heading, order and variant changes, MCP permissions and the OAuth
 consent form. Its CI server on loopback uses a synthetic US ID. It reads the
 HTML of two local fixture articles before and after a catalog correction and
 deactivation. A browser test intercepts all external requests while checking
 keyboard navigation, the referring origin, popup isolation and analytics
 before, during and after a consent grant. Use a disposable database.
-For the additional opt-in AdSense simulations follow [Advertising](ADVERTISING.md).
+The suite also checks keyboard and thumbnail controls, reading without
+JavaScript, and per-slide impressions and clicks. The CI storage plugin
+points to a dummy bucket, so the browser test serves the three studio images
+from the corresponding local fixture files. For the additional opt-in
+AdSense simulations follow [Advertising](ADVERTISING.md).
 
 ## US program review and activation checklist
 
@@ -107,7 +149,11 @@ rights or legal clearance. Recheck the applicable terms before activation.
       free text. No automatic classifier enforces these content decisions.
 - [ ] Verify the noneditable statement “As an Amazon Associate I earn from
       qualifying purchases.” and a visible “(paid link)” beside each link.
-      Other editions include the localized disclosure plus the US statement.
+      The US Participation Requirements, clause 6(w), require a clear
+      destination even on a button. Keep **Amazon** beside **Shop now**
+      and in its accessible name. Check this at narrow widths in every
+      edition. Other editions include the localized disclosure plus the US
+      statement.
 - [ ] Supply the **issued** US tracking ID in `AMAZON_ASSOCIATES_TAG`.
       The builder accepts alphanumeric groups separated by hyphens ending in
       `-20` (up to 64 characters). Syntax checking cannot verify ownership.
@@ -169,6 +215,11 @@ using the Event name and mapping each variable. Require analytics consent.
 Do not also synthesize these custom events from outbound-link triggers or
 count enhanced-measurement outbound clicks in the same numerator.
 
+Use `block_variant` to compare the five options in the table above. A
+carousel counts only the individual slides meeting the visibility threshold.
+Navigating the carousel never counts as an affiliate click. Returning to a
+previously counted slide in the same page view adds no impression.
+
 Register event-scoped custom dimensions before collecting reports. In GA4
 Explorations use Event count split by event name and filter to the two names.
 Use the same cohort, period and scope for both counts.
@@ -199,9 +250,11 @@ activation, updates and deletion remain in Payload.
   title, optional brand, original description, category and asin.
 - `setProductRecommendation` takes articleId, products (ordered numeric IDs),
   variant, optional heading, commentary and locale. Append, place at the end
-  of a named section with afterHeading, or replace by blockId. Only approved,
-  active and translated offers qualify. Saves a post draft and returns its
-  preview path. It refuses legacy-only bodies.
+  of a named section with afterHeading, or replace by blockId. For a layout
+  change via MCP, send the whole placement again, including any heading and
+  commentary to keep. Use `shop` for one product and `carousel` for up to
+  three. Only approved, active and translated offers qualify. Saves a post
+  draft and returns its preview path. It refuses legacy-only bodies.
 - `findProductArticles` takes productId, optional locale, drafts and page.
   Follow nextPage even when a page has no matches. It scans 50 post bodies
   at a time because Lexical stores IDs inside JSON. Default searches published

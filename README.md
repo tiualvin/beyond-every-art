@@ -272,7 +272,8 @@ gates, what is logged, client setup, and why ChatGPT is not supported yet.
 
 ## Editorial product recommendations
 
-Editors can reuse approved Products in Lexical post drafts and preview the
+Editors can reuse approved Products in Lexical post drafts as editorial
+recommendations, shop cards or reader-controlled carousels. Preview the
 result while public recommendations are disabled. See the
 [setup guide, screenshots and activation checklist](docs/AFFILIATES.md).
 
