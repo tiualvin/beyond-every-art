@@ -383,14 +383,33 @@ test('carousel buttons, thumbnails and keyboard move one product without moving 
   const track = card.getByRole('list')
   const current = track.locator('li:not([inert])')
   await expect(current).toHaveCount(1)
+  await expect(page.locator('.site-header__actions[data-ready]')).toBeAttached()
   await page.evaluate(() => document.fonts.ready)
-  await card.scrollIntoViewIfNeeded()
-  const start = await card.boundingBox()
+  // Start with the entire carousel in view and the fixed masthead in place.
+  // Otherwise Chromium can finish scrolling to the controls during the test.
+  await card.evaluate((el) =>
+    el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+  )
+  await expect(page.locator('.site-header__spacer')).toBeAttached()
+  await expect(card).toBeInViewport({ ratio: 0.99 })
+  const position = () =>
+    card.evaluate((el) => {
+      const { height, top } = el.getBoundingClientRect()
+      return { height, top, scroll: window.scrollY }
+    })
+  const start = await position()
+  async function expectStable() {
+    const now = await position()
+    expect(now.scroll).toBe(start.scroll)
+    expect(Math.abs(now.height - start.height)).toBeLessThan(1)
+    expect(Math.abs(now.top - start.top)).toBeLessThan(1)
+  }
   const next = card.getByRole('button', { name: 'Next product' })
   await next.click()
   await expect(current).toContainText('Round watercolour brushes')
   await expect(next).toBeFocused()
   await expect(card.getByRole('status')).toContainText('Product 2 of 3')
+  await expectStable()
   await card
     .getByRole('button', { name: 'Show Porcelain mixing palette' })
     .click()
@@ -399,11 +418,17 @@ test('carousel buttons, thumbnails and keyboard move one product without moving 
     'aria-label',
     'Show Porcelain mixing palette',
   )
+  await expectStable()
   await next.click()
   await expect(current).toContainText('Pocket watercolour set')
+  await expectStable()
   await card.getByRole('button', { name: 'Previous product' }).click()
   await expect(current).toContainText('Porcelain mixing palette')
-  await track.focus()
+  await expectStable()
+  // Tab back through the thumbnails, just as a keyboard reader would.
+  for (let step = 0; step < 4; step++) await page.keyboard.press('Shift+Tab')
+  await expect(track).toBeFocused()
+  await expectStable()
   for (const [key, title] of [
     ['Home', 'Pocket watercolour set'],
     ['ArrowRight', 'Round watercolour brushes'],
@@ -413,10 +438,8 @@ test('carousel buttons, thumbnails and keyboard move one product without moving 
     await page.keyboard.press(key)
     await expect(current).toContainText(title)
     await expect(current).toBeInViewport({ ratio: 0.95 })
+    await expectStable()
   }
-  const end = await card.boundingBox()
-  expect(Math.abs(end!.height - start!.height)).toBeLessThan(1)
-  expect(Math.abs(end!.y - start!.y)).toBeLessThan(1)
   await page.setViewportSize({ width: 1440, height: 960 })
   await card.scrollIntoViewIfNeeded()
   await expect(current).toContainText('Porcelain mixing palette')
