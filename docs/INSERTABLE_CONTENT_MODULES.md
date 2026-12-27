@@ -1,5 +1,10 @@
 # Insertable content modules and reusable snippets
 
+> **Implementation update.** The original evaluation below predates the React
+> renderer, block registry and generated migrations. For the current post-only
+> product block, catalog, preview and approval workflow see
+> [Editorial product recommendations](AFFILIATES.md).
+
 ## Summary
 
 - **Status:** architecture recommendation. Not approval to add schema during

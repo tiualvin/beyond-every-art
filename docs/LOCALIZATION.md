@@ -8,6 +8,12 @@ how to run the migration that turned it on, and how to add a language. Read it
 before changing a localized field, a public query, the article routes, the
 sitemap, or any MCP tool that takes `locale`.
 
+[Product recommendations](AFFILIATES.md) use the article's language for the
+heading and commentary, localized catalog fields for the title and description,
+and the edition dictionary for labels and disclosures. Missing translated
+catalog copy hides the offer. The marketplace belongs to the product and is
+independent of the article locale.
+
 ## The rules
 
 These are the constraints everything below is built to hold. Each one has a

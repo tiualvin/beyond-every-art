@@ -270,6 +270,12 @@ Create keys in Payload Admin under **MCP → API Keys**, bound to an editor user
 [`docs/MCP_SERVER.md`](docs/MCP_SERVER.md) covers the tools, the three access
 gates, what is logged, client setup, and why ChatGPT is not supported yet.
 
+## Editorial product recommendations
+
+Editors can reuse approved Products in Lexical post drafts and preview the
+result while public recommendations are disabled. See the
+[setup guide, screenshots and activation checklist](docs/AFFILIATES.md).
+
 ## Database backups
 
 Nightly PostgreSQL backups are dumped, gzipped, and uploaded to Cloudflare R2,

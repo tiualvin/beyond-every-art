@@ -122,13 +122,12 @@ a guarantee: **a Tag Manager container fires on load**, so configuring
 `NEXT_PUBLIC_GTM_ID` is exactly the change that would make the ordering matter
 for real.
 
-### What is still not gated
+### Affiliate event consent
 
-Nothing reads the signals back. Both Google tags honour them on their own, and
-nothing else on the page sets a non-essential cookie, so there is no consumer
-to write. A reader belongs in `lib/analytics/consent.ts` when something
-non-Google needs one — not before, or it is an abstraction with one imaginary
-caller.
+[Affiliate measurement](AFFILIATES.md#measurement) also gates its own events.
+The bootstrap mirrors explicit gtag analytics consent updates on the document
+element. Regional defaults alone never start a timer. A container that updates
+consent internally needs the same signal on grant and withdrawal.
 
 The script is inline, so `'unsafe-inline'` in `script-src` is what lets it run.
 [`CONTENT_SECURITY_POLICY.md`](CONTENT_SECURITY_POLICY.md) phase 3 replaces
