@@ -73,7 +73,15 @@ final class CreativeSpaceTests: XCTestCase {
         for book in books.suffix(2) { try shelf.save(book, replacing: nil, access: plus) }
         for i in [2, 0, 3] { try shelf.highlight(books[i].id, enabled: true) }
         XCTAssertEqual(shelf.featured, [books[2], books[0], books[3]])
-        XCTAssertThrowsError(try shelf.highlight(books[1].id, enabled: true))
+        try shelf.highlight(books[1].id, enabled: true)
+        XCTAssertEqual(shelf.featured, [books[2], books[0], books[3], books[1]])
+        let fifth = volume("Another book")
+        try shelf.save(fifth, replacing: nil, access: plus)
+        XCTAssertThrowsError(try shelf.highlight(fifth.id, enabled: true)) { error in
+            XCTAssertEqual(error as? CreativeError, .highlightLimit)
+        }
+        try shelf.remove(fifth)
+        try shelf.highlight(books[1].id, enabled: false)
         try shelf.highlight(books[2].id, enabled: true)
         try shelf.replaceHighlight(books[0].id, with: books[1].id)
         XCTAssertEqual(shelf.featured, [books[2], books[1], books[3]])
@@ -330,22 +338,86 @@ final class CreativeSpaceTests: XCTestCase {
     func testEveryPageKeptInOrderAcrossSpreadsLayoutsAndRotation() {
         for count in 0...Artwork.all.count {
             let ids = Artwork.all.prefix(count).map(\.id)
-            for (width, height): (CGFloat, CGFloat) in [
-                (320, 480), (390, 726), (800, 290), (834, 1100), (1194, 764),
-            ] {
-                let book = PageSpreads(pages: ids, width: width, height: height)
-                XCTAssertEqual(book.size, width >= 680 && width > height ? 2 : 1)
+            for pad in [false, true] {
+                let book = PageSpreads(pages: ids, bookOnPad: pad)
+                XCTAssertEqual(book.size, pad ? 2 : 1)
                 XCTAssertEqual(book.groups.flatMap { $0 }, ids)
-                for layout in Exhibition.Layout.allCases {
-                    let result = PageSpreads(pages: ids, layout: layout, width: width, height: height)
-                    XCTAssertEqual(result.groups.flatMap { $0 }, ids)
-                    XCTAssertTrue(result.groups.allSatisfy { !$0.isEmpty && $0.count <= layout.size })
-                    for id in ids {
-                        XCTAssertTrue(result.groups[result.index(containing: id)].contains(id))
-                        XCTAssertTrue(book.groups[book.index(containing: id)].contains(id))
-                    }
+                XCTAssertEqual(book.count, pad ? (count + 1) / 2 : count)
+                XCTAssertEqual(book.leafCount, count + (pad ? count % 2 : 0))
+                XCTAssertTrue(book.leaves(at: -1).isEmpty)
+                XCTAssertTrue(book.leaves(at: book.count).isEmpty)
+                XCTAssertNil(book.page(at: -1))
+                XCTAssertNil(book.page(at: count))
+                for id in ids {
+                    XCTAssertTrue(book.groups[book.index(containing: id)].contains(id))
+                }
+                for index in 0..<book.count {
+                    let leaves = book.leaves(at: index)
+                    XCTAssertEqual(leaves.count, pad ? 2 : 1)
+                    XCTAssertEqual(leaves.compactMap(book.page(at:)), book.groups[index])
+                }
+                for (width, height): (CGFloat, CGFloat) in [
+                    (320, 480), (390, 726), (800, 290), (834, 1100), (1194, 764), (350, 850),
+                ] {
+                    let size = book.paperSize(in: CGSize(width: width, height: height))
+                    XCTAssertLessThanOrEqual(size.width, width + 0.001)
+                    XCTAssertLessThanOrEqual(size.height, height + 0.001)
+                    XCTAssertEqual(size.width / CGFloat(book.size) / size.height, 0.78, accuracy: 0.001)
                 }
             }
+            for layout in Exhibition.Layout.allCases {
+                let result = PageSpreads(pages: ids, layout: layout)
+                XCTAssertEqual(result.groups.flatMap { $0 }, ids)
+                XCTAssertTrue(result.groups.allSatisfy { !$0.isEmpty && $0.count <= layout.size })
+                for id in ids {
+                    XCTAssertTrue(result.groups[result.index(containing: id)].contains(id))
+                }
+            }
+        }
+    }
+
+    func testInteractiveAndButtonTurnsIgnoreRepeatsAndRecoverAfterCancellation() {
+        for pad in [false, true] {
+            let book = PageSpreads(pages: ["a", "b", "c", "d", "e"], bookOnPad: pad)
+            var position = BookPosition()
+            XCTAssertFalse(position.canTurn(-1, in: book))
+            XCTAssertFalse(position.canTurn(2, in: book))
+            XCTAssertEqual(book.progress(at: 0), pad ? "1–2 of 5" : "1 of 5")
+            position.startGesture()
+            position.request(1, in: book, animated: true)
+            XCTAssertEqual(position.turn, .gesture)
+            position.settle(firstLeaf: 0, in: book)
+            XCTAssertEqual(position.index, 0)
+            position.startGesture()
+            position.settle(firstLeaf: book.size, in: book)
+            XCTAssertEqual(position.index, 1)
+            position.request(1, in: book, animated: true)
+            position.request(-1, in: book, animated: true)
+            XCTAssertEqual(position.turn, .button(2))
+            XCTAssertEqual(position.index, 1)
+            position.settle(firstLeaf: nil, in: book)
+            XCTAssertEqual(position.index, 1)
+            for target in 2..<book.count {
+                position.request(1, in: book, animated: true)
+                XCTAssertEqual(position.turn, .button(target))
+                position.settle(firstLeaf: target * book.size, in: book)
+                XCTAssertEqual(position.index, target)
+                XCTAssertEqual(position.turn, .idle)
+            }
+            XCTAssertEqual(book.progress(at: position.index), "5 of 5")
+            XCTAssertFalse(position.canTurn(1, in: book))
+            XCTAssertEqual(book.leaves(at: position.index).compactMap(book.page(at:)), ["e"])
+            position.settle(firstLeaf: book.leafCount, in: book)
+            XCTAssertEqual(position.index, book.count - 1)
+            for target in (0..<(book.count - 1)).reversed() {
+                position.request(-1, in: book, animated: false)
+                XCTAssertEqual(position.index, target)
+                XCTAssertEqual(position.turn, .idle)
+            }
+            XCTAssertFalse(position.canTurn(-1, in: book))
+            let empty = PageSpreads(pages: [], bookOnPad: pad)
+            XCTAssertFalse(position.canTurn(1, in: empty))
+            XCTAssertEqual(empty.progress(at: 0), "")
         }
     }
 
@@ -384,44 +456,74 @@ final class CreativeSpaceTests: XCTestCase {
         XCTAssertEqual(Set(snapshot.value.books.map(\.id)), Set(values.map(\.id)))
     }
 
+    func testFourCoversAreRealCollectionsOrExplicitHighlights() throws {
+        var catalog = GalleryCatalog()
+        var shelf = CreativeShelf()
+        let titles = ["Little Companions", "In Bloom", "Small Rituals", "After Hours"]
+        let defaults = shelf.studioBooks(in: catalog)
+        XCTAssertEqual(defaults.map(\.title), titles)
+        XCTAssertEqual(defaults.count, 4)
+        XCTAssertTrue(shelf.books.isEmpty)
+        XCTAssertEqual(
+            catalog.collections.prefix(4).compactMap { $0.pages.first },
+            [.bakeryNap, .flowerShop, .breadDay, .moonlitStory])
+        for level in [false, true, false] {
+            catalog.access.premium = level
+            let pages = catalog.collections.flatMap(\.pages)
+            XCTAssertEqual(Set(pages), Set(catalog.available))
+            XCTAssertEqual(pages.count, Set(pages).count)
+            XCTAssertEqual(pages.contains(.starGarden), level)
+            XCTAssertFalse(pages.contains(.moonriseCove))
+            XCTAssertEqual(shelf.studioBooks(in: catalog).map(\.title), titles)
+        }
+        catalog.unlocked.insert(.moonriseCove)
+        XCTAssertTrue(catalog.collections.flatMap(\.pages).contains(.moonriseCove))
+        let books = (0..<4).map { volume("Private \($0)") }
+        for book in books { try shelf.save(book, replacing: nil, access: plus) }
+        XCTAssertEqual(shelf.studioBooks(in: catalog).map(\.title), titles)
+        for i in books.indices {
+            try shelf.highlight(books[i].id, enabled: true)
+            let grid = shelf.studioBooks(in: catalog)
+            XCTAssertEqual(grid.count, 4)
+            XCTAssertEqual(grid.map(\.title), books.prefix(i + 1).map(\.title) + titles.prefix(3 - i))
+        }
+        let restored = try JSONDecoder().decode(CreativeShelf.self, from: JSONEncoder().encode(shelf))
+        XCTAssertEqual(restored.studioBooks(in: catalog), books.map(ShelfVolume.personal))
+        try shelf.remove(books[0])
+        XCTAssertEqual(shelf.studioBooks(in: catalog).last?.title, titles[0])
+    }
+
     func testStudioPreviewSizingOnSmallPhonesSplitViewAndFullPads() {
         for (w, h): (CGFloat, CGFloat) in [
             (320, 410), (375, 620), (390, 630), (430, 727), (760, 244),
             (507, 670), (834, 990), (1194, 662), (1366, 850),
         ] {
-            for count in 1...3 {
-                for accessibility in [false, true] {
-                    let metrics = StudioLayout(
-                        viewport: CGSize(width: w, height: h), count: count,
-                        accessibility: accessibility)
-                    let row = CGFloat(count) * metrics.bookWidth + CGFloat(count - 1) * metrics.bookSpacing + 20
-                    XCTAssertLessThanOrEqual(row, metrics.ledgeWidth + 0.001)
-                    XCTAssertLessThanOrEqual(metrics.ledgeWidth + 8, metrics.contentWidth)
-                    XCTAssertLessThanOrEqual(metrics.contentWidth, w - 32)
-                    XCTAssertLessThanOrEqual(metrics.contentWidth, metrics.sideBySide ? 1000 : 800)
-                    XCTAssertGreaterThanOrEqual(metrics.bookWidth, 76)
-                    XCTAssertGreaterThanOrEqual(metrics.drawingWidth, 90)
-                    if w >= 834 && h >= 650 && !accessibility {
-                        XCTAssertTrue(metrics.roomy)
-                        let subjects = metrics.drawingWidth / 0.76 + metrics.bookWidth / 0.72
-                        XCTAssertLessThanOrEqual(subjects + (metrics.sideBySide ? 174 : 290), h + 0.001)
-                    }
-                }
+            for accessibility in [false, true] {
+                let metrics = StudioLayout(viewport: CGSize(width: w, height: h), accessibility: accessibility)
+                XCTAssertEqual(metrics.bookColumns, metrics.contentWidth >= 700 && !accessibility ? 4 : 2)
+                XCTAssertEqual(4 % metrics.bookColumns, 0)
+                let count = CGFloat(metrics.bookColumns)
+                let cover = (metrics.contentWidth - metrics.bookSpacing * (count - 1)) / count
+                XCTAssertGreaterThanOrEqual(cover, 138)
+                XCTAssertLessThan(cover, cover / StudioLayout.coverRatio)
+                XCTAssertLessThanOrEqual(metrics.contentWidth, w - 32)
+                XCTAssertGreaterThanOrEqual(metrics.drawingWidth, 90)
             }
         }
     }
+
     func testStudioUsesTheLandscapePaperBudgetAndReflowsForSplitView() {
         let landscape = CGSize(width: 1194, height: 664)
-        let wide = StudioLayout(viewport: landscape, count: 3, accessibility: false)
+        let wide = StudioLayout(viewport: landscape, accessibility: false)
         XCTAssertTrue(wide.sideBySide)
         XCTAssertEqual(wide.drawingWidth, 175)
-        XCTAssertEqual(wide.bookWidth, 187)
-        XCTAssertEqual(wide.bookSpacing, 28)
+        XCTAssertEqual(wide.bookColumns, 4)
+        XCTAssertEqual(wide.bookSpacing, 18)
         XCTAssertEqual(wide.todayWidth, 850)
         XCTAssertEqual(wide.todaySpacing, 64)
         for (width, height) in [(900, 899), (1024, 598), (1194, 664), (1366, 854)] {
             let size = CGSize(width: width, height: height)
-            let layout = StudioLayout(viewport: size, count: 3, accessibility: false)
+            let layout = StudioLayout(viewport: size, accessibility: false)
             XCTAssertTrue(layout.sideBySide)
             let reflectionWidth =
                 layout.todayWidth - 2 * layout.todaySpacing
@@ -429,12 +531,12 @@ final class CreativeSpaceTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(reflectionWidth, 238)
             XCTAssertGreaterThanOrEqual(layout.contentWidth - layout.todayWidth, 72)
             XCTAssertGreaterThan(layout.drawingWidth, 142)
-            XCTAssertGreaterThan(layout.bookWidth, 135)
-            XCTAssertFalse(StudioLayout(viewport: size, count: 3, accessibility: true).sideBySide)
+            XCTAssertEqual(layout.bookColumns, 4)
+            XCTAssertFalse(StudioLayout(viewport: size, accessibility: true).sideBySide)
         }
         for (width, height) in [(390, 610), (507, 660), (834, 974), (932, 265)] {
             let size = CGSize(width: width, height: height)
-            XCTAssertFalse(StudioLayout(viewport: size, count: 2, accessibility: false).sideBySide)
+            XCTAssertFalse(StudioLayout(viewport: size, accessibility: false).sideBySide)
         }
     }
 

@@ -2,14 +2,15 @@ import SwiftUI
 
 struct StudioLanding: View {
     let shelf: Bookshelf
-    @Environment(\.dappleTheme) private var theme
+    let bottomClearance: CGFloat
+    @State private var viewing: PrintPresentation?
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
         GeometryReader { geo in
             let layout = StudioLayout(
-                viewport: geo.size, count: shelf.collection.value.featured.count,
+                viewport: CGSize(width: geo.size.width, height: max(0, geo.size.height - bottomClearance)),
                 accessibility: type.isAccessibilitySize)
             ScrollView {
                 VStack(alignment: .leading, spacing: layout.sideBySide ? 22 : 28) {
@@ -20,77 +21,47 @@ struct StudioLanding: View {
                 }
                 .frame(width: layout.contentWidth)
                 .padding(.vertical, 16)
+                .padding(.bottom, bottomClearance)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityIdentifier("studio-scroll")
         }
+        .modifier(ReaderCover(shelf: shelf, origin: "Studio", viewing: $viewing))
         .task(id: scene) {
             if scene == .active && !shelf.journal.loaded { await shelf.journal.load() }
         }
     }
 
     private func shelfLink(_ layout: StudioLayout) -> some View {
-        let books = shelf.collection.value.featured
-        return GalleryLink(value: GalleryDestination.bookshelf) {
-            VStack(alignment: .leading, spacing: 16) {
+        let volumes = shelf.collection.value.studioBooks(in: shelf.catalog)
+        let column = GridItem(.flexible(), spacing: layout.bookSpacing, alignment: .top)
+        return VStack(alignment: .leading, spacing: 12) {
+            GalleryLink(value: .bookshelf) {
                 HStack {
                     Text("My Bookshelf").studioHeading()
                     Image(systemName: "chevron.forward").font(.headline).foregroundStyle(.secondary)
                 }
-                if books.isEmpty {
-                    starterShelf(layout)
-                } else {
-                    BookLedge(finish: shelf.collection.value.finish) {
-                        HStack(alignment: .bottom, spacing: layout.bookSpacing) {
-                            ForEach(books) { book in
-                                BookJacket(shelf: shelf, book: book)
-                                    .frame(width: layout.bookWidth)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(PressFeedback())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("My Bookshelf")
+            .accessibilityValue(shelf.collection.value.featured.map(\.title).joined(separator: ", "))
+            .accessibilityHint("Manage your books and browse all collections.")
+            .accessibilityIdentifier("studio-bookshelf")
+            LazyVGrid(columns: Array(repeating: column, count: layout.bookColumns), spacing: 20) {
+                ForEach(volumes) { volume in
+                    Button {
+                        viewing = volume.presentation
+                    } label: {
+                        VolumeLabel(shelf: shelf, volume: volume)
                     }
-                    .frame(width: layout.ledgeWidth)
-                    .padding(.horizontal, 4).frame(maxWidth: .infinity)
+                    .buttonStyle(PressFeedback(pressedScale: 0.985))
+                    .accessibilityLabel("Read " + volume.title)
+                    .accessibilityIdentifier("studio-volume-" + volume.id)
                 }
             }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressFeedback(pressedScale: 0.985))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("My Bookshelf")
-        .accessibilityValue(books.map(\.title).joined(separator: ", "))
-        .accessibilityHint("Open books, collections and finished art.")
-        .accessibilityIdentifier("studio-bookshelf")
-    }
-
-    private func starterShelf(_ layout: StudioLayout) -> some View {
-        let width = layout.sideBySide ? min(148, layout.bookWidth * 0.82) : 80
-        let empty = shelf.collection.value.books.isEmpty
-        return VStack(spacing: 14) {
-            BookLedge(finish: shelf.collection.value.finish) {
-                HStack(alignment: .bottom, spacing: 0) {
-                    if !empty {
-                        // An unhighlighted shelf gets an invitation, never an
-                        // automatically featured user book.
-                        Image(systemName: "books.vertical")
-                            .font(.system(size: width * 0.7, weight: .light))
-                            .frame(width: width * 1.35, height: width * 1.31)
-                            .foregroundStyle(theme.accent)
-                    } else {
-                        GalleryPaper(shelf: shelf, page: .gardenAnemones, radius: 5, inset: 2)
-                            .frame(width: width, height: width * 1.31)
-                        GalleryPaper(shelf: shelf, page: .oliveGrove, radius: 5, inset: 2)
-                            .frame(width: width, height: width * 1.31)
-                    }
-                }
-                .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
-            }
-            Text(empty ? "Make your first coloring book" : "Choose up to three books to highlight")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
         }
     }
 }

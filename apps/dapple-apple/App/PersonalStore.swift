@@ -71,7 +71,7 @@ final class PersonalStore<Value: Codable & Sendable & Equatable> {
         } catch let extra as CreativeAccess.Extra {
             message = "\(extra.rawValue) is a Premium option. Your changes are still here."
         } catch CreativeError.highlightLimit {
-            message = "Choose up to three books. Unhighlight a book before adding another."
+            message = "Choose up to four books. Unhighlight a book before adding another."
         } catch CreativeError.changed {
             await load()
             message = "This collection changed. Reopen the latest version before editing."

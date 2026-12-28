@@ -35,6 +35,7 @@ import UIKit
             let sections = GalleryTab.allCases.map { section in
                 let root = TabLanding(shelf: shelf, routes: routes, section: section, phase: phase)
                 let host = UIHostingController(rootView: root)
+                host.view.backgroundColor = .clear
                 coordinator.hosts.append(host)
                 return UITab(
                     title: section.rawValue, image: Self.icon(section, selected: false),
@@ -72,15 +73,10 @@ import UIKit
             // would interrupt UIKit's in-flight selection when the model updates.
         }
 
-        /// Tab bars substitute their own point size for symbol images. A small
-        /// template preserves the requested visual size and system tinting.
+        /// Keep the symbol's native alignment guides. UIKit lays out the icon
+        /// and title as a pair, including during a glass selection change.
         static func icon(_ tab: GalleryTab, selected: Bool) -> UIImage? {
-            let config = UIImage.SymbolConfiguration(pointSize: GalleryLayout.dockSymbolSize, weight: .medium)
-            guard let symbol = UIImage(systemName: tab.dockSymbol(selected: selected), withConfiguration: config)
-            else { return nil }
-            return UIGraphicsImageRenderer(size: symbol.size).image { _ in
-                symbol.withTintColor(.black, renderingMode: .alwaysOriginal).draw(at: .zero)
-            }.withRenderingMode(.alwaysTemplate)
+            UIImage(systemName: tab.dockSymbol(selected: selected))?.withRenderingMode(.alwaysTemplate)
         }
 
         @MainActor final class Coordinator: NSObject, UITabBarControllerDelegate {
@@ -89,7 +85,6 @@ import UIKit
             var sizeClass: UIUserInterfaceSizeClass?
             fileprivate var hosts: [UIHostingController<TabLanding>] = []
             private var styled: [ObjectIdentifier] = []
-            private var category: UIContentSizeCategory?
 
             init(shelf: Bookshelf, routes: GalleryRouter) {
                 self.shelf = shelf
@@ -100,22 +95,13 @@ import UIKit
                 let tabs = GalleryTab.allCases
                 guard let items = bar.items, items.count >= tabs.count else { return }
                 let ids = items.map { ObjectIdentifier($0) }
-                let current = bar.traitCollection.preferredContentSizeCategory
-                guard styled != ids || category != current else { return }
+                guard styled != ids else { return }
                 styled = ids
-                category = current
                 for (tab, item) in zip(tabs, items) {
                     item.accessibilityIdentifier = "tab-" + tab.rawValue.lowercased()
                     item.accessibilityLabel = tab.rawValue
                     item.largeContentSizeImage = UIImage(systemName: tab.dockSymbol(selected: false))
                     item.selectedImage = SystemGallery.icon(tab, selected: true)
-                    for state: UIControl.State in [.normal, .selected] {
-                        let font = UIFont.systemFont(
-                            ofSize: GalleryLayout.dockLabelSize, weight: state == .selected ? .bold : .medium)
-                        let scaled = UIFontMetrics(forTextStyle: .caption2)
-                            .scaledFont(for: font, maximumPointSize: 12, compatibleWith: bar.traitCollection)
-                        item.setTitleTextAttributes([.font: scaled], for: state)
-                    }
                 }
                 if items.count == tabs.count + 1 { items.last?.accessibilityIdentifier = "open-search" }
             }
@@ -192,9 +178,14 @@ import UIKit
                     let layout = GalleryLayout(
                         viewport: window.size, tab: section, accessibility: type.isAccessibilitySize,
                         largeType: type >= .xxLarge)
-                    GalleryFeed(shelf: shelf, selection: selection, layout: layout)
-                        .padding(.bottom, GalleryLayout.dockTop)
-                        .disabled(shelf.busy || shelf.studio != nil)
+                    // Read the system tab inset before extending the viewport.
+                    // Only the end of the scrollable content clears the glass.
+                    GalleryFeed(
+                        shelf: shelf, selection: selection, layout: layout,
+                        bottomClearance: window.safeAreaInsets.bottom + GalleryLayout.dockTop
+                    )
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .disabled(shelf.busy || shelf.studio != nil)
                 }
                 .background(theme.background.ignoresSafeArea())
                 .environment(routes)

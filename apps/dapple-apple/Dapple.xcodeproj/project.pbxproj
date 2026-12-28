@@ -20,6 +20,7 @@
 		DE1548022313D1F9A9537FAF /* MyPalettesView.swift in Sources */ = { isa = PBXBuildFile; fileRef = D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */; };
 		D11ABE71AC418A01C962B4C3 /* PortfolioExport.swift in Sources */ = { isa = PBXBuildFile; fileRef = E7635A0623A6803612EBA8FD /* PortfolioExport.swift */; };
 		D49B8F0EA4E1935D92994F38 /* PrintViewer.swift in Sources */ = { isa = PBXBuildFile; fileRef = D7A72C997F826630B47F4E39 /* PrintViewer.swift */; };
+		AB598A5B6AB823C70EA13570 /* BookReader.swift in Sources */ = { isa = PBXBuildFile; fileRef = 23B4F115A0FC014B894A0F37 /* BookReader.swift */; };
 		730C7235E4FF6860D386A5AC /* ExhibitionDesigner.swift in Sources */ = { isa = PBXBuildFile; fileRef = 815DC95277EBA9964A6F9704 /* ExhibitionDesigner.swift */; };
 		88098F9C8202D1122FF23C58 /* MyBookshelfView.swift in Sources */ = { isa = PBXBuildFile; fileRef = 4B778C8B5508D2BB65C96FD3 /* MyBookshelfView.swift */; };
 		813713C61AA5900D66E31091 /* CoverDesigner.swift in Sources */ = { isa = PBXBuildFile; fileRef = 1F9F1492D90D7E61F73FF236 /* CoverDesigner.swift */; };
@@ -157,6 +158,7 @@
 		D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyPalettesView.swift; sourceTree = "<group>"; };
 		E7635A0623A6803612EBA8FD /* PortfolioExport.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioExport.swift; sourceTree = "<group>"; };
 		D7A72C997F826630B47F4E39 /* PrintViewer.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintViewer.swift; sourceTree = "<group>"; };
+		23B4F115A0FC014B894A0F37 /* BookReader.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookReader.swift; sourceTree = "<group>"; };
 		815DC95277EBA9964A6F9704 /* ExhibitionDesigner.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExhibitionDesigner.swift; sourceTree = "<group>"; };
 		4B778C8B5508D2BB65C96FD3 /* MyBookshelfView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyBookshelfView.swift; sourceTree = "<group>"; };
 		1F9F1492D90D7E61F73FF236 /* CoverDesigner.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverDesigner.swift; sourceTree = "<group>"; };
@@ -382,6 +384,7 @@
 				D91BCA61659473ACC2ADA9DE /* MyPalettesView.swift */,
 				E7635A0623A6803612EBA8FD /* PortfolioExport.swift */,
 				D7A72C997F826630B47F4E39 /* PrintViewer.swift */,
+				23B4F115A0FC014B894A0F37 /* BookReader.swift */,
 				815DC95277EBA9964A6F9704 /* ExhibitionDesigner.swift */,
 				4B778C8B5508D2BB65C96FD3 /* MyBookshelfView.swift */,
 				1F9F1492D90D7E61F73FF236 /* CoverDesigner.swift */,
@@ -717,6 +720,7 @@
 				DE1548022313D1F9A9537FAF /* MyPalettesView.swift in Sources */,
 				D11ABE71AC418A01C962B4C3 /* PortfolioExport.swift in Sources */,
 				D49B8F0EA4E1935D92994F38 /* PrintViewer.swift in Sources */,
+				AB598A5B6AB823C70EA13570 /* BookReader.swift in Sources */,
 				730C7235E4FF6860D386A5AC /* ExhibitionDesigner.swift in Sources */,
 				88098F9C8202D1122FF23C58 /* MyBookshelfView.swift in Sources */,
 				813713C61AA5900D66E31091 /* CoverDesigner.swift in Sources */,

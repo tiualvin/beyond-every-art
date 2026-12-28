@@ -60,11 +60,14 @@ while IFS=$'\t' read -r kind identifier version name; do
         testTodayHonorsTheLinkedDrawingAndNeverSubstitutesALockedOrMissingPage \
         testPortfolioExportRequiresPreviewAndKeepsPageCount testTodayJournalDrawReflectColdReturnEditAndDelete \
         testQuickJournalSaveAndRecoverAColorOnlyDraft \
+        testBookCurlHasOneOrTwoFacesAndASafeLastVerso testFourStudioCoversOpenTheBoundCollectionReader \
         testHighlightedBookPreviewTurnRotateAndColdReturn testPaletteAndPremiumPreviewReturnToFree \
         testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
-        testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
+        testThemesGridCollectionsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
+        testSearchDockFollowsKeyboardAndBroadensFlowerResults \
         testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningHomeKeepsContinueAboveCarousel \
         testSearchSurvivesDrawingAndReturnsToTheOriginalSection testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve \
+        testHomeArtworkChangesTheGlassUnderTheDock \
         testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \

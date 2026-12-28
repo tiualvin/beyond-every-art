@@ -8,7 +8,6 @@ struct OpenVolume: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var edit: BookComposer.Step?
     @State private var viewing: PrintPresentation?
-    @State private var paintAfterViewing: Artwork?
     @State private var deleting = false
 
     private var book: ArtBook? { shelf.collection.value.books.first { $0.id == id } }
@@ -81,20 +80,7 @@ struct OpenVolume: View {
             }
         }
         .creativePage(book?.title ?? "Book", theme: theme)
-        .fullScreenCover(
-            item: $viewing,
-            onDismiss: {
-                if let page = paintAfterViewing {
-                    paintAfterViewing = nil
-                    shelf.open(page, from: book?.title ?? "My Bookshelf")
-                }
-            }
-        ) { item in
-            PrintViewer(shelf: shelf, presentation: item) { page in
-                paintAfterViewing = page
-                viewing = nil
-            }
-        }
+        .modifier(ReaderCover(shelf: shelf, origin: book?.title ?? "My Bookshelf", viewing: $viewing))
     }
 
     private func cover(_ book: ArtBook) -> some View {
@@ -116,7 +102,7 @@ struct OpenVolume: View {
                 Button {
                     viewing = .book(book)
                 } label: {
-                    Label("Preview", systemImage: "book").font(.headline)
+                    Label("Read book", systemImage: "book").font(.headline)
                         .padding(.horizontal, 14).frame(minHeight: 46)
                 }
                 .buttonStyle(PressFeedback())
@@ -292,10 +278,10 @@ struct BookComposer: View {
                         .accessibilityIdentifier("standard-book-cover")
                     }
                 } else {
-                    let full = shelf.collection.value.highlights.count == 3
+                    let full = shelf.collection.value.highlights.count >= CreativeShelf.highlightLimit
                     let wasHighlighted = shelf.collection.value.highlights.contains(book.id)
                     if full && !wasHighlighted {
-                        Text("Three books are highlighted. You can change them in My Bookshelf.")
+                        Text("Four books are highlighted. You can change them in My Bookshelf.")
                             .font(.subheadline).foregroundStyle(.secondary)
                     } else {
                         Toggle("Highlight in Studio", isOn: $highlight).frame(minHeight: 48)

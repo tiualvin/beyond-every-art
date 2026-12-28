@@ -419,7 +419,59 @@ final class BookshelfTests: XCTestCase {
         }
 
         @MainActor
+        func testBookCurlHasOneOrTwoFacesAndASafeLastVerso() throws {
+            let shelf = launch()
+            let ids = [Artwork.flowerShop.id, Artwork.gardenAnemones.id, Artwork.oliveGrove.id]
+            XCTAssertNil(PrintPresentation.book(ArtBook(title: "Garden", pages: ids)).arrangement)
+            XCTAssertNil(PrintPresentation.collection(title: "In Bloom", pages: ids).arrangement)
+            XCTAssertEqual(PrintPresentation.art(pages: ids, start: ids[0]).arrangement, .solo)
+            for pad in [false, true] {
+                let book = PageSpreads(pages: ids, bookOnPad: pad)
+                var position = BookPosition()
+                let binding = Binding(get: { position }, set: { position = $0 })
+                let reader = CurlReader(shelf: shelf, book: book, position: binding)
+                let delegate = reader.makeCoordinator()
+                let controller = reader.makePageController(coordinator: delegate)
+                XCTAssertEqual(controller.transitionStyle, .pageCurl)
+                XCTAssertEqual(controller.spineLocation, pad ? .mid : .min)
+                XCTAssertEqual(controller.isDoubleSided, pad)
+                let original = try XCTUnwrap(controller.viewControllers)
+                XCTAssertEqual(original.count, book.size)
+                var leaf = try XCTUnwrap(original.first)
+                XCTAssertNil(delegate.pageViewController(controller, viewControllerBefore: leaf))
+                for number in 1..<book.leafCount {
+                    leaf = try XCTUnwrap(delegate.pageViewController(controller, viewControllerAfter: leaf))
+                    let host = try XCTUnwrap(leaf as? UIHostingController<BookLeaf>)
+                    XCTAssertEqual(host.rootView.number, number)
+                }
+                XCTAssertNil(delegate.pageViewController(controller, viewControllerAfter: leaf))
+                let last = delegate.spread(book.count - 1)
+                XCTAssertEqual(last.count, book.size)
+                let finalFace = try XCTUnwrap(last.last as? UIHostingController<BookLeaf>)
+                XCTAssertEqual(book.page(at: finalFace.rootView.number), pad ? nil : ids.last)
+                delegate.pageViewController(controller, willTransitionTo: last)
+                XCTAssertEqual(position.turn, .gesture)
+                delegate.pageViewController(
+                    controller, didFinishAnimating: true, previousViewControllers: original,
+                    transitionCompleted: false)
+                XCTAssertEqual(position, BookPosition())
+                delegate.pageViewController(controller, willTransitionTo: last)
+                controller.setViewControllers(last, direction: .forward, animated: false, completion: nil)
+                delegate.pageViewController(
+                    controller, didFinishAnimating: true, previousViewControllers: original,
+                    transitionCompleted: true)
+                XCTAssertEqual(position.turn, .idle)
+                XCTAssertEqual(position.index, book.count - 1)
+                XCTAssertEqual(
+                    delegate.pageViewController(controller, spineLocationFor: .landscapeLeft), reader.spine)
+            }
+        }
+
+        @MainActor
         func testGalleryDockHasDistinctMonochromeSymbolsForBothStates() throws {
+            for access: GalleryCatalog.SearchAccess in [.free, .unlocked, .premium, .locked] {
+                XCTAssertNotNil(UIImage(systemName: access.symbol))
+            }
             var symbols = Set<String>()
             for tab in GalleryTab.allCases {
                 for selected in [false, true] {
@@ -430,9 +482,10 @@ final class BookshelfTests: XCTestCase {
                     XCTAssertEqual(name.hasSuffix(".fill"), selected)
                     #if compiler(>=6.2)
                         if #available(iOS 26, *) {
-                            let small = try XCTUnwrap(SystemGallery.icon(tab, selected: selected))
-                            XCTAssertEqual(small.renderingMode, .alwaysTemplate)
-                            XCTAssertLessThan(small.size.height, 25)
+                            let image = try XCTUnwrap(SystemGallery.icon(tab, selected: selected))
+                            XCTAssertEqual(image.renderingMode, .alwaysTemplate)
+                            XCTAssertTrue(image.isSymbolImage)
+                            XCTAssertEqual(image.size, icon.size)
                         }
                     #endif
                 }

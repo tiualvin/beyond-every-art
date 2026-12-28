@@ -8,11 +8,12 @@ struct GalleryLayout {
     static let gap: CGFloat = 12
     static let dockInset: CGFloat = 4
     static let dockGap: CGFloat = 10
-    // Keep the bubble and hit targets full size. Only the artwork and type
-    // inside a tab get smaller, relative to the old 23 pt / 13 pt pair.
-    static let dockSymbolSize: CGFloat = 23 * 0.75
-    static let dockLabelSize: CGFloat = 10
+    // The fallback uses the same symbol weight and baseline for all three
+    // sections. UIKit sizes its own symbols and captions on iOS 26.
+    static let dockSymbolSize: CGFloat = 21
+    static let dockLabelSize: CGFloat = 11
     static let dockTop: CGFloat = 12
+    let titleInset: CGFloat
     let headerWidth: CGFloat
     let width: CGFloat
     let columns: Int
@@ -26,11 +27,15 @@ struct GalleryLayout {
     var tabWidth: CGFloat { (tabBarWidth - 2 * Self.dockInset) / CGFloat(GalleryTab.allCases.count) }
     var tabHeight: CGFloat { dockHeight - 2 * Self.dockInset }
     let dockBottom: CGFloat
+    var dockClearance: CGFloat { dockHeight + dockBottom + Self.dockTop }
 
     init(
         viewport: CGSize, tab: GalleryTab, accessibility: Bool, largeType: Bool,
         bottomSafeArea: CGFloat = 0
     ) {
+        // The mirrored screen is roughly 2 pixels per point. Stay inside
+        // the safe area even on a phone with a notch or Dynamic Island.
+        titleInset = tab == .studio ? 3.5 : Self.headerTop
         let margin: CGFloat = viewport.width >= 700 ? 30 : 16
         let home = tab == .home
         // Align Settings to the safe window edge even when the grid is
@@ -109,13 +114,14 @@ struct HomePick: Identifiable, Equatable {
     }
 }
 
-/// Only the landing page has picks. Search includes every accessible result,
-/// even when the query is empty and the same page is featured on Home.
+/// Only the landing page has picks. Search includes accessible results and
+/// locked Premium prints, even when the same page is featured on Home.
 struct GalleryPresentation {
     let featured: Artwork?
     let picks: [HomePick]
     let sections: [GallerySection]
     let count: Int
+    let broaderCount: Int?
 
     init(
         _ selection: GallerySelection, catalog: GalleryCatalog, today: Artwork, offersTestAds: Bool
@@ -123,6 +129,14 @@ struct GalleryPresentation {
         let landing = selection.isHome
         let pages = landing ? [] : selection.pages(from: catalog)
         count = pages.count
+        if selection.searching, selection.hasQuery, selection.filter != selection.choices.first {
+            var all = selection
+            all.showAllMatches()
+            let total = all.pages(from: catalog).count
+            broaderCount = total > pages.count ? total : nil
+        } else {
+            broaderCount = nil
+        }
         sections = selection.sections(pages)
         let cover = landing ? catalog.feature : nil
         featured = cover
@@ -133,52 +147,35 @@ struct GalleryPresentation {
     }
 }
 
-/// Budget the two visual subjects together. When type grows or a viewport
-/// becomes short, the landing page scrolls instead of clipping its controls.
+/// Keep the journal and the cover grid on the same margins. Four covers fit
+/// across a tablet, while smaller windows break them into two even rows.
 struct StudioLayout {
     let contentWidth: CGFloat
-    let bookWidth: CGFloat
     let drawingWidth: CGFloat
     let roomy: Bool
     let sideBySide: Bool
-    let ledgeWidth: CGFloat
+    let bookColumns: Int
     let bookSpacing: CGFloat
+    static let coverRatio: CGFloat = 0.75
 
-    // Spend landscape width on the print, reflection and actions. Limit
-    // separation on a large iPad and yield space to text in narrower windows.
     var todayWidth: CGFloat { max(0, min(850, contentWidth - 72)) }
     static let actionWidth: CGFloat = 218
     var todaySpacing: CGFloat {
         min(64, max(24, floor((todayWidth - drawingWidth - Self.actionWidth - 320) / 2)))
     }
 
-    init(viewport: CGSize, count: Int, accessibility: Bool) {
-        // Use the actual space remaining below the header and above the dock,
-        // including during Split View. Short landscape phones keep a vertical flow.
+    init(viewport: CGSize, accessibility: Bool) {
         sideBySide =
             !accessibility && viewport.width >= 900 && viewport.height >= 500
             && viewport.width > viewport.height
         contentWidth = max(0, min(sideBySide ? 1000 : 800, viewport.width - (sideBySide ? 80 : 32)))
         roomy = contentWidth >= 590 && !accessibility
-        bookSpacing = sideBySide ? 28 : 14
-        let count = CGFloat(max(1, min(3, count)))
+        bookColumns = contentWidth >= 700 && !accessibility ? 4 : 2
+        bookSpacing = bookColumns == 4 ? 18 : 12
         if sideBySide {
-            // The actions share a row with the print. Reserve only the outer
-            // insets, caption, heading and ledge, then split the rest between
-            // the two paper aspect ratios. Longer content can still scroll.
-            let paperHeight = viewport.height - 174
-            drawingWidth = min(244, max(150, floor(paperHeight * 0.47 * 0.76)))
-            ledgeWidth = min(888, contentWidth - 8)
-            let byColumn = (ledgeWidth - 20 - (count - 1) * bookSpacing) / count
-            let byHeight = (paperHeight - drawingWidth / 0.76) * 0.72
-            bookWidth = min(248, byColumn, max(156, floor(byHeight)))
+            drawingWidth = min(244, max(150, floor((viewport.height - 174) * 0.47 * 0.76)))
         } else {
-            ledgeWidth = max(0, min(640, contentWidth - 8))
             drawingWidth = roomy ? (viewport.height < 760 ? 142 : 168) : (contentWidth < 320 ? 90 : 106)
-            let byColumn = max(0, ledgeWidth - 20 - (count - 1) * bookSpacing) / count
-            let reserved: CGFloat = roomy ? 290 : 250
-            let byHeight = max(108, (viewport.height - reserved - drawingWidth / 0.76) * 0.72)
-            bookWidth = min(172, byColumn, byHeight)
         }
     }
 }

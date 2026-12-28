@@ -80,36 +80,38 @@ struct LibraryView: View {
                 viewport: window.size, tab: shelf.selection.tab,
                 accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge,
                 bottomSafeArea: window.safeAreaInsets.bottom)
-            // Reserve the dock's entire row. Filters and cards should
-            // never be visible or tappable through a translucent control.
-            VStack(spacing: 0) {
-                GalleryFeed(shelf: shelf, selection: $shelf.selection, layout: layout)
-                    .id(shelf.selection.tab)
-                    .transition(.identity)
-                    .transaction(value: shelf.selection.tab) { transaction in
-                        // Only the dock indicator moves when switching tabs.
-                        transaction.animation = nil
-                        transaction.disablesAnimations = true
-                    }
+            // Let artwork move behind both panes. Reserve room to scroll
+            // the last control above the dock, without clipping the feed.
+            ZStack(alignment: .bottom) {
+                GalleryFeed(
+                    shelf: shelf, selection: $shelf.selection, layout: layout,
+                    bottomClearance: layout.dockClearance
+                )
+                .id(shelf.selection.tab)
+                .transition(.identity)
+                .transaction(value: shelf.selection.tab) { transaction in
+                    // Only the dock indicator moves when switching tabs.
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
                 HStack(spacing: GalleryLayout.dockGap) {
                     GalleryTabs(selected: shelf.selection.tab, select: select, layout: layout)
                     Button {
                         routes.show(.search(.all))
                     } label: {
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: 19, weight: .semibold))
+                            .font(.system(size: 23, weight: .medium))
                             .frame(width: layout.dockHeight, height: layout.dockHeight)
                             .contentShape(Circle())
                     }
                     .buttonStyle(PressFeedback())
-                    .controlSurface(Circle(), interactive: true)
+                    .controlSurface(Circle(), interactive: true, floating: true)
                     .accessibilityLabel("Search")
                     .accessibilityIdentifier("open-search")
                     .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
                 }
                 .symbolRenderingMode(.monochrome)
                 .tint(Color.primary)
-                .padding(.top, GalleryLayout.dockTop)
                 .padding(.bottom, layout.dockBottom)
                 .frame(maxWidth: .infinity)
                 .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
@@ -194,14 +196,15 @@ private struct GalleryTabs: View {
                 Button {
                     select(tab)
                 } label: {
-                    VStack(spacing: 2) {
+                    VStack(spacing: 3) {
                         Image(systemName: tab.dockSymbol(selected: active))
                             .font(.system(size: GalleryLayout.dockSymbolSize, weight: .medium))
-                            .frame(width: 26, height: 22)
+                            .frame(width: 30, height: 25)
                         if labels {
                             Text(tab.rawValue)
-                                .font(.system(size: labelSize, weight: active ? .bold : .medium))
+                                .font(.system(size: min(13, labelSize), weight: active ? .semibold : .medium))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.9)
                         }
                     }
                     .foregroundStyle(.primary)
@@ -233,7 +236,7 @@ private struct GalleryTabs: View {
                 .accessibilityHidden(true)
         }
         .padding(GalleryLayout.dockInset)
-        .controlSurface(Capsule())
+        .controlSurface(Capsule(), floating: true)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
         .accessibilityLabel("Sections")
@@ -283,8 +286,10 @@ struct GalleryFeed: View {
     let shelf: Bookshelf
     @Binding var selection: GallerySelection
     let layout: GalleryLayout
+    var bottomClearance: CGFloat = 0
     @Environment(GalleryRouter.self) private var routes
     @FocusState private var typing: Bool
+    @State private var preview: Artwork?
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
@@ -296,17 +301,28 @@ struct GalleryFeed: View {
         // Keep one Settings link outside the scroll view. Neither the sticky
         // filters nor the transition between subjects and levels can move it.
         VStack(spacing: 0) {
-            GalleryHeader(selection: selection)
-                .frame(width: layout.headerWidth)
-                .padding(.top, GalleryLayout.headerTop)
+            if !selection.searching || !typing || vertical != .compact {
+                GalleryHeader(selection: selection)
+                    .frame(width: layout.headerWidth)
+                    .padding(.top, layout.titleInset)
+            }
             if selection.tab == .studio {
-                StudioLanding(shelf: shelf)
+                StudioLanding(shelf: shelf, bottomClearance: bottomClearance)
             } else {
                 GeometryReader { available in
                     feed(display, height: available.size.height)
                 }
+                if selection.searching {
+                    // This row is outside the scroll view, in the keyboard's
+                    // safe area. SwiftUI tracks interactive keyboard dismissal.
+                    searchDock
+                        .frame(width: layout.width)
+                        .padding(.vertical, vertical == .compact ? 4 : 8)
+                }
             }
         }
+        .modifier(
+            PremiumDrawingSheet(shelf: shelf, origin: selection.searching ? "Search" : "Home", preview: $preview))
     }
 
     private func feed(_ display: GalleryPresentation, height: CGFloat) -> some View {
@@ -316,10 +332,10 @@ struct GalleryFeed: View {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
                     SettingsRetry(shelf: shelf)
                     if selection.isHome {
-                        LibraryPicks(shelf: shelf, display: display, layout: layout)
+                        LibraryPicks(shelf: shelf, display: display, layout: layout, preview: $preview)
                     } else {
                         if selection.searching {
-                            searchField.padding(.top, 12).id("search-start")
+                            Color.clear.frame(height: 1).id("search-start").accessibilityHidden(true)
                         } else {
                             LibraryScopePicker(selection: $selection).padding(.top, 12)
                         }
@@ -334,7 +350,7 @@ struct GalleryFeed: View {
                     }
                 }
                 .frame(width: layout.width)
-                .padding(.bottom, 24)
+                .padding(.bottom, bottomClearance + 24)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -351,21 +367,49 @@ struct GalleryFeed: View {
             .onChange(of: shelf.busy) { _, busy in
                 if busy { typing = false }
             }
+            .onChange(of: routes.path.count) { _, _ in typing = false }
         }
     }
 
     // Keep the keyboard down until an explicit tap. Search is also the
     // browsing destination for people who only want to see the grid.
-    private var searchField: some View {
+    private var searchDock: some View {
         HStack(spacing: 8) {
+            searchField
+                .controlSurface(Capsule(), floating: true)
+            if typing {
+                Button {
+                    typing = false
+                } label: {
+                    Image(systemName: "keyboard.chevron.compact.down")
+                        .font(.body.weight(.medium))
+                        .frame(width: 48, height: 48).contentShape(Circle())
+                }
+                .buttonStyle(PressFeedback())
+                .controlSurface(Circle(), interactive: true, floating: true)
+                .accessibilityLabel("Hide keyboard")
+                .accessibilityIdentifier("hide-search-keyboard")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("search-dock")
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 0) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Title, artist or subject", text: $selection.query)
+                .font(.body.weight(.medium)).foregroundStyle(.secondary)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+                .onTapGesture { typing = true }
+                .accessibilityHidden(true)
+            TextField("Search drawings", text: $selection.query)
                 .focused($typing).submitLabel(.search)
+                .textFieldStyle(.plain)
                 .autocorrectionDisabled().textInputAutocapitalization(.never)
                 .onSubmit { typing = false }
-                .frame(minHeight: 46)
+                .frame(minHeight: 50)
                 .accessibilityLabel("Search drawings")
+                .accessibilityHint("Search by subject, collection, title or artist.")
                 .accessibilityIdentifier("search-drawings")
             if !selection.query.isEmpty {
                 Button {
@@ -379,11 +423,31 @@ struct GalleryFeed: View {
                 .accessibilityIdentifier("clear-search")
             }
         }
-        .padding(.leading, 14).padding(.trailing, 4)
-        .background(theme.panel, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.leading, 2).padding(.trailing, selection.query.isEmpty ? 16 : 4)
     }
 
     @ViewBuilder private func drawings(_ display: GalleryPresentation) -> some View {
+        if let all = display.broaderCount {
+            Button {
+                selection.showAllMatches()
+            } label: {
+                HStack(spacing: 8) {
+                    let scope = selection.filter.rawValue
+                    Text(display.count == 0 ? "No matches in \(scope)" : "\(display.count) in \(scope)")
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 2)
+                    Text(all == 1 ? "Show 1 match" : "Show all \(all) matches")
+                        .fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressFeedback())
+            .accessibilityIdentifier("search-all-matches")
+            .padding(.bottom, 8)
+        }
         ForEach(display.sections) { section in
             if !section.id.isEmpty && (selection.filter == .allLevels || !selection.byLevel) {
                 HStack(alignment: .firstTextBaseline) {
@@ -406,12 +470,16 @@ struct GalleryFeed: View {
             ) {
                 ForEach(section.pages) { page in
                     GalleryCard(
-                        shelf: shelf, page: page, height: layout.tileHeight, discovery: selection.searching)
+                        shelf: shelf, page: page, height: layout.tileHeight, discovery: selection.searching
+                    ) { page in
+                        typing = false
+                        preview = page
+                    }
                 }
             }
             .padding(.bottom, 12)
         }
-        if display.count == 0 { emptyResults }
+        if display.count == 0 && display.broaderCount == nil { emptyResults }
         if selection.projects && display.count > 0 && !shelf.settingsIssue {
             Label(shelf.savingSettings ? "Saving…" : "Saved on this device", systemImage: "iphone")
                 .font(.footnote).foregroundStyle(.secondary)

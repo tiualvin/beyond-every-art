@@ -4,7 +4,7 @@ extension Artwork {
         id: "bakery-nap", title: "Bakery Nap",
         description: "A tabby sleeps in the window above a bakery counter.",
         collection: "Little Companions", category: "Animals", difficulty: .hard,
-        keywords: ["cat", "kitten", "cozy", "bread", "cake", "cafe", "pastry"],
+        keywords: ["cat", "kitten", "cozy", "bread", "cake", "cafe", "pastry", "tabby", "kitty", "pet", "sleeping", "nap", "window", "striped awning", "flowers", "daisies", "daisy", "bouquet", "strawberry cake", "cookies", "cupcake", "croissant", "donut", "loaf", "bakery"],
         kind: .illustration, heightPoints: 535, sourceRegions: 214,
         guideHash: "a50a1e0586207046ffcedd6c96d179640de323ae331c7515fc2fed8be5d6d1aa",
         rasterChecksum: 0xb350e5d8afa88f77)
@@ -13,7 +13,7 @@ extension Artwork {
         id: "bread-day", title: "Bread Day",
         description: "A bear kneads dough in a sunny kitchen.",
         collection: "Small Rituals", category: "Cozy", difficulty: .medium,
-        keywords: ["bear", "baking", "animals", "kitchen"],
+        keywords: ["bear", "baking", "animals", "kitchen", "teddy bear", "baker", "bread making", "flour", "dough", "apron", "loaf", "baguettes", "jar", "houseplant", "cups", "mugs", "food"],
         kind: .illustration, heightPoints: 420, sourceRegions: 101,
         guideHash: "8df6815ad07576016cf290c932d716d268af63c011a593aa94fcc9631c09bf69",
         rasterChecksum: 0x4985509a7543c823)
@@ -22,7 +22,7 @@ extension Artwork {
         id: "window-seat", title: "Window Seat",
         description: "A drawing desk with a lamp, books and an arched window.",
         collection: "The Artist’s Table", category: "Cozy", difficulty: .hard,
-        keywords: ["art", "desk", "pencil", "office", "artist", "books", "plant"],
+        keywords: ["art", "desk", "pencil", "office", "artist", "books", "plant", "workspace", "studio", "art supplies", "paintbrushes", "crayons", "drawing", "sketch", "flower", "houseplant", "reading", "chair", "table", "lamp", "arch"],
         kind: .lineIllustration, heightPoints: 440, sourceRegions: 110,
         guideHash: "7411e2c1714568648cd144398d25ae9646131d3763330a68abda3ee0e0dd365b",
         rasterChecksum: 0x578eba8daa5a20be)
@@ -31,7 +31,7 @@ extension Artwork {
         id: "pond-pals", title: "Pond Pals",
         description: "A rabbit rows among ducklings and water lilies.",
         collection: "Little Companions", category: "Animals", difficulty: .medium,
-        keywords: ["bunny", "rabbit", "boat", "duck", "water", "lake"],
+        keywords: ["bunny", "rabbit", "boat", "duck", "water", "lake", "bunnies", "ducklings", "ducks", "spring", "flowers", "water lilies", "lily pads", "lotus", "rowboat", "rowing", "tree", "reeds", "sun hat", "nature"],
         kind: .illustration, heightPoints: 420, sourceRegions: 61,
         guideHash: "36d3aec07c0dd40180f773fe47837039eee095d91dde893e88f241dc724eed80",
         rasterChecksum: 0x12e2791c50789de1)
@@ -40,7 +40,7 @@ extension Artwork {
         id: "flower-shop", title: "Flower Shop",
         description: "A bicycle at a flower shop with a striped awning.",
         collection: "In Bloom", category: "Places", difficulty: .hard,
-        keywords: ["flowers", "street", "bicycle", "bike", "botanicals", "town"],
+        keywords: ["flowers", "street", "bicycle", "bike", "botanicals", "town", "florist", "flower market", "floral", "bouquets", "tulips", "blossoms", "daisies", "daisy", "flower pots", "storefront", "market", "garden", "cycling", "cycle", "architecture", "hanging basket"],
         kind: .illustration, heightPoints: 420, sourceRegions: 198,
         guideHash: "568210f8aef30ae1772f9e6b86cfa5f1cea8ea6be5a02b01a35e7b69d6bb4f92",
         rasterChecksum: 0x14de7204a6a0fc33)
@@ -49,7 +49,7 @@ extension Artwork {
         id: "moonlit-story", title: "Moonlit Story",
         description: "A cat reads a bedtime story under a crescent moon.",
         collection: "After Hours", category: "Animals", difficulty: .hard,
-        keywords: ["cat", "kitten", "stars", "bedtime", "reading", "book", "cozy"],
+        keywords: ["cat", "kitten", "stars", "bedtime", "reading", "book", "cozy", "tabby", "kitty", "pet", "night", "moonlight", "crescent", "books", "sofa", "armchair", "window", "tulips", "flowers", "blanket", "cup", "tea", "lamp"],
         kind: .illustration, heightPoints: 460, sourceRegions: 135,
         guideHash: "7e0d800ada27846c61e973bbdd054162a1433bd8e3dda5eb87e5300ef09b816a",
         rasterChecksum: 0x8280448c72d66412)
@@ -57,8 +57,8 @@ extension Artwork {
     static let gardenAnemones = Artwork(
         id: "garden-anemones", title: "Garden anemones",
         description: "Three wide-petalled flowers in a striped ceramic vase.",
-        collection: nil, category: "Botanicals", difficulty: .easy,
-        keywords: ["flowers", "vase", "garden", "still life", "petals", "anemone"],
+        collection: "In Bloom", category: "Botanicals", difficulty: .easy,
+        keywords: ["flowers", "vase", "garden", "still life", "petals", "anemone", "floral", "bouquet", "blossoms", "botanical", "leaves", "plant", "pottery", "ceramic", "arrangement", "daisies", "daisy"],
         kind: .drawing, heightPoints: 440, sourceRegions: 47,
         guideHash: "a41955d9e8335d6b90df56b9eb538ab0b045405614631181cece62cd96442f98",
         rasterChecksum: 0xde8fa67e8ea34b56)
@@ -66,8 +66,8 @@ extension Artwork {
     static let hillsideCottages = Artwork(
         id: "hillside-cottages", title: "Hillside cottages",
         description: "A winding lane, tiled roofs, and two cottages tucked into the hills.",
-        collection: nil, category: "Places", difficulty: .medium,
-        keywords: ["house", "village", "landscape", "hills", "cottage", "architecture"],
+        collection: "Scenic Routes", category: "Places", difficulty: .medium,
+        keywords: ["house", "village", "landscape", "hills", "cottage", "architecture", "houses", "homes", "cottages", "country", "countryside", "rooftops", "path", "road", "trail", "trees", "sun", "outdoors"],
         kind: .drawing, heightPoints: 440, sourceRegions: 59,
         guideHash: "581de9f9f7e5c8cac34eba3904f6e160ac7257368624e4a9d6b5d29a4126faaf",
         rasterChecksum: 0x9158eaa1548e368f)
@@ -75,8 +75,8 @@ extension Artwork {
     static let oliveGrove = Artwork(
         id: "olive-grove", title: "Olive grove",
         description: "A silver-leaved olive tree on terraces beneath the afternoon sun.",
-        collection: nil, category: "Botanicals", difficulty: .easy,
-        keywords: ["tree", "olives", "leaves", "landscape", "orchard", "sun", "mediterranean"],
+        collection: "In Bloom", category: "Botanicals", difficulty: .easy,
+        keywords: ["tree", "olives", "leaves", "landscape", "orchard", "sun", "mediterranean", "botanical", "branches", "fruit", "nature", "countryside", "hills", "gardens", "farm", "plants", "olive trees"],
         kind: .drawing, heightPoints: 440, sourceRegions: 44,
         guideHash: "1dbf9fd1b699b3ca960413bcab07a432c3df4ac6bf1ff83ffea5b6a11a3827d1",
         rasterChecksum: 0x7ecb8886c19fc624)
@@ -84,8 +84,8 @@ extension Artwork {
     static let teaForTwo = Artwork(
         id: "tea-for-two", title: "Tea for two",
         description: "A rounded teapot, two cups, and a lemon on a checked tablecloth.",
-        collection: nil, category: "Still life", difficulty: .easy,
-        keywords: ["tea", "cozy", "cups", "ceramics", "kitchen", "lemon", "picnic"],
+        collection: "Small Rituals", category: "Still life", difficulty: .easy,
+        keywords: ["tea", "cozy", "cups", "ceramics", "kitchen", "lemon", "picnic", "teapot", "teacups", "saucers", "fruit", "food", "hot drink", "steam", "tea time", "brunch", "breakfast", "table"],
         kind: .drawing, heightPoints: 440, sourceRegions: 31,
         guideHash: "bf43c8463e71eafda2b8afa5d1141827dfd2cb1cbfa6783663f7cdb771657bbd",
         rasterChecksum: 0x61752cd255ad6e65)
@@ -93,8 +93,8 @@ extension Artwork {
     static let lunaMoth = Artwork(
         id: "luna-moth", title: "Luna moth",
         description: "A night moth with sweeping wings, eyespots, and a crescent moon.",
-        collection: nil, category: "Animals", difficulty: .medium,
-        keywords: ["moth", "insect", "butterfly", "night", "moon", "stars", "wings"],
+        collection: "After Hours", category: "Animals", difficulty: .medium,
+        keywords: ["moth", "insect", "butterfly", "night", "moon", "stars", "wings", "bugs", "butterflies", "lunar", "night sky", "celestial", "constellation", "antennae", "symmetry", "nature"],
         kind: .drawing, heightPoints: 440, sourceRegions: 30,
         guideHash: "8ec6e44129336a5d2bbf95bfb378765404c7c972fc32099fe05361b29e450ef0",
         rasterChecksum: 0xd057f4148f21c60e)
@@ -102,8 +102,8 @@ extension Artwork {
     static let coastalWalk = Artwork(
         id: "coastal-walk", title: "Coastal walk",
         description: "Follow a path past the lighthouse and down to the shore.",
-        collection: nil, category: "Places", difficulty: .easy,
-        keywords: ["sea", "ocean", "lighthouse", "beach", "walk", "landscape", "coast"],
+        collection: "Scenic Routes", category: "Places", difficulty: .easy,
+        keywords: ["sea", "ocean", "lighthouse", "beach", "walk", "landscape", "coast", "seaside", "water", "shore", "waves", "beacon", "path", "cliffs", "sun", "clouds", "outdoors", "seascape", "rocks"],
         kind: .drawing, heightPoints: 440, sourceRegions: 34,
         guideHash: "dbcc56c64a4fedbc6bb548cd77115e6f0cb6e324f7fba73fa8c4ab098ce0aea7",
         rasterChecksum: 0x74b9a199c0ed83c2)
@@ -111,8 +111,8 @@ extension Artwork {
     static let moonriseCove = Artwork(
         id: "moonrise-cove", title: "Moonrise Cove",
         description: "A little sailboat beneath a crescent moon and a sky full of stars.",
-        collection: nil, category: "Places", difficulty: .medium,
-        keywords: ["sail", "boat", "coast", "night", "stars", "ocean"],
+        collection: "After Hours", category: "Places", difficulty: .medium,
+        keywords: ["sail", "boat", "coast", "night", "stars", "ocean", "sailboat", "sailing", "sea", "water", "waves", "crescent moon", "hills", "night sky", "seascape", "bay", "clouds"],
         kind: .drawing, heightPoints: 440, sourceRegions: 42,
         guideHash: "7a2b4a1004b03bcbb269dc4c24996b2ae1fbc3468a7f1091f534a8d12d1da364",
         rasterChecksum: 0x56dc67a653a38050)
@@ -120,8 +120,8 @@ extension Artwork {
     static let daybreakPeaks = Artwork(
         id: "daybreak-peaks", title: "Daybreak Peaks",
         description: "First light falls on a mountain lake between the pines.",
-        collection: nil, category: "Places", difficulty: .medium,
-        keywords: ["sun", "lake", "trees", "mountain", "landscape"],
+        collection: "Scenic Routes", category: "Places", difficulty: .medium,
+        keywords: ["sun", "lake", "trees", "mountain", "landscape", "mountains", "sunrise", "dawn", "alpine", "pine trees", "evergreen", "forest", "river", "water", "peaks", "nature", "outdoors"],
         kind: .drawing, heightPoints: 440, sourceRegions: 34,
         guideHash: "4256ccd3702439791fb0971de38492d299b90f1dc18f92984ec2b549bb571bb2",
         rasterChecksum: 0x329345a251582239)
@@ -129,8 +129,8 @@ extension Artwork {
     static let starGarden = Artwork(
         id: "star-garden", title: "Star Garden",
         description: "A rosette of pointed petals framed by a constellation of tiny stars.",
-        collection: nil, category: "Botanicals", difficulty: .hard,
-        keywords: ["petals", "mandala", "flower", "stars"],
+        collection: "In Bloom", category: "Botanicals", difficulty: .hard,
+        keywords: ["petals", "mandala", "flower", "stars", "flowers", "floral", "rosette", "pattern", "symmetry", "botanical", "blossom", "circle", "geometry", "celestial"],
         kind: .drawing, heightPoints: 440, sourceRegions: 82,
         guideHash: "da7d428ecb63440809a33ddf6110d9c8055880cbae8047968d6c7d52792881f8",
         rasterChecksum: 0x271d6f74a289c25)
@@ -138,8 +138,8 @@ extension Artwork {
     static let aboveTheClouds = Artwork(
         id: "above-the-clouds", title: "Above the Clouds",
         description: "A striped balloon drifts over the hills and a ribbon of river.",
-        collection: nil, category: "Places", difficulty: .medium,
-        keywords: ["balloon", "clouds", "river", "hills", "sky"],
+        collection: "Scenic Routes", category: "Places", difficulty: .medium,
+        keywords: ["balloon", "clouds", "river", "hills", "sky", "hot air balloon", "flight", "mountains", "landscape", "travel", "flying", "valley", "sun", "water", "adventure"],
         kind: .drawing, heightPoints: 440, sourceRegions: 34,
         guideHash: "9da6cded04925350189456d871dc62afee16e18b543f1a4db5e9ac0c6de333c7",
         rasterChecksum: 0x1eafbcc53fe08595)

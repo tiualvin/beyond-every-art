@@ -47,6 +47,7 @@ extension Color {
 private struct ControlSurface<S: Shape>: ViewModifier {
     let shape: S
     let interactive: Bool
+    let floating: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dappleTheme) private var theme
@@ -78,11 +79,13 @@ private struct ControlSurface<S: Shape>: ViewModifier {
         content
             .background {
                 ZStack {
-                    if !solid && contrast != .increased { shape.fill(.regularMaterial) }
+                    if !solid && contrast != .increased {
+                        shape.fill(floating ? Material.ultraThin : Material.regular)
+                    }
                     shape.fill(
                         (theme.deskColor != nil
                             ? theme.panel : (scheme == .dark ? Color(white: 0.14) : Color.white))
-                            .opacity(solid || contrast == .increased ? 1 : 0.63))
+                            .opacity(solid || contrast == .increased ? 1 : (floating ? 0.16 : 0.63)))
                     shape.stroke(Color.primary.opacity(contrast == .increased ? 0.48 : 0.14), lineWidth: 0.8)
                 }
                 .shadow(color: .black.opacity(scheme == .dark ? 0.26 : 0.11), radius: 9, x: 0, y: 3)
@@ -111,8 +114,8 @@ struct PressFeedback: ButtonStyle {
 }
 
 extension View {
-    func controlSurface<S: Shape>(_ shape: S, interactive: Bool = false) -> some View {
-        modifier(ControlSurface(shape: shape, interactive: interactive))
+    func controlSurface<S: Shape>(_ shape: S, interactive: Bool = false, floating: Bool = false) -> some View {
+        modifier(ControlSurface(shape: shape, interactive: interactive, floating: floating))
     }
 
     /// Keep the controls in one glass pass, without joining the two bottom

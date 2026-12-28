@@ -1,23 +1,88 @@
 import SwiftUI
 
-struct BookLedge<Content: View>: View {
+/// A narrow reflected highlight and a recessed hinge bind the print on its
+/// left edge. The right corners keep the softer curve of a closed book.
+private struct CoverBinding: ViewModifier {
     let finish: CreativeShelf.Finish
-    @ViewBuilder let content: () -> Content
+
+    private var tint: Color {
+        switch finish {
+        case .natural: return .clear
+        case .walnut: return Color(rgb: 0x633B27).opacity(0.60)
+        case .ash: return Color(rgb: 0xD3D3D9).opacity(0.55)
+        }
+    }
+
+    func body(content: Content) -> some View {
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 14, topTrailingRadius: 14,
+            style: .continuous)
+        content
+            .overlay {
+                GeometryReader { geo in
+                    let binding = min(26, geo.size.width * 0.11)
+                    ZStack(alignment: .leading) {
+                        tint.frame(width: binding * 0.72)
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black.opacity(0.25), location: 0),
+                                .init(color: .white.opacity(0.38), location: 0.24),
+                                .init(color: .white.opacity(0.09), location: 0.52),
+                                .init(color: .black.opacity(0.36), location: 0.72),
+                                .init(color: .white.opacity(0.13), location: 0.82),
+                                .init(color: .clear, location: 1),
+                            ], startPoint: .leading, endPoint: .trailing
+                        )
+                        .frame(width: binding)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.7).allowsHitTesting(false))
+            .shadow(color: .black.opacity(0.16), radius: 5, x: 1, y: 4)
+    }
+}
+
+/// Use the actual first print for a collection and the saved jacket for a
+/// personal book. Every cover occupies the same portrait rectangle.
+struct VolumeCover: View {
+    let shelf: Bookshelf
+    let volume: ShelfVolume
+    var finish: CreativeShelf.Finish? = nil
 
     var body: some View {
-        let ink: UInt32 = finish == .natural ? 0xBA9270 : finish == .walnut ? 0x6A4431 : 0xAAA6A0
-        VStack(spacing: 0) {
-            content().padding(.horizontal, 10)
-            RoundedRectangle(cornerRadius: 3)
-                .fill(Color(rgb: ink))
-                .overlay(alignment: .top) {
-                    Capsule().fill(.white.opacity(0.29)).frame(height: 3)
+        let style = finish ?? shelf.collection.value.finish
+        Group {
+            switch volume {
+            case .personal(let book):
+                BookJacket(shelf: shelf, book: book, ratio: StudioLayout.coverRatio, finish: style)
+            case .collection(let group):
+                if let page = group.pages.first {
+                    PageImage(shelf: shelf, page: page)
+                        .aspectRatio(StudioLayout.coverRatio, contentMode: .fit)
+                        .modifier(CoverBinding(finish: style))
                 }
-                .frame(height: 9)
-                .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
-                .accessibilityHidden(true)
+            }
         }
-        .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
+    }
+}
+
+struct VolumeLabel: View {
+    let shelf: Bookshelf
+    let volume: ShelfVolume
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VolumeCover(shelf: shelf, volume: volume)
+            Text(volume.title)
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -26,6 +91,8 @@ struct BookLedge<Content: View>: View {
 struct BookJacket: View {
     let shelf: Bookshelf
     let book: ArtBook
+    var ratio: CGFloat = 0.72
+    var finish: CreativeShelf.Finish = .natural
     private var typeface: Font.Design {
         switch book.cover.typeface {
         case .classic: return .serif
@@ -75,19 +142,11 @@ struct BookJacket: View {
                 }
                 .frame(width: w, height: h * 0.964)
                 .clipShape(cover)
-                .overlay(alignment: .leading) {
-                    LinearGradient(
-                        colors: [.black.opacity(0.22), .white.opacity(0.15), .black.opacity(0.28), .clear],
-                        startPoint: .leading, endPoint: .trailing
-                    )
-                    .frame(width: w * 0.11)
-                    .clipShape(cover)
-                }
                 .shadow(color: .black.opacity(0.22), radius: 1.5, y: 1.5)
             }
         }
-        .aspectRatio(0.72, contentMode: .fit)
-        .shadow(color: .black.opacity(0.18), radius: 6, x: 1, y: 5)
+        .aspectRatio(ratio, contentMode: .fit)
+        .modifier(CoverBinding(finish: finish))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(book.title.hasContent ? book.title : "Untitled book")
         .accessibilityValue(book.pages.count == 1 ? "1 page" : "\(book.pages.count) pages")

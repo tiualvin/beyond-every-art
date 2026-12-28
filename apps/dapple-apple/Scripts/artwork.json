@@ -6,7 +6,33 @@
     "description": "A tabby sleeps in the window above a bakery counter.",
     "collection": "Little Companions",
     "category": "Animals",
-    "keywords": ["cat", "kitten", "cozy", "bread", "cake", "cafe", "pastry"],
+    "keywords": [
+      "cat",
+      "kitten",
+      "cozy",
+      "bread",
+      "cake",
+      "cafe",
+      "pastry",
+      "tabby",
+      "kitty",
+      "pet",
+      "sleeping",
+      "nap",
+      "window",
+      "striped awning",
+      "flowers",
+      "daisies",
+      "daisy",
+      "bouquet",
+      "strawberry cake",
+      "cookies",
+      "cupcake",
+      "croissant",
+      "donut",
+      "loaf",
+      "bakery"
+    ],
     "paperHeight": 535,
     "cover": "window"
   },
@@ -17,7 +43,25 @@
     "description": "A bear kneads dough in a sunny kitchen.",
     "collection": "Small Rituals",
     "category": "Cozy",
-    "keywords": ["bear", "baking", "animals", "kitchen"],
+    "keywords": [
+      "bear",
+      "baking",
+      "animals",
+      "kitchen",
+      "teddy bear",
+      "baker",
+      "bread making",
+      "flour",
+      "dough",
+      "apron",
+      "loaf",
+      "baguettes",
+      "jar",
+      "houseplant",
+      "cups",
+      "mugs",
+      "food"
+    ],
     "paperHeight": 420
   },
   {
@@ -27,7 +71,29 @@
     "description": "A drawing desk with a lamp, books and an arched window.",
     "collection": "The Artist’s Table",
     "category": "Cozy",
-    "keywords": ["art", "desk", "pencil", "office", "artist", "books", "plant"],
+    "keywords": [
+      "art",
+      "desk",
+      "pencil",
+      "office",
+      "artist",
+      "books",
+      "plant",
+      "workspace",
+      "studio",
+      "art supplies",
+      "paintbrushes",
+      "crayons",
+      "drawing",
+      "sketch",
+      "flower",
+      "houseplant",
+      "reading",
+      "chair",
+      "table",
+      "lamp",
+      "arch"
+    ],
     "lineArt": true,
     "paperHeight": 440
   },
@@ -38,7 +104,28 @@
     "description": "A rabbit rows among ducklings and water lilies.",
     "collection": "Little Companions",
     "category": "Animals",
-    "keywords": ["bunny", "rabbit", "boat", "duck", "water", "lake"],
+    "keywords": [
+      "bunny",
+      "rabbit",
+      "boat",
+      "duck",
+      "water",
+      "lake",
+      "bunnies",
+      "ducklings",
+      "ducks",
+      "spring",
+      "flowers",
+      "water lilies",
+      "lily pads",
+      "lotus",
+      "rowboat",
+      "rowing",
+      "tree",
+      "reeds",
+      "sun hat",
+      "nature"
+    ],
     "paperHeight": 420
   },
   {
@@ -48,7 +135,30 @@
     "description": "A bicycle at a flower shop with a striped awning.",
     "collection": "In Bloom",
     "category": "Places",
-    "keywords": ["flowers", "street", "bicycle", "bike", "botanicals", "town"],
+    "keywords": [
+      "flowers",
+      "street",
+      "bicycle",
+      "bike",
+      "botanicals",
+      "town",
+      "florist",
+      "flower market",
+      "floral",
+      "bouquets",
+      "tulips",
+      "blossoms",
+      "daisies",
+      "daisy",
+      "flower pots",
+      "storefront",
+      "market",
+      "garden",
+      "cycling",
+      "cycle",
+      "architecture",
+      "hanging basket"
+    ],
     "paperHeight": 420
   },
   {
@@ -65,7 +175,23 @@
       "bedtime",
       "reading",
       "book",
-      "cozy"
+      "cozy",
+      "tabby",
+      "kitty",
+      "pet",
+      "night",
+      "moonlight",
+      "crescent",
+      "books",
+      "sofa",
+      "armchair",
+      "window",
+      "tulips",
+      "flowers",
+      "blanket",
+      "cup",
+      "tea",
+      "lamp"
     ],
     "paperHeight": 460
   },
@@ -81,7 +207,18 @@
       "garden",
       "still life",
       "petals",
-      "anemone"
+      "anemone",
+      "floral",
+      "bouquet",
+      "blossoms",
+      "botanical",
+      "leaves",
+      "plant",
+      "pottery",
+      "ceramic",
+      "arrangement",
+      "daisies",
+      "daisy"
     ],
     "outlines": [
       "M137 99 Q143 94 151 93 Q160 92 166 98 Q172 101 175 110 Q175 119 168 124 Q162 130 153 130 Q146 131 140 126 Q133 123 130 114 Q129 105 137 99 Z",
@@ -189,7 +326,8 @@
       "M205 402 Q203 390 211 378 M204 393 Q198 392 195 385 M206 391 Q213 391 217 387",
       "M224 397 Q226 385 238 375 M225 389 Q220 381 222 375 M230 384 Q235 387 239 382",
       "M141 423 Q180 433 217 422"
-    ]
+    ],
+    "collection": "In Bloom"
   },
   {
     "id": "hillside-cottages",
@@ -203,7 +341,19 @@
       "landscape",
       "hills",
       "cottage",
-      "architecture"
+      "architecture",
+      "houses",
+      "homes",
+      "cottages",
+      "country",
+      "countryside",
+      "rooftops",
+      "path",
+      "road",
+      "trail",
+      "trees",
+      "sun",
+      "outdoors"
     ],
     "outlines": [
       "M60 199 L107 153 L152 192 L162 182 L107 130 L49 191 Z",
@@ -259,7 +409,8 @@
       "M270 359 l-5 -8 M270 359 l6 -10 M297 353 l-4 -6 M297 353 l6 -6",
       "M38 414 l-4 -8 M38 414 l5 -11 M266 406 q8 -7 15 0 M298 397 q9 -7 15 0",
       "M160 345 Q170 348 177 356 M167 385 Q181 379 190 369"
-    ]
+    ],
+    "collection": "Scenic Routes"
   },
   {
     "id": "olive-grove",
@@ -274,7 +425,17 @@
       "landscape",
       "orchard",
       "sun",
-      "mediterranean"
+      "mediterranean",
+      "botanical",
+      "branches",
+      "fruit",
+      "nature",
+      "countryside",
+      "hills",
+      "gardens",
+      "farm",
+      "plants",
+      "olive trees"
     ],
     "outlines": [
       "M19 195 Q36 185 54 178 M267 155 Q294 157 341 187",
@@ -318,7 +479,8 @@
       "M77 102 Q83 96 88 101 Q93 95 100 99 M113 85 Q118 80 123 85 Q126 79 134 81",
       "M37 334 Q46 328 56 330 M60 367 l-4 -6 m4 6 5 -8 M220 319 q8 -6 16 -1 M263 360 l-3 -6 m3 6 6 -7",
       "M31 407 q10 -8 21 -7 M89 402 q10 -5 20 -3 M224 400 q11 -5 18 -4 M292 390 q10 0 20 5"
-    ]
+    ],
+    "collection": "In Bloom"
   },
   {
     "id": "tea-for-two",
@@ -333,7 +495,18 @@
       "ceramics",
       "kitchen",
       "lemon",
-      "picnic"
+      "picnic",
+      "teapot",
+      "teacups",
+      "saucers",
+      "fruit",
+      "food",
+      "hot drink",
+      "steam",
+      "tea time",
+      "brunch",
+      "breakfast",
+      "table"
     ],
     "outlines": [
       "M99 180 C101 163 113 151 135 146 C165 138 207 143 225 159 C236 169 238 178 238 185 C264 211 249 250 222 264 C192 280 143 277 117 263 C86 247 77 210 99 180 Z",
@@ -382,7 +555,8 @@
       "M20 304 H34 M163 304 H188 M320 304 H340 M20 328 H32 M173 328 H186 M323 328 H340",
       "M20 352 H29 M156 352 H196 M325 352 H340 M20 376 H34 M155 376 H171 M257 376 H340",
       "M20 401 H163 M255 401 H340 M20 420 H340"
-    ]
+    ],
+    "collection": "Small Rituals"
   },
   {
     "id": "luna-moth",
@@ -397,7 +571,16 @@
       "night",
       "moon",
       "stars",
-      "wings"
+      "wings",
+      "bugs",
+      "butterflies",
+      "lunar",
+      "night sky",
+      "celestial",
+      "constellation",
+      "antennae",
+      "symmetry",
+      "nature"
     ],
     "outlines": [
       "M170 200 C148 161 107 113 53 103 C38 100 29 106 26 116 C21 149 42 191 67 213 C87 230 105 235 125 226 C145 218 161 209 170 200 Z",
@@ -456,7 +639,8 @@
       "M37 77 h6 m-3 -3 v6 M318 84 h7 m-3.5 -3.5 v7 M55 355 h8 m-4 -4 v8 M298 355 h7 m-3.5 -3.5 v7",
       "M150 390 Q159 399 171 403 M210 390 Q201 399 189 403",
       "M84 389 L84 391 M112 398 L112 400 M132 416 L132 418 M277 389 L277 391 M249 398 L249 400 M229 416 L229 418"
-    ]
+    ],
+    "collection": "After Hours"
   },
   {
     "id": "coastal-walk",
@@ -471,7 +655,19 @@
       "beach",
       "walk",
       "landscape",
-      "coast"
+      "coast",
+      "seaside",
+      "water",
+      "shore",
+      "waves",
+      "beacon",
+      "path",
+      "cliffs",
+      "sun",
+      "clouds",
+      "outdoors",
+      "seascape",
+      "rocks"
     ],
     "outlines": [
       "M81 239 L95 137 H130 L146 239 C135 248 92 251 81 239 Z",
@@ -517,7 +713,8 @@
       "M186 359 Q201 359 210 356 M144 362 Q152 358 160 359 M121 387 Q129 384 137 384",
       "M162 406 Q172 405 175 401 M200 422 Q207 421 212 416 M253 406 Q261 402 269 401",
       "M301 401 Q315 393 331 396 M304 418 Q318 410 336 411 M244 424 Q263 416 280 415"
-    ]
+    ],
+    "collection": "Scenic Routes"
   },
   {
     "id": "moonrise-cove",
@@ -525,7 +722,25 @@
     "description": "A little sailboat beneath a crescent moon and a sky full of stars.",
     "difficulty": "Medium",
     "category": "Places",
-    "keywords": ["sail", "boat", "coast", "night", "stars", "ocean"],
+    "keywords": [
+      "sail",
+      "boat",
+      "coast",
+      "night",
+      "stars",
+      "ocean",
+      "sailboat",
+      "sailing",
+      "sea",
+      "water",
+      "waves",
+      "crescent moon",
+      "hills",
+      "night sky",
+      "seascape",
+      "bay",
+      "clouds"
+    ],
     "outlines": [
       "M21 181 A159 159 0 0 1 339 181 V398 Q339 416 321 416 H39 Q21 416 21 398 Z",
       "M31 181 A149 149 0 0 1 329 181 V397 Q329 406 320 406 H40 Q31 406 31 397 Z",
@@ -573,7 +788,8 @@
       "M53 343 q18 -5 36 3 M135 357 q12 1 24 -3 M256 359 q27 7 47 -1",
       "M51 365 q12 -3 29 2 M116 377 q28 7 44 -1 M178 370 q24 -7 45 -1 M285 383 q14 4 30 -3",
       "M143 398 q14 3 32 -2 M216 389 q8 -3 19 -1"
-    ]
+    ],
+    "collection": "After Hours"
   },
   {
     "id": "daybreak-peaks",
@@ -581,7 +797,25 @@
     "description": "First light falls on a mountain lake between the pines.",
     "difficulty": "Medium",
     "category": "Places",
-    "keywords": ["sun", "lake", "trees", "mountain", "landscape"],
+    "keywords": [
+      "sun",
+      "lake",
+      "trees",
+      "mountain",
+      "landscape",
+      "mountains",
+      "sunrise",
+      "dawn",
+      "alpine",
+      "pine trees",
+      "evergreen",
+      "forest",
+      "river",
+      "water",
+      "peaks",
+      "nature",
+      "outdoors"
+    ],
     "layers": [
       "M68 215L50.98 266.6L58.34 262.73L45.46 306.59L54.2 300.14L39.94 344L64.78 336.26L64.78 356.9L71.22 356.9L71.22 336.26L96.06 344L81.8 300.14L90.54 306.59L77.66 262.73L85.02 266.6Z",
       "M114 286L102.16 318.8L107.28 316.34L98.32 344.22L104.4 340.12L94.48 368L111.76 363.08L111.76 376.2L116.24 376.2L116.24 363.08L133.52 368L123.6 340.12L129.68 344.22L120.72 316.34L125.84 318.8Z",
@@ -622,7 +856,8 @@
       "M131 261h26m20 8h32m-67 7h23m2 19h28m-61 6h19m23 9h43m-86 14h25m5 10h42m-24 9h31m-45 14h27",
       "M57 200l9 -19 8 11M286 177l9 -12 12 13M167 76v-9M131 93l-6 -7M227 92l6 -8M250 138l12 -1M106 137l-9 -2",
       "M42 361q20 -9 53 0M266 364q25 -9 46 -8M74 389l19 2m156 5l29 -7"
-    ]
+    ],
+    "collection": "Scenic Routes"
   },
   {
     "id": "star-garden",
@@ -630,7 +865,22 @@
     "description": "A rosette of pointed petals framed by a constellation of tiny stars.",
     "difficulty": "Hard",
     "category": "Botanicals",
-    "keywords": ["petals", "mandala", "flower", "stars"],
+    "keywords": [
+      "petals",
+      "mandala",
+      "flower",
+      "stars",
+      "flowers",
+      "floral",
+      "rosette",
+      "pattern",
+      "symmetry",
+      "botanical",
+      "blossom",
+      "circle",
+      "geometry",
+      "celestial"
+    ],
     "layers": [
       "M170 220a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z",
       "M163 220a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z",
@@ -718,7 +968,8 @@
     "details": [
       "M106 100l-7 -11M254 100l7 -11M104 347l-7 11M256 347l7 11",
       "M150 46l4 14M210 46l-4 14M150 394l4 -14M210 394l-4 -14"
-    ]
+    ],
+    "collection": "In Bloom"
   },
   {
     "id": "above-the-clouds",
@@ -726,7 +977,23 @@
     "description": "A striped balloon drifts over the hills and a ribbon of river.",
     "difficulty": "Medium",
     "category": "Places",
-    "keywords": ["balloon", "clouds", "river", "hills", "sky"],
+    "keywords": [
+      "balloon",
+      "clouds",
+      "river",
+      "hills",
+      "sky",
+      "hot air balloon",
+      "flight",
+      "mountains",
+      "landscape",
+      "travel",
+      "flying",
+      "valley",
+      "sun",
+      "water",
+      "adventure"
+    ],
     "layers": [
       "M165 248H195L191 269Q180 273 169 269Z",
       "M162 242H198V251H162Z",
@@ -768,6 +1035,7 @@
       "M171 254l4 12M180 254v13M189 254l-4 12",
       "M53 182h33m-16 5h25m169 21h31m-169 95h14m135 -40h24M58 279q8 -7 14 3q2 -10 13 -10M276 305q6 -7 11 0q4 -9 12 -7",
       "M53 382l17 4m-10 6l18 4m214 -11l18 -6m-25 15l20 -6"
-    ]
+    ],
+    "collection": "Scenic Routes"
   }
 ]
