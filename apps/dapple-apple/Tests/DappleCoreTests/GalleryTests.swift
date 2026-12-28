@@ -24,8 +24,8 @@ final class GalleryTests: XCTestCase {
         XCTAssertEqual(selection.query, "flower")
         XCTAssertEqual(selection.filter, .all)
         XCTAssertEqual(count, all.count)
-        XCTAssertEqual(all.first, .flowerShop)
-        XCTAssertTrue(all.contains(.gardenAnemones))
+        XCTAssertEqual(Array(all.prefix(2)), [.flowerShop, .gardenAnemones])
+        XCTAssertTrue(Set(animals).isSubset(of: all))
         XCTAssertNil(display().broaderCount)
 
         selection.chooseSubject(.animals)

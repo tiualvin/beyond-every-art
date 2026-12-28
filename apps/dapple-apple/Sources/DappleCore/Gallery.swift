@@ -141,13 +141,14 @@ struct GallerySelection: Equatable {
             return DrawingSearch.index[page.id]?.matches(terms) == true
         }
         if tab == .home {
-            // Prefer title hits to incidental details like flowers in a window.
+            // Prefer the title, then the scene description, then incidental
+            // details such as a few flowers in the corner of a window.
             // Both sorts are stable, so each level retains relevance order.
             let ranked =
                 terms.isEmpty
                 ? pages
                 : pages.sorted {
-                    DrawingSearch.titleHits($0, terms) > DrawingSearch.titleHits($1, terms)
+                    DrawingSearch.relevance($0, terms) > DrawingSearch.relevance($1, terms)
                 }
             return byLevel ? ranked.sorted { $0.difficulty.order < $1.difficulty.order } : ranked
         }
@@ -182,6 +183,7 @@ struct GallerySelection: Equatable {
 /// collection and a subject, including punctuation and accented spelling.
 private struct DrawingSearch: Sendable {
     let title: [String]
+    let scene: [String]
     let words: [String]
 
     static let index = Dictionary(
@@ -191,7 +193,10 @@ private struct DrawingSearch: Sendable {
                     page.title, page.artistCredit, page.groupName, page.category, page.description,
                     page.difficulty.rawValue,
                 ] + page.keywords
-            return (page.id, DrawingSearch(title: words(page.title), words: words(fields.joined(separator: " "))))
+            let entry = DrawingSearch(
+                title: words(page.title), scene: words(page.description),
+                words: words(fields.joined(separator: " ")))
+            return (page.id, entry)
         })
 
     static func words(_ text: String) -> [String] {
@@ -209,9 +214,12 @@ private struct DrawingSearch: Sendable {
         terms.allSatisfy { Self.matches($0, in: words) }
     }
 
-    static func titleHits(_ page: Artwork, _ terms: [String]) -> Int {
-        guard let entry = index[page.id] else { return 0 }
-        return terms.filter { matches($0, in: entry.title) }.count
+    static func relevance(_ page: Artwork, _ terms: [String]) -> (title: Int, scene: Int) {
+        guard let entry = index[page.id] else { return (0, 0) }
+        return (
+            terms.filter { matches($0, in: entry.title) }.count,
+            terms.filter { matches($0, in: entry.scene) }.count
+        )
     }
 }
 
