@@ -282,7 +282,8 @@ private struct YearPrint: View {
         for id in album.pages.prefix(12) {
             guard let page = Artwork.page(id: id), shelf.catalog.permits(page),
                 !shelf.catalog[page].needsReview,
-                let image = await shelf.previews.thumbnail(for: page, summary: shelf.catalog[page])
+                let image = await shelf.previews.thumbnail(
+                    for: page, summary: shelf.catalog[page], access: shelf.access)
             else {
                 failed = true
                 return

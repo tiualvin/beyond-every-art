@@ -21,8 +21,12 @@ actor PagePreviews {
 
     func clear() { images.removeAllObjects() }
 
-    func thumbnail(for page: Artwork, summary: PageSummary) -> CGImage? {
+    func thumbnail(
+        for page: Artwork, summary: PageSummary, access: CreativeAccess = CreativeAccess()
+    ) -> CGImage? {
         guard !Task.isCancelled else { return nil }
+        // Never show cached personal marks on a locked Premium teaser.
+        if page.access == .premium && !access.premium { return Self.example(page) }
         let name = key(page, summary)
         if let image = images.object(forKey: name) { return image }
         let rendered = autoreleasepool { () -> CGImage? in
@@ -34,7 +38,7 @@ actor PagePreviews {
                 return Self.example(page)
             }
             do {
-                try library.authorize(page)
+                try library.authorize(page, access: access)
                 let (guide, layer) = try ArtResources.load(page)
                 let opened = try PageStore(root: library.root, guide: guide).open()
                 try Task.checkCancellation()
@@ -94,8 +98,9 @@ actor PagePreviews {
 
 extension PagePreviews {
     /// Work on the preview actor, never the editor surface or its input queue.
-    func palette(for page: Artwork, summary: PageSummary) -> [UInt32] {
-        guard summary.finished, !summary.needsReview, let image = thumbnail(for: page, summary: summary),
+    func palette(for page: Artwork, summary: PageSummary, access: CreativeAccess) -> [UInt32] {
+        guard summary.finished, !summary.needsReview,
+            let image = thumbnail(for: page, summary: summary, access: access),
             let space = CGColorSpace(name: CGColorSpace.sRGB)
         else { return [] }
         let side = 80

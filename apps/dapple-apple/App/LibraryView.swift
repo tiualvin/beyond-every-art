@@ -316,13 +316,7 @@ struct GalleryFeed: View {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
                     SettingsRetry(shelf: shelf)
                     if selection.isHome {
-                        let complete = display.featured != nil && display.daily != nil && display.bonus
-                        LibraryPicks(
-                            shelf: shelf, display: display, layout: layout,
-                            sizes: layout.picks(availableHeight: height, complete: complete)
-                        ) { subject in
-                            routes.show(.search(subject))
-                        }
+                        LibraryPicks(shelf: shelf, display: display, layout: layout)
                     } else {
                         if selection.searching {
                             searchField.padding(.top, 12).id("search-start")
@@ -340,7 +334,7 @@ struct GalleryFeed: View {
                     }
                 }
                 .frame(width: layout.width)
-                .padding(.bottom, selection.isHome ? GalleryPickSizes.clearance : 24)
+                .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)

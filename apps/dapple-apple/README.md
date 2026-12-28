@@ -1,6 +1,6 @@
 # Gleam for iPhone and iPad
 
-Gleam is an offline coloring book from Beyond Every Art. This native project includes all twelve drawings from [the React Native app at #270](https://github.com/tiualvin/beyond-every-art/tree/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple), the free daily selection, and two optional test unlocks. Gleam is the new display name for internal testing. The Xcode project and scheme keep the name Dapple. The app uses the same bundle identifier, saved drawings and preferences.
+Gleam is an offline coloring book from Beyond Every Art. This native project includes all twelve drawings from [the React Native app at #270](https://github.com/tiualvin/beyond-every-art/tree/c649472ebe9d15ceacfa9dddd2831807242cb22e/apps/dapple), plus two rotating reward drawings and two Premium drawings. The twelve original pages remain free. Gleam is the new display name for internal testing. The Xcode project and scheme keep the name Dapple. The app uses the same bundle identifier, saved drawings and preferences.
 
 ## Open in Xcode
 
@@ -16,12 +16,12 @@ The Simulator needs no development team, Apple account, package installation or 
 
 ## Test the unlocks
 
-Run the default **Debug** scheme. Both offers use the earlier simulated rewarded-ad flow. They work offline.
+Run the default **Debug** scheme. The daily drawing and the theme pack use the simulated rewarded-ad flow. They work offline.
 
-| What you want | Where to find it                               | After completing the test                               |
-| ------------- | ---------------------------------------------- | ------------------------------------------------------- |
-| Moonrise Cove | Home → **Bonus page** beneath Today and Themes | Open Moonrise Cove and color it like any other drawing. |
-| Dawn and Dusk | Top-right gear → Appearance → a locked theme   | Choose either theme. Both remain available in Settings. |
+| What you want                   | Where to find it                                  | After completing the test                                                |
+| ------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
+| Moonrise Cove or Daybreak Peaks | Home → **Today & themes** → **Free with test ad** | Open the drawing. It stays available in Search when the next day begins. |
+| Dawn and Dusk                   | Top-right gear → Appearance → a locked theme      | Choose either theme. Both remain available in Settings.                  |
 
 Choose **Start test ad** and then **Complete test ad**. One completion earns only the selected reward. **Skip**, **Simulate error**, dismissal, leaving the foreground and a failed receipt write keep it locked. You can retry. Relaunch with the same book to verify access persists. There are no live ads, purchases, tracking, accounts or payment SDKs.
 
@@ -31,8 +31,11 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 The dock has three monochrome tabs and a separate Search button. Tap or slide between tabs. The content changes immediately as the selection moves. On iOS 26 and later, UIKit drives the selection bubble. Older systems have a SwiftUI fallback. The tab symbols and labels are smaller while the controls keep their full touch areas. Opening Search, a book, Journal, Settings or the editor hides the dock. The gear stays at the upper right.
 
-- **Home** ends with the free daily drawing, theme picker and optional bonus. Tap **Today** to open Color Journal. **Tap to color** opens the drawing linked to your latest entry for today, or the free daily page. If they differ, the daily page appears directly below. The daily drawing changes at local midnight. When it is your latest unfinished work, Home shows one **Continue** card and a link to Today’s journal. A redo-only save qualifies. A finished page, starter example or save awaiting recovery does not.
-- **Search** opens the complete drawing grid from any tab. Browse immediately or tap the field to search by title, artist or subject. Choose All, Cozy, Animals or Places. Tap **Levels** for Easy, Medium and Hard, then **Themes** to return to the last subject. The Themes tile on Home opens the same grid at your chosen subject. Returning from a drawing keeps the query, filters and scroll position. Back takes you to the original tab.
+- **Home** opens with **Continue** when you have unfinished work. Swipe **Today & themes** horizontally to browse the daily unlock, free picks and Premium pages. The carousel skips the drawing shown in Continue. A redo-only save qualifies for Continue. A finished page, starter example or save awaiting recovery does not.
+- **Today’s unlock** alternates between Moonrise Cove and Daybreak Peaks at local midnight. Each simulated ad earns only its own drawing. A completed unlock stays earned on later rotations. The free journal suggestion rotates separately and never requires an ad.
+- **Gleam Premium** sits below the carousel. In Debug, tap **Start free trial** to enable the session preview. Tapping **Star Garden** or **Above the Clouds** first shows the drawing and offer. Closing it leaves the page locked. Starting the trial there opens the selected drawing.
+- **Slow mornings** opens Cozy search results. **Today’s Color Journal** opens the journal, where **Tap to color** uses the linked drawing or today’s free suggestion. **Mix your own colors** opens My palettes.
+- **Search** opens the complete drawing grid from any tab. Browse immediately or tap the field to search by title, artist or subject. Choose All, Cozy, Animals or Places. Tap **Levels** for Easy, Medium and Hard, then **Themes** to return to the last subject. The Browse menu on Home opens the same grid at your chosen subject. Returning from a drawing keeps the query, filters and scroll position. Back takes you to the original tab.
 - **Library → Saved** keeps your existing favorites, including their order. Hold a page or tap its three dots to save or remove it. The sort menu includes an inline text filter. **Library → Projects** includes all personal work, even pages you haven’t saved to your collection. Browse **In progress**, **Finished** or **Collections**. Mark a page finished through its menu. Drawing on it again returns it to In progress.
 - **Studio** opens with Today’s mood and thoughts, a coloring shortcut and **Add Entry**. The shelf below it shows up to three books you’ve highlighted. Tap the covers to open **My Bookshelf**. There are no separate Journey, Gallery or Atelier tabs.
 
@@ -59,8 +62,8 @@ On a landscape iPad, the live book stays on the left while the cover options scr
 
 - **Settings → My palettes** creates named palettes of up to seven swatches. Mix, reorder or remove colors. The editor’s palette menu includes them alongside the built-in choices. Existing starting palettes, recent colors and the mixer stay available.
 - Free access includes two books with standard covers, three personal palettes, all basic journal actions and history, and the finished-art viewer. These are test limits.
-- In Debug, **Settings → Try Premium** or an interactive preview enables Premium for this process. Try unlimited books and palettes, cover materials, artwork and type, shelf finishes, journal appearances and prompts, harmonies, sampling a finished drawing, exhibitions and export. Disable it or relaunch to test expiry. Existing books, artwork, styles, exhibitions, history and palettes stay accessible. Only new premium choices are gated.
-- Release has no test switch or store connection. There are no live subscriptions. The two offline rewarded-ad tests are independent of Premium.
+- In Debug, **Settings → Try Premium** or an interactive preview enables Premium for this process. Try unlimited books and palettes, cover materials, artwork and type, shelf finishes, journal appearances and prompts, harmonies, sampling a finished drawing, exhibitions and export. Disable it or relaunch to test expiry. Books, styles, exhibitions, journal history, palettes, free art and earned drawings stay accessible. Work on the two Premium drawings stays on disk and becomes available again when you reactivate Premium.
+- Release has no test switch or store connection. There are no live subscriptions. Offline rewarded ads are independent of Premium.
 - To export a presentation, use the share button in the full-screen viewer. The PDF uses the app’s preview images and includes artwork credits. It is intended for screen viewing. A year print is a separate PNG saved to Files on request.
 
 ## Color and move the paper

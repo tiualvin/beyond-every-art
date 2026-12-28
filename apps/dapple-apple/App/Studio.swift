@@ -15,8 +15,11 @@ struct OpenBook {
     let painting: Painting
     let gpu: PaperGPU?
 
-    static func load(_ artwork: Artwork, from library: LibraryStorage, kit: BrushKit) throws -> OpenBook {
-        try library.authorize(artwork)
+    static func load(
+        _ artwork: Artwork, from library: LibraryStorage, kit: BrushKit,
+        access: CreativeAccess = CreativeAccess()
+    ) throws -> OpenBook {
+        try library.authorize(artwork, access: access)
         let (guide, art) = try ArtResources.load(artwork)
         let store = PageStore(root: library.root, guide: guide)
         let document = try store.open()

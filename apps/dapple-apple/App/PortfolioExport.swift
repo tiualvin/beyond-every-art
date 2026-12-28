@@ -77,7 +77,8 @@ enum PortfolioRenderer {
         for id in required {
             guard let page = Artwork.page(id: id), shelf.catalog.permits(page),
                 !shelf.catalog[page].needsReview,
-                let image = await shelf.previews.thumbnail(for: page, summary: shelf.catalog[page]),
+                let image = await shelf.previews.thumbnail(
+                    for: page, summary: shelf.catalog[page], access: shelf.access),
                 !Task.isCancelled
             else { return nil }
             proofs[id] = image

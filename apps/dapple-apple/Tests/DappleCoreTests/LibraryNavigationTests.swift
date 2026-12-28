@@ -23,23 +23,71 @@ final class LibraryNavigationTests: XCTestCase {
                     for today in DailyPage.rotation {
                         let home = GalleryPresentation(
                             .init(), catalog: shelf, today: today, offersTestAds: enabled)
-                        var routes = [home.featured, home.daily].compactMap { $0 }
+                        let routes = home.picks.map(\.page) + [selected]
                         XCTAssertTrue(home.sections.isEmpty)
-                        if home.bonus && unlocked { routes.append(.moonriseCove) }
                         XCTAssertEqual(home.featured, selected)
                         XCTAssertEqual(routes.count, Set(routes).count, selected.title)
+                        XCTAssertTrue(routes.contains(today))
                         let search = GalleryPresentation(
                             .search(), catalog: shelf, today: today, offersTestAds: enabled)
                         XCTAssertEqual(search.sections.flatMap(\.pages), shelf.available)
                         XCTAssertEqual(search.count, shelf.available.count)
-                        XCTAssertNil(search.daily)
                         XCTAssertNil(search.featured)
-                        XCTAssertFalse(search.bonus)
-                        XCTAssertEqual(home.daily == nil, selected == today)
-                        XCTAssertEqual(home.bonus, (enabled || unlocked) && selected != .moonriseCove)
+                        XCTAssertTrue(search.picks.isEmpty)
+                        for pick in home.picks {
+                            XCTAssertEqual(pick.action == .color, shelf.permits(pick.page))
+                            if case .unlock(let reward) = pick.action {
+                                XCTAssertTrue(enabled)
+                                XCTAssertEqual(reward.page, pick.page)
+                                XCTAssertFalse(shelf.unlocked.contains(reward))
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+
+    func testDailyRewardAndPremiumCarouselFollowAccessWithoutChangingFreeJournal() throws {
+        var catalog = GalleryCatalog()
+        let premium: [Artwork] = [.starGarden, .aboveTheClouds]
+        for (i, today) in DailyPage.rotation.enumerated() {
+            let reward: Reward = i.isMultiple(of: 2) ? .moonriseCove : .daybreakPeaks
+            func picks(ads: Bool = true) -> [HomePick] {
+                GalleryPresentation(.init(), catalog: catalog, today: today, offersTestAds: ads).picks
+            }
+            XCTAssertEqual(picks().first?.action, .unlock(reward))
+            XCTAssertEqual(picks().first?.page, reward.page)
+            XCTAssertEqual(picks().filter { $0.action == .premium }.map(\.page), premium)
+            XCTAssertGreaterThanOrEqual(picks().filter { $0.action == .color }.count, 2)
+            XCTAssertEqual(picks(ads: false), Array(picks().dropFirst()))
+            XCTAssertEqual(catalog.journalDrawing(for: nil, daily: today), today)
+            catalog.unlocked.insert(reward)
+            XCTAssertEqual(picks(ads: false).first?.action, .color)
+            XCTAssertEqual(picks(ads: false).first?.page, reward.page)
+            catalog.access.premium = true
+            XCTAssertTrue(picks().allSatisfy { $0.action == .color })
+            catalog = GalleryCatalog()
+        }
+    }
+
+    func testPremiumProjectsNeedAccessAcrossGalleryAndJournal() {
+        var catalog = GalleryCatalog()
+        var projects = GallerySelection()
+        projects.selectProjects()
+        let page = Artwork.starGarden
+        catalog[page].history = 1
+        catalog.kit.toggleFavorite(page)
+        var saved = GallerySelection()
+        saved.select(.library)
+        for premium in [false, true, false, true] {
+            catalog.access.premium = premium
+            for selection in [projects, saved, .search()] {
+                XCTAssertEqual(selection.pages(from: catalog).contains(page), premium)
+            }
+            XCTAssertEqual(catalog.feature, premium ? page : nil)
+            XCTAssertEqual(catalog.journalDrawing(for: nil, daily: page), premium ? page : nil)
+            XCTAssertEqual(catalog[page].history, 1)
         }
     }
 
@@ -50,8 +98,7 @@ final class LibraryNavigationTests: XCTestCase {
         func results() -> [Artwork] {
             let display = GalleryPresentation(selection, catalog: catalog, today: .lunaMoth, offersTestAds: true)
             XCTAssertNil(display.featured)
-            XCTAssertNil(display.daily)
-            XCTAssertFalse(display.bonus)
+            XCTAssertTrue(display.picks.isEmpty)
             return display.sections.flatMap(\.pages)
         }
         XCTAssertTrue(results().isEmpty)
@@ -65,8 +112,7 @@ final class LibraryNavigationTests: XCTestCase {
             selection, catalog: catalog, today: .lunaMoth, offersTestAds: true)
         XCTAssertEqual(levels.sections.flatMap(\.pages).count, 13)
         XCTAssertNil(levels.featured)
-        XCTAssertNil(levels.daily)
-        XCTAssertFalse(levels.bonus)
+        XCTAssertTrue(levels.picks.isEmpty)
         XCTAssertTrue(selection.searching)
         XCTAssertFalse(selection.isHome)
     }
@@ -79,8 +125,7 @@ final class LibraryNavigationTests: XCTestCase {
         }
         let home = GalleryPresentation(.init(), catalog: catalog, today: .lunaMoth, offersTestAds: true)
         XCTAssertNil(home.featured)
-        XCTAssertEqual(home.daily, .lunaMoth)
-        XCTAssertTrue(home.bonus)
+        XCTAssertTrue(home.picks.map(\.page).contains(.lunaMoth))
         XCTAssertTrue(home.sections.isEmpty)
         var studio = GallerySelection()
         studio.selectProjects()
@@ -92,8 +137,7 @@ final class LibraryNavigationTests: XCTestCase {
         var shelf = GalleryCatalog()
         let first = GalleryPresentation(.init(), catalog: shelf, today: .teaForTwo, offersTestAds: true)
         XCTAssertNil(first.featured)
-        XCTAssertEqual(first.daily, .teaForTwo)
-        XCTAssertTrue(first.bonus)
+        XCTAssertTrue(first.picks.map(\.page).contains(.teaForTwo))
         XCTAssertTrue(first.sections.isEmpty)
         XCTAssertEqual(GalleryTab.allCases, [.home, .library, .studio])
 
@@ -113,7 +157,7 @@ final class LibraryNavigationTests: XCTestCase {
         XCTAssertEqual(shelf[.teaForTwo].marks, 0)
         let sameDay = GalleryPresentation(.init(), catalog: shelf, today: .teaForTwo, offersTestAds: true)
         XCTAssertEqual(sameDay.featured, .teaForTwo)
-        XCTAssertNil(sameDay.daily)
+        XCTAssertFalse(sameDay.picks.map(\.page).contains(.teaForTwo))
         XCTAssertTrue(sameDay.sections.isEmpty)
         XCTAssertTrue(GallerySelection.search().pages(from: shelf).contains(.bakeryNap))
         shelf[.bakeryNap].needsReview = false
@@ -137,8 +181,7 @@ final class LibraryNavigationTests: XCTestCase {
                 let result = GalleryPresentation(
                     selection, catalog: catalog, today: .hillsideCottages, offersTestAds: true)
                 XCTAssertNil(result.featured)
-                XCTAssertNil(result.daily)
-                XCTAssertFalse(result.bonus)
+                XCTAssertTrue(result.picks.isEmpty)
                 XCTAssertEqual(result.sections.flatMap(\.pages), expected)
                 XCTAssertEqual(result.count, expected.count)
             }
@@ -240,12 +283,6 @@ final class LibraryNavigationTests: XCTestCase {
         XCTAssertEqual(pad.width, 700)
         XCTAssertEqual(pad.columns, 2)
         XCTAssertEqual(pad.dockBottom, 16)
-        let height =
-            CGFloat(834 - 24) - GalleryLayout.headerTop - GalleryLayout.headerHeight
-            - GalleryLayout.dockTop - pad.dockHeight - pad.dockBottom
-        let landscape = pad.picks(availableHeight: height, complete: true)
-        XCTAssertEqual(landscape.railHeight, 250)
-        XCTAssertEqual(height - landscape.contentHeight, GalleryPickSizes.clearance)
     }
 
     func testDockSlotsDuringRotationAndInVeryNarrowWindows() {
@@ -269,66 +306,20 @@ final class LibraryNavigationTests: XCTestCase {
         }
     }
 
-    func testReturningLibrarySpendsSpareHeightOnArtwork() {
-        // Screen width, height and top inset, including the tall phone from the report.
-        for (width, height, top): (CGFloat, CGFloat, CGFloat) in [
-            (375, 812, 44), (390, 844, 47), (393, 852, 59), (414, 896, 48), (430, 932, 59), (440, 956, 62),
-        ] {
-            let layout = GalleryLayout(
-                viewport: CGSize(width: width, height: height - top - 34), tab: .home,
-                accessibility: false, largeType: false, bottomSafeArea: 34)
-            let dockY = height - layout.dockHeight - layout.dockBottom
-            let start = top + GalleryLayout.headerTop + GalleryLayout.headerHeight
-            let available = dockY - GalleryLayout.dockTop - start
-            let picks = layout.picks(availableHeight: available, complete: true)
-            let gap = dockY - start - picks.contentHeight
-            XCTAssertGreaterThanOrEqual(gap, 23, "\(width)")
-            XCTAssertLessThanOrEqual(gap, 36, "\(width)")
-            XCTAssertGreaterThan(picks.resumeWidth, layout.resumeWidth)
-            XCTAssertGreaterThan(picks.railHeight, layout.railHeight)
-            XCTAssertLessThanOrEqual(picks.resumeWidth, layout.width * 0.38)
-            XCTAssertLessThanOrEqual(picks.railHeight, layout.railHeight * 1.18)
-            if width == 414 {
-                XCTAssertEqual(picks.resumeWidth, 145)
-                XCTAssertEqual(picks.railHeight, 264, accuracy: 0.01)
-                XCTAssertEqual(layout.tabWidth, 300 / 3, accuracy: 0.01)
-            }
-        }
-    }
-
-    func testCompactLibraryKeepsCaptionsTogetherAndScrollsToBonus() {
-        for (width, height): (CGFloat, CGFloat) in [(320, 568), (375, 667)] {
-            let layout = GalleryLayout(
-                viewport: CGSize(width: width, height: height - 20), tab: .home,
-                accessibility: false, largeType: false)
-            let available =
-                height - 20 - GalleryLayout.headerTop - GalleryLayout.headerHeight
-                - GalleryLayout.dockTop - layout.dockHeight - layout.dockBottom
-            let picks = layout.picks(availableHeight: available, complete: true)
-            let bonusY = picks.contentHeight - GalleryPickSizes.bonusHeight
-            XCTAssertGreaterThan(bonusY, available)
-            XCTAssertLessThan(bonusY - GalleryPickSizes.bonusTop, available)
-            XCTAssertGreaterThanOrEqual(picks.railHeight, layout.railHeight * 0.8)
-            XCTAssertGreaterThanOrEqual(picks.resumeWidth, layout.resumeWidth * 0.8)
-        }
-    }
-
-    func testPartialShortAndLargeTypeLayoutsKeepTheirNaturalHeights() {
-        for (width, height): (CGFloat, CGFloat) in [(320, 548), (414, 814), (844, 354), (1194, 790), (834, 1150)] {
-            for large in [true, false] {
-                let layout = GalleryLayout(
-                    viewport: CGSize(width: width, height: height), tab: .home,
-                    accessibility: large, largeType: large, bottomSafeArea: 20)
-                let partial = layout.picks(availableHeight: height, complete: false)
-                XCTAssertEqual(partial.resumeWidth, layout.resumeWidth)
-                XCTAssertEqual(partial.railHeight, layout.railHeight)
-                let short = layout.picks(availableHeight: 120, complete: true)
-                XCTAssertEqual(short.contentHeight, partial.contentHeight)
-                let roomy = layout.picks(availableHeight: 1200, complete: true)
-                XCTAssertLessThanOrEqual(roomy.railHeight, 316)
-                XCTAssertLessThanOrEqual(roomy.resumeWidth, 152)
-                if large || height < 420 {
-                    XCTAssertEqual(roomy.contentHeight, partial.contentHeight)
+    func testCarouselShowsTheNextCardAndAdaptsToLargeType() {
+        for width: CGFloat in [320, 375, 390, 430, 610, 744, 820, 1194, 1366] {
+            for height: CGFloat in [275, 548, 734, 1024] {
+                let size = CGSize(width: width, height: height)
+                let phone = GalleryLayout(viewport: size, tab: .home, accessibility: false, largeType: false)
+                let large = GalleryLayout(viewport: size, tab: .home, accessibility: true, largeType: true)
+                XCTAssertGreaterThan(large.cardWidth, phone.cardWidth)
+                for layout in [phone, large] {
+                    XCTAssertGreaterThanOrEqual(layout.cardWidth, 150)
+                    let stride = layout.cardWidth + GalleryLayout.gap
+                    let complete = floor((layout.width + GalleryLayout.gap) / stride)
+                    XCTAssertGreaterThanOrEqual(layout.width - complete * stride, 32)
+                    XCTAssertLessThanOrEqual(layout.railHeight, height < 420 ? 180 : 266)
+                    XCTAssertGreaterThan(4 * layout.cardWidth + 3 * GalleryLayout.gap, layout.width)
                 }
             }
         }
@@ -395,7 +386,7 @@ final class LibraryNavigationTests: XCTestCase {
         }
     }
 
-    func testThemesTileAlsoRemembersDifficultyWhenReturningToSubjects() {
+    func testThemesMenuAlsoRemembersDifficultyWhenReturningToSubjects() {
         var selection = GallerySelection(filter: .hard)
         selection.chooseSubject(.animals)
         XCTAssertEqual(selection.filter, .animals)

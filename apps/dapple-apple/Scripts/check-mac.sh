@@ -54,6 +54,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
+        testCarouselPaywallCancelActivateAndExpire testHomeFeatureDestinations testPremiumPageRequiresSessionAfterColdLaunch \
         testHomeAndVisualStudioRoutes testDraftSaveAndDiscardWaitForInFlightAutosave \
         testJournalAndBookUseOneDrawingWithProtectedNotesAcrossLaunch \
         testTodayHonorsTheLinkedDrawingAndNeverSubstitutesALockedOrMissingPage \
@@ -62,7 +63,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testHighlightedBookPreviewTurnRotateAndColdReturn testPaletteAndPremiumPreviewReturnToFree \
         testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
         testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
-        testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningLibraryFillsSpaceAboveTheDock \
+        testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningHomeKeepsContinueAboveCarousel \
         testSearchSurvivesDrawingAndReturnsToTheOriginalSection testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve \
         testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
