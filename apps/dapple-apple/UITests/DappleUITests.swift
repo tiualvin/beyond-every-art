@@ -1070,6 +1070,55 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("levels").isHittable)
     }
 
+    /// Sample the glass between the icon and the leading edge of the
+    /// unselected Library tab. Ignore text, snapshots of the status bar,
+    /// and changes to the shape of UIKit's selection highlight.
+    private func dockSample(_ tab: CGRect) throws -> [Int] {
+        let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(screen.width) / app.frame.width
+        let patch = CGRect(
+            x: (tab.minX + tab.width * 0.13 - app.frame.minX) * scale,
+            y: (tab.midY - 5 - app.frame.minY) * scale, width: tab.width * 0.09 * scale, height: 10 * scale)
+        let sample = try XCTUnwrap(screen.cropping(to: patch.integral))
+        var pixel = [UInt8](repeating: 0, count: 4)
+        try pixel.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(
+                CGContext(
+                    data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.interpolationQuality = .high
+            context.draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        return pixel.prefix(3).map(Int.init)
+    }
+
+    func testHomeArtworkChangesTheGlassUnderTheDock() throws {
+        app.launch()
+        tap("open-settings")
+        tap("theme-dark")
+        closeSettings()
+        checkDock("Home")
+        record("Dark Home and glass dock")
+        // These settings deliberately replace the frosted fallback with
+        // solid, high-contrast surfaces. Their layout still runs above.
+        if UIAccessibility.isReduceTransparencyEnabled || UIAccessibility.isDarkerSystemColorsEnabled { return }
+        let tab = find("tab-library").frame
+        let first = try dockSample(tab)
+        let scroll = find("gallery-scroll")
+        for _ in 0..<8 {
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.65))
+            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.46))
+            start.press(forDuration: 0.06, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.25)
+            let current = try dockSample(tab)
+            if zip(first, current).contains(where: { abs($0.0 - $0.1) > 3 }) {
+                record("Home content visible through the dock")
+                return
+            }
+        }
+        XCTFail("The material stayed flat as artwork moved behind the dock")
+    }
+
     func testGalleryDockSelectionAndReselection() {
         app.launch()
         checkDock("Home")
