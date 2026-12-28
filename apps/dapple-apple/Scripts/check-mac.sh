@@ -62,7 +62,8 @@ while IFS=$'\t' read -r kind identifier version name; do
         testQuickJournalSaveAndRecoverAColorOnlyDraft \
         testHighlightedBookPreviewTurnRotateAndColdReturn testPaletteAndPremiumPreviewReturnToFree \
         testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
-        testThemesGridCreditsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
+        testThemesGridCollectionsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
+        testSearchDockFollowsKeyboardAndBroadensFlowerResults \
         testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningHomeKeepsContinueAboveCarousel \
         testSearchSurvivesDrawingAndReturnsToTheOriginalSection testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve \
         testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \

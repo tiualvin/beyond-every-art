@@ -140,6 +140,7 @@ struct PageButton<Content: View>: View {
     var prefix = ""
     var placement = ""
     var origin: String? = nil
+    var resultInfo: String? = nil
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -156,7 +157,7 @@ struct PageButton<Content: View>: View {
         .contextMenu { PageActions(shelf: shelf, page: page, origin: origin) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(prefix + action + page.title)
-        .accessibilityValue(state + ". " + page.artistCredit)
+        .accessibilityValue(state + ". " + (resultInfo ?? page.artistCredit))
         .accessibilityHint(page.description + " Hold for page options.")
         .accessibilityIdentifier(
             placement.isEmpty ? (page == .bakeryNap ? "open-bakery" : "open-" + page.id) : placement + page.id)
@@ -226,46 +227,37 @@ struct GalleryCard: View {
     let page: Artwork
     let height: CGFloat
     let discovery: Bool
+    let showPremium: (Artwork) -> Void
     @Environment(\.dappleTheme) private var theme
 
     var body: some View {
-        let status = shelf.catalog[page]
-        ZStack(alignment: discovery ? .bottomTrailing : .topTrailing) {
-            PageButton(shelf: shelf, page: page, origin: discovery ? "Search" : "Library") {
-                VStack(alignment: .leading, spacing: 7) {
-                    if discovery {
-                        GalleryPaper(shelf: shelf, page: page).frame(height: height)
-                    } else {
-                        PageImage(shelf: shelf, page: page, wholePage: true)
-                            .frame(height: height)
-                            .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.primary.opacity(0.08)))
+        if discovery, let access = shelf.catalog.searchAccess(for: page) {
+            let detail = page.groupName + ". " + access.rawValue
+            if shelf.catalog.permits(page) {
+                ZStack(alignment: .bottomTrailing) {
+                    PageButton(shelf: shelf, page: page, origin: "Search", resultInfo: detail) {
+                        tile(access: access)
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
-                        if discovery {
-                            Text(page.artistCredit).font(.caption).foregroundStyle(.secondary)
-                        }
-                        if status.needsReview {
-                            Label("Review save", systemImage: "exclamationmark.circle")
-                                .font(.caption).foregroundStyle(theme.accent)
-                        } else if status.finished {
-                            Label("Finished", systemImage: "checkmark.circle")
-                                .font(.caption).foregroundStyle(theme.accent)
-                        } else if !discovery {
-                            Text(page.groupName).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: discovery ? 44 : nil, alignment: .leading)
-                    .padding(.leading, discovery ? 0 : 2)
-                    .padding(.trailing, discovery ? 44 : 2)
+                    PageOptions(shelf: shelf, page: page, floating: false, origin: "Search")
                 }
-            }
-            if discovery {
-                PageOptions(shelf: shelf, page: page, floating: false, origin: "Search")
             } else {
+                // A locked print has no personal state, context menu or direct editor route.
+                Button {
+                    showPremium(page)
+                } label: {
+                    tile(access: access).contentShape(Rectangle())
+                }
+                .buttonStyle(PressFeedback(pressedScale: 0.985))
+                .accessibilityLabel(page.title)
+                .accessibilityValue(detail)
+                .accessibilityHint("Preview this Premium drawing.")
+                .accessibilityIdentifier("search-premium-" + page.id)
+            }
+        } else if !discovery {
+            ZStack(alignment: .topTrailing) {
+                PageButton(shelf: shelf, page: page, origin: "Library") {
+                    tile(access: nil)
+                }
                 HStack(spacing: 0) {
                     if shelf.selection.savedOnly {
                         Button {
@@ -287,6 +279,46 @@ struct GalleryCard: View {
                 }
                 .padding(2)
             }
+        }
+    }
+
+    private func tile(access: GalleryCatalog.SearchAccess?) -> some View {
+        let permitted = shelf.catalog.permits(page)
+        let status = shelf.catalog[page]
+        return VStack(alignment: .leading, spacing: 7) {
+            if discovery {
+                GalleryPaper(shelf: shelf, page: page).frame(height: height)
+            } else {
+                PageImage(shelf: shelf, page: page, wholePage: true)
+                    .frame(height: height)
+                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Color.primary.opacity(0.08)))
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
+                if let access {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Image(systemName: access.symbol)
+                            .font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                        Text(page.groupName)
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+                if permitted && status.needsReview {
+                    Label("Review save", systemImage: "exclamationmark.circle")
+                        .font(.caption).foregroundStyle(theme.accent)
+                } else if permitted && status.finished {
+                    Label("Finished", systemImage: "checkmark.circle")
+                        .font(.caption).foregroundStyle(theme.accent)
+                } else if !discovery {
+                    Text(page.groupName).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: discovery ? 44 : nil, alignment: .leading)
+            .padding(.leading, discovery ? 0 : 2)
+            .padding(.trailing, discovery && permitted ? 44 : 2)
         }
     }
 }

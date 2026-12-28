@@ -30,8 +30,10 @@ final class LibraryNavigationTests: XCTestCase {
                         XCTAssertTrue(routes.contains(today))
                         let search = GalleryPresentation(
                             .search(), catalog: shelf, today: today, offersTestAds: enabled)
-                        XCTAssertEqual(search.sections.flatMap(\.pages), shelf.available)
-                        XCTAssertEqual(search.count, shelf.available.count)
+                        let results = search.sections.flatMap(\.pages)
+                        XCTAssertEqual(results.filter(shelf.permits), shelf.available)
+                        XCTAssertEqual(results.filter { !shelf.permits($0) }, [.starGarden, .aboveTheClouds])
+                        XCTAssertEqual(search.count, shelf.available.count + 2)
                         XCTAssertNil(search.featured)
                         XCTAssertTrue(search.picks.isEmpty)
                         for pick in home.picks {
@@ -82,9 +84,12 @@ final class LibraryNavigationTests: XCTestCase {
         saved.select(.library)
         for premium in [false, true, false, true] {
             catalog.access.premium = premium
-            for selection in [projects, saved, .search()] {
+            for selection in [projects, saved] {
                 XCTAssertEqual(selection.pages(from: catalog).contains(page), premium)
             }
+            XCTAssertTrue(GallerySelection.search().pages(from: catalog).contains(page))
+            XCTAssertEqual(catalog.searchAccess(for: page), premium ? .premium : .locked)
+            XCTAssertEqual(catalog.permits(page), premium)
             XCTAssertEqual(catalog.feature, premium ? page : nil)
             XCTAssertEqual(catalog.journalDrawing(for: nil, daily: page), premium ? page : nil)
             XCTAssertEqual(catalog[page].history, 1)
@@ -110,7 +115,9 @@ final class LibraryNavigationTests: XCTestCase {
         selection.toggleLevels()
         let levels = GalleryPresentation(
             selection, catalog: catalog, today: .lunaMoth, offersTestAds: true)
-        XCTAssertEqual(levels.sections.flatMap(\.pages).count, 13)
+        let matches = levels.sections.flatMap(\.pages)
+        XCTAssertEqual(matches.filter(catalog.permits).count, 13)
+        XCTAssertEqual(matches.count, 15)
         XCTAssertNil(levels.featured)
         XCTAssertTrue(levels.picks.isEmpty)
         XCTAssertTrue(selection.searching)
@@ -176,14 +183,17 @@ final class LibraryNavigationTests: XCTestCase {
                 selection.filter = filter
             }
             let expected = GallerySelection(filter: filter).pages(from: catalog)
+            let locked = Artwork.all.filter { $0.access == .premium && filter.includes($0, status: catalog[$0]) }
             for query in ["", "   ", "beyond every art"] {
                 selection.query = query
                 let result = GalleryPresentation(
                     selection, catalog: catalog, today: .hillsideCottages, offersTestAds: true)
                 XCTAssertNil(result.featured)
                 XCTAssertTrue(result.picks.isEmpty)
-                XCTAssertEqual(result.sections.flatMap(\.pages), expected)
-                XCTAssertEqual(result.count, expected.count)
+                let pages = result.sections.flatMap(\.pages)
+                XCTAssertEqual(pages.filter(catalog.permits), expected)
+                XCTAssertEqual(Set(pages.filter { !catalog.permits($0) }), Set(locked))
+                XCTAssertEqual(result.count, expected.count + locked.count)
             }
         }
         XCTAssertEqual(GallerySelection(query: "BEYOND every art").pages(from: catalog), Artwork.free)
@@ -217,7 +227,7 @@ final class LibraryNavigationTests: XCTestCase {
             XCTAssertEqual(search.filter, .animals)
             XCTAssertEqual(search.query, "cat")
             search.resetSearch()
-            XCTAssertEqual(search.pages(from: catalog), Artwork.free)
+            XCTAssertEqual(search.pages(from: catalog).filter(catalog.permits), Artwork.free)
             XCTAssertTrue(search.searching)
             XCTAssertEqual(parent, original)
             if tab == .library {

@@ -114,13 +114,14 @@ struct HomePick: Identifiable, Equatable {
     }
 }
 
-/// Only the landing page has picks. Search includes every accessible result,
-/// even when the query is empty and the same page is featured on Home.
+/// Only the landing page has picks. Search includes accessible results and
+/// locked Premium prints, even when the same page is featured on Home.
 struct GalleryPresentation {
     let featured: Artwork?
     let picks: [HomePick]
     let sections: [GallerySection]
     let count: Int
+    let broaderCount: Int?
 
     init(
         _ selection: GallerySelection, catalog: GalleryCatalog, today: Artwork, offersTestAds: Bool
@@ -128,6 +129,14 @@ struct GalleryPresentation {
         let landing = selection.isHome
         let pages = landing ? [] : selection.pages(from: catalog)
         count = pages.count
+        if selection.searching, selection.hasQuery, selection.filter != selection.choices.first {
+            var all = selection
+            all.showAllMatches()
+            let total = all.pages(from: catalog).count
+            broaderCount = total > pages.count ? total : nil
+        } else {
+            broaderCount = nil
+        }
         sections = selection.sections(pages)
         let cover = landing ? catalog.feature : nil
         featured = cover

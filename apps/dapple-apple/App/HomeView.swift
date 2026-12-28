@@ -4,11 +4,10 @@ struct LibraryPicks: View {
     let shelf: Bookshelf
     let display: GalleryPresentation
     let layout: GalleryLayout
-    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dappleTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(GalleryRouter.self) private var routes
-    @State private var preview: Artwork?
-    @State private var pending: Artwork?
+    @Binding var preview: Artwork?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -47,39 +46,6 @@ struct LibraryPicks: View {
             }
         }
         .padding(.top, display.featured == nil ? 6 : 16)
-        .sheet(item: $preview, onDismiss: openSelection) { page in
-            NavigationStack {
-                ScrollView {
-                    VStack(spacing: 18) {
-                        GalleryPaper(shelf: shelf, page: page)
-                            .frame(width: 184, height: 224)
-                            .shadow(color: .black.opacity(0.15), radius: 10, y: 6)
-                        Text(page.title).font(.system(.title2, design: .serif, weight: .bold))
-                            .accessibilityAddTraits(.isHeader)
-                        PremiumInvitation(shelf: shelf, fromDrawing: true) {
-                            pending = page
-                            preview = nil
-                        }
-                    }
-                    .frame(maxWidth: 500).padding(18).frame(maxWidth: .infinity)
-                }
-                .accessibilityIdentifier("premium-scroll")
-                .background(theme.background)
-                .navigationTitle("Premium drawing")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { preview = nil }.accessibilityIdentifier("close-premium")
-                    }
-                }
-            }
-        }
-    }
-
-    private func openSelection() {
-        guard let page = pending else { return }
-        pending = nil
-        shelf.open(page)
     }
 
     private var header: some View {
@@ -114,6 +80,52 @@ struct LibraryPicks: View {
             .accessibilityLabel("Browse themes")
             .accessibilityIdentifier("browse-themes")
         }
+    }
+}
+
+/// Share the same authorization flow between a carousel tap and a locked
+/// search result. Dismiss the sheet before opening the editor.
+struct PremiumDrawingSheet: ViewModifier {
+    let shelf: Bookshelf
+    let origin: String
+    @Binding var preview: Artwork?
+    @State private var pending: Artwork?
+    @Environment(\.dappleTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content.sheet(item: $preview, onDismiss: openSelection) { page in
+            NavigationStack {
+                ScrollView {
+                    VStack(spacing: 18) {
+                        GalleryPaper(shelf: shelf, page: page)
+                            .frame(width: 184, height: 224)
+                            .shadow(color: .black.opacity(0.15), radius: 10, y: 6)
+                        Text(page.title).font(.system(.title2, design: .serif, weight: .bold))
+                            .accessibilityAddTraits(.isHeader)
+                        PremiumInvitation(shelf: shelf, fromDrawing: true) {
+                            pending = page
+                            preview = nil
+                        }
+                    }
+                    .frame(maxWidth: 500).padding(18).frame(maxWidth: .infinity)
+                }
+                .accessibilityIdentifier("premium-scroll")
+                .background(theme.background)
+                .navigationTitle("Premium drawing")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { preview = nil }.accessibilityIdentifier("close-premium")
+                    }
+                }
+            }
+        }
+    }
+
+    private func openSelection() {
+        guard let page = pending else { return }
+        pending = nil
+        shelf.open(page, from: origin)
     }
 }
 

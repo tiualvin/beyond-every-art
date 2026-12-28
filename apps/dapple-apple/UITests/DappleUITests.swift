@@ -770,7 +770,7 @@ final class DappleUITests: XCTestCase {
         record("Library projects after returning from the editor")
     }
 
-    func testThemesGridCreditsAndLastPageClearTheDock() {
+    func testThemesGridCollectionsAndLastPageClearTheDock() {
         app.launch()
         tap("browse-themes")
         menu("theme-filter-animals", label: "Animals")
@@ -780,24 +780,77 @@ final class DappleUITests: XCTestCase {
         let second = find("open-bread-day")
         XCTAssertLessThan(first.frame.maxX, second.frame.minX)
         XCTAssertEqual(first.frame.minY, second.frame.minY, accuracy: 2)
-        XCTAssertTrue((first.value as? String)?.contains("Beyond Every Art") == true)
+        XCTAssertTrue((first.value as? String)?.contains("Little Companions") == true)
+        XCTAssertTrue((first.value as? String)?.contains("Free") == true)
+        XCTAssertFalse((first.value as? String)?.contains("Beyond Every Art") == true)
         record("Animals after opening Themes")
         XCTAssertFalse(item("open-search").exists)
         XCTAssertTrue(find("filter-animals").isSelected)
         tap("filter-all")
         let list = find("gallery-scroll")
-        let last = item("options-coastal-walk")
+        let last = item("search-premium-above-the-clouds")
+        let dock = find("search-drawings")
+        let start = dock.frame
         // Even the daily page belongs to the complete Search catalogue.
         for _ in 0..<10 {
             list.swipeUp()
             if last.exists && last.isHittable && last.frame.maxY <= list.frame.maxY { break }
         }
         XCTAssertTrue(last.isHittable)
-        XCTAssertLessThanOrEqual(last.frame.maxY, list.frame.maxY)
+        XCTAssertLessThanOrEqual(last.frame.maxY, dock.frame.minY)
+        XCTAssertEqual(start.midY, dock.frame.midY, accuracy: 1)
         record("End of Search")
         tap("close-search")
         checkDock("Home")
         XCTAssertFalse(item("filter-all").exists)
+    }
+
+    func testSearchDockFollowsKeyboardAndBroadensFlowerResults() {
+        app.launch()
+        openSearch()
+        tap("filter-animals")
+        let field = find("search-drawings")
+        let list = find("gallery-scroll")
+        let resting = field.frame
+        XCTAssertLessThanOrEqual(list.frame.maxY, resting.minY + 1)
+        XCTAssertLessThan(app.frame.maxY - resting.maxY, 64)
+        field.tap()
+        field.typeText("flower")
+        XCTAssertTrue(find("filter-animals").isSelected)
+        XCTAssertTrue(find("open-bakery").exists)
+        XCTAssertTrue(find("open-pond-pals").exists)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists && keyboard.frame.width >= app.frame.width * 0.9 {
+            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1)
+            XCTAssertLessThan(field.frame.midY, resting.midY)
+        }
+        XCTAssertLessThanOrEqual(list.frame.maxY, field.frame.minY + 1)
+        record("Flowers in animal scenes above the keyboard")
+        tap("search-all-matches")
+        XCTAssertTrue(find("filter-all").isSelected)
+        XCTAssertEqual(field.value as? String, "flower")
+        XCTAssertTrue(find("open-flower-shop").exists)
+        revealGallery("open-garden-anemones")
+        XCTAssertEqual(field.frame.midY, resting.midY, accuracy: 1)
+        record("All flower results with docked query")
+        tap("clear-search")
+        field.tap()
+        field.typeText("mandala\n")
+        let locked = find("search-premium-star-garden")
+        XCTAssertTrue((locked.value as? String)?.contains("locked") == true)
+        XCTAssertFalse(item("options-star-garden").exists)
+        XCTAssertFalse(item("open-star-garden").exists)
+        locked.tap()
+        find("close-premium").tap()
+        XCTAssertEqual(field.value as? String, "mandala")
+        XCTAssertFalse(item("paper").exists)
+        locked.tap()
+        reveal("start-drawing-trial", in: "premium-scroll")
+        tap("start-drawing-trial")
+        XCTAssertEqual(find("close-editor").label, "Back to Search")
+        tap("close-editor")
+        XCTAssertTrue(find("open-star-garden").isHittable)
+        XCTAssertEqual(field.value as? String, "mandala")
     }
 
     func testSearchSurvivesDrawingAndReturnsToTheOriginalSection() {

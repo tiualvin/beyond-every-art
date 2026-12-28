@@ -420,6 +420,9 @@ final class BookshelfTests: XCTestCase {
 
         @MainActor
         func testGalleryDockHasDistinctMonochromeSymbolsForBothStates() throws {
+            for access: GalleryCatalog.SearchAccess in [.free, .unlocked, .premium, .locked] {
+                XCTAssertNotNil(UIImage(systemName: access.symbol))
+            }
             var symbols = Set<String>()
             for tab in GalleryTab.allCases {
                 for selected in [false, true] {
