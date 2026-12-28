@@ -10,7 +10,6 @@ struct MyBookshelfView: View {
     @State private var finishPicker = false
     @State private var exhibition: ExhibitionDraft?
     @State private var viewing: PrintPresentation?
-    @State private var paintAfterViewing: Artwork?
     @State private var deleting: Exhibition?
 
     private var archive: CreativeShelf { shelf.collection.value }
@@ -18,11 +17,8 @@ struct MyBookshelfView: View {
         shelf.catalog.available.filter { shelf.catalog[$0].finished }
             .sorted { shelf.catalog[$0].updatedAt > shelf.catalog[$1].updatedAt }
     }
-    private var collections: [GallerySection] {
-        var selection = GallerySelection()
-        selection.selectProjects()
-        selection.filter = .collections
-        return selection.sections(selection.pages(from: shelf.catalog))
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 240 : 134), spacing: 14, alignment: .top)]
     }
 
     var body: some View {
@@ -32,9 +28,9 @@ struct MyBookshelfView: View {
                 if shelf.collection.loaded {
                     if archive.books.isEmpty { firstBook } else { books }
                 }
+                groups
                 finishedPages
                 if !archive.exhibitions.isEmpty { exhibitions }
-                if !collections.isEmpty { groups }
             }
             .frame(maxWidth: 940).padding(18).frame(maxWidth: .infinity)
         }
@@ -47,10 +43,10 @@ struct MyBookshelfView: View {
                 } label: {
                     Image(systemName: "paintpalette")
                 }
-                .accessibilityLabel("Shelf appearance")
+                .accessibilityLabel("Book spines")
                 .disabled(!shelf.collection.loaded)
                 .popover(isPresented: $finishPicker) {
-                    ShelfStyles(shelf: shelf).presentationDetents([.medium, .large])
+                    SpineStyles(shelf: shelf).presentationDetents([.medium, .large])
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -68,12 +64,7 @@ struct MyBookshelfView: View {
         .fullScreenCover(item: $exhibition) { draft in
             ExhibitionDesigner(shelf: shelf, original: draft.original, initial: draft.initial)
         }
-        .fullScreenCover(item: $viewing, onDismiss: returnFromPreview) { presentation in
-            PrintViewer(shelf: shelf, presentation: presentation) { page in
-                paintAfterViewing = page
-                viewing = nil
-            }
-        }
+        .modifier(ReaderCover(shelf: shelf, origin: "My Bookshelf", viewing: $viewing))
         .confirmationDialog(
             "Delete exhibition? All drawings stay saved.",
             isPresented: Binding(
@@ -86,69 +77,47 @@ struct MyBookshelfView: View {
         }
     }
 
-    private func returnFromPreview() {
-        if let page = paintAfterViewing {
-            paintAfterViewing = nil
-            shelf.open(page, from: "My Bookshelf")
-        }
-    }
-
     private var firstBook: some View {
-        VStack(spacing: 18) {
-            BookLedge(finish: archive.finish) {
-                HStack(spacing: 2) {
-                    GalleryPaper(shelf: shelf, page: .gardenAnemones, radius: 4)
-                    GalleryPaper(shelf: shelf, page: .bakeryNap, radius: 4)
-                }
-                .frame(maxWidth: 280).frame(height: 180)
-                .shadow(color: .black.opacity(0.14), radius: 6, y: 4)
-            }
-            .frame(maxWidth: 460)
-            Text("Your first coloring book")
-                .font(.system(.title2, design: .serif, weight: .bold))
-            Text("Gather pages you love, give them a cover and highlight your book in Studio.")
-                .font(.body).foregroundStyle(.secondary)
-            StudioAction(title: "Create a book", symbol: "plus", primary: true) { creating = true }
-                .frame(maxWidth: 280)
-                .accessibilityIdentifier("first-book")
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
+        StudioAction(title: "Create a book", symbol: "plus", primary: true) { creating = true }
+            .frame(maxWidth: 360).frame(maxWidth: .infinity)
+            .accessibilityIdentifier("first-book")
     }
 
     private var books: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("My books").studioHeading()
-            Text("Highlight up to three with a star to show them in Studio.")
+            Text("Star up to four books to show them in Studio.")
                 .font(.subheadline).foregroundStyle(.secondary)
-            LazyVGrid(
-                columns: [
-                    GridItem(
-                        .adaptive(minimum: type.isAccessibilitySize ? 240 : 138),
-                        spacing: 18, alignment: .top)
-                ], spacing: 22
-            ) {
+            LazyVGrid(columns: columns, spacing: 22) {
                 ForEach(archive.books) { book in
-                    VStack(spacing: 8) {
-                        NavigationLink {
-                            OpenVolume(shelf: shelf, id: book.id)
-                                .jacketTransition(book.id, in: jackets, reduced: reduced)
+                    VStack(spacing: 4) {
+                        Button {
+                            viewing = .book(book)
                         } label: {
-                            BookLedge(finish: archive.finish) {
-                                BookJacket(shelf: shelf, book: book)
-                                    .frame(maxWidth: 200)
-                                    .jacketSource(book.id, in: jackets, reduced: reduced)
-                            }
-                            .contentShape(Rectangle())
+                            VolumeCover(shelf: shelf, volume: .personal(book))
+                                .jacketSource(book.id, in: jackets, reduced: reduced)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(PressFeedback())
-                        .accessibilityLabel("Open " + book.title)
+                        .accessibilityLabel("Read " + book.title)
                         .accessibilityIdentifier("book-" + book.id.uuidString)
                         .contextMenu { arrange(book) }
                         .accessibilityActions { arrange(book) }
-                        HStack(spacing: 4) {
-                            Text(book.title).font(.subheadline.weight(.medium)).lineLimit(3)
-                            Spacer(minLength: 0)
+                        HStack(spacing: 0) {
+                            NavigationLink {
+                                OpenVolume(shelf: shelf, id: book.id)
+                                    .jacketTransition(book.id, in: jackets, reduced: reduced)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text(book.title).font(.subheadline.weight(.medium)).lineLimit(3)
+                                    Image(systemName: "pencil").font(.footnote).foregroundStyle(.secondary)
+                                }
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Manage " + book.title)
+                            .accessibilityIdentifier("manage-book-" + book.id.uuidString)
                             HighlightButton(shelf: shelf, book: book)
                         }
                     }
@@ -249,27 +218,20 @@ struct MyBookshelfView: View {
     }
 
     private var groups: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             Text("Collections").studioHeading()
-            ForEach(collections) { group in
-                Button {
-                    viewing = .collection(title: group.id, pages: group.pages.map(\.id))
-                } label: {
-                    HStack(spacing: 14) {
-                        HStack(spacing: -12) {
-                            ForEach(group.pages.prefix(3)) { page in
-                                GalleryPaper(shelf: shelf, page: page, radius: 5, inset: 2)
-                                    .frame(width: 50, height: 68)
-                                    .shadow(color: .black.opacity(0.12), radius: 4, x: -2)
-                            }
-                        }
-                        Text(group.id).font(.system(.headline, design: .serif))
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+            LazyVGrid(columns: columns, spacing: 22) {
+                ForEach(shelf.catalog.collections) { group in
+                    let volume = ShelfVolume.collection(group)
+                    Button {
+                        viewing = volume.presentation
+                    } label: {
+                        VolumeLabel(shelf: shelf, volume: volume)
                     }
-                    .multilineTextAlignment(.leading).contentShape(Rectangle())
+                    .buttonStyle(PressFeedback(pressedScale: 0.985))
+                    .accessibilityLabel("Read " + group.id)
+                    .accessibilityIdentifier("collection-" + group.id)
                 }
-                .buttonStyle(PressFeedback())
             }
         }
     }
@@ -283,7 +245,7 @@ struct HighlightButton: View {
         let ids = shelf.collection.value.highlights
         let enabled = ids.contains(book.id)
         Button {
-            if !enabled && ids.count == 3 {
+            if !enabled && ids.count >= CreativeShelf.highlightLimit {
                 replacing = true
             } else {
                 let id = book.id
@@ -310,7 +272,7 @@ struct HighlightButton: View {
     }
 }
 
-private struct ShelfStyles: View {
+private struct SpineStyles: View {
     let shelf: Bookshelf
     @State private var finish = CreativeShelf.Finish.natural
     @Environment(\.dismiss) private var dismiss
@@ -319,10 +281,10 @@ private struct ShelfStyles: View {
         let extra = finish != .natural && finish != shelf.collection.value.finish && !shelf.access.premium
         ScrollView {
             VStack(spacing: 22) {
-                Text("Shelf appearance").studioHeading()
-                BookLedge(finish: finish) {
-                    GalleryPaper(shelf: shelf, page: .gardenAnemones, radius: 4)
-                        .frame(width: 78, height: 105)
+                Text("Book spines").studioHeading()
+                if let group = shelf.catalog.collections.first {
+                    VolumeCover(shelf: shelf, volume: .collection(group), finish: finish)
+                        .frame(width: 132)
                 }
                 Picker("Finish", selection: $finish) {
                     ForEach(CreativeShelf.Finish.allCases, id: \.self) { Text($0.rawValue).tag($0) }

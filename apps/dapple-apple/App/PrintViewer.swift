@@ -46,6 +46,41 @@ enum PrintPresentation: Identifiable {
     }
 }
 
+extension ShelfVolume {
+    var presentation: PrintPresentation {
+        switch self {
+        case .personal(let book): return .book(book)
+        case .collection(let group): return .collection(title: group.id, pages: group.pages.map(\.id))
+        }
+    }
+}
+
+/// Wait for the presented book to close before handing its selected page
+/// to the editor. This also preserves the correct back destination.
+struct ReaderCover: ViewModifier {
+    let shelf: Bookshelf
+    let origin: String
+    @Binding var viewing: PrintPresentation?
+    @State private var pending: Artwork?
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(
+            item: $viewing,
+            onDismiss: {
+                if let page = pending {
+                    pending = nil
+                    shelf.open(page, from: origin)
+                }
+            }
+        ) { item in
+            PrintViewer(shelf: shelf, presentation: item) { page in
+                pending = page
+                viewing = nil
+            }
+        }
+    }
+}
+
 struct PrintViewer: View {
     let shelf: Bookshelf
     let presentation: PrintPresentation

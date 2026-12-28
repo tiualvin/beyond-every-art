@@ -11,7 +11,7 @@ struct CreativeAccess: Equatable, Sendable {
         case books = "More books", covers = "Custom covers", exhibition = "Exhibition design"
         case palettes = "More palettes", extraction = "Color extraction", harmony = "Color harmonies", export =
             "Book and exhibition export"
-        case journal = "Journal styles", recap = "Illustrated recaps", shelving = "Shelf finishes"
+        case journal = "Journal styles", recap = "Illustrated recaps", shelving = "Spine finishes"
     }
     func require(_ extra: Extra) throws {
         if !premium { throw extra }
@@ -95,6 +95,7 @@ struct CreativeShelf: Codable, Sendable, Equatable {
         case natural = "Natural", walnut = "Walnut", ash = "Silver ash"
     }
 
+    static let highlightLimit = 4
     private(set) var books: [ArtBook] = []
     private(set) var highlights: [UUID] = []
     private(set) var finish: Finish = .natural
@@ -103,11 +104,18 @@ struct CreativeShelf: Codable, Sendable, Equatable {
     private(set) var activity: [CreativeDay] = []
     var featured: [ArtBook] { highlights.compactMap { id in books.first { $0.id == id } } }
 
+    // Never feature an unstarred personal book or populate the user's
+    // archive with sample data. Each remaining slot opens a real collection.
+    func studioBooks(in catalog: GalleryCatalog) -> [ShelfVolume] {
+        let choices = featured.map(ShelfVolume.personal) + catalog.collections.map(ShelfVolume.collection)
+        return Array(choices.prefix(Self.highlightLimit))
+    }
+
     mutating func highlight(_ id: UUID, enabled: Bool) throws {
         guard books.contains(where: { $0.id == id }) else { throw CreativeError.changed }
         if enabled {
             guard !highlights.contains(id) else { return }
-            guard highlights.count < 3 else { throw CreativeError.highlightLimit }
+            guard highlights.count < Self.highlightLimit else { throw CreativeError.highlightLimit }
             highlights.append(id)
         } else {
             highlights.removeAll { $0 == id }
@@ -190,6 +198,41 @@ struct CreativeShelf: Codable, Sendable, Equatable {
     private static func validatePages(_ pages: [String], title: String) throws {
         guard title.hasContent, !pages.isEmpty, Set(pages).count == pages.count, pages.allSatisfy(\.hasContent)
         else { throw CreativeError.invalid }
+    }
+}
+
+enum ShelfVolume: Identifiable, Equatable {
+    case personal(ArtBook)
+    case collection(GallerySection)
+
+    var id: String {
+        switch self {
+        case .personal(let book): return book.id.uuidString
+        case .collection(let group): return group.id
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .personal(let book): return book.title
+        case .collection(let group): return group.id
+        }
+    }
+}
+
+extension GalleryCatalog {
+    /// Lead with four illustrated titles. Group only drawings the reader
+    /// can open, in catalogue order, without changing their saved state.
+    var collections: [GallerySection] {
+        let covers: [Artwork] = [.bakeryNap, .flowerShop, .breadDay, .moonlitStory]
+        let pages = available
+        var seen = Set<String>()
+        return (covers + pages).compactMap { cover in
+            let title = cover.groupName
+            guard seen.insert(title).inserted else { return nil }
+            let members = pages.filter { $0.groupName == title }
+            return members.isEmpty ? nil : GallerySection(id: title, pages: members)
+        }
     }
 }
 

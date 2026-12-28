@@ -73,7 +73,15 @@ final class CreativeSpaceTests: XCTestCase {
         for book in books.suffix(2) { try shelf.save(book, replacing: nil, access: plus) }
         for i in [2, 0, 3] { try shelf.highlight(books[i].id, enabled: true) }
         XCTAssertEqual(shelf.featured, [books[2], books[0], books[3]])
-        XCTAssertThrowsError(try shelf.highlight(books[1].id, enabled: true))
+        try shelf.highlight(books[1].id, enabled: true)
+        XCTAssertEqual(shelf.featured, [books[2], books[0], books[3], books[1]])
+        let fifth = volume("Another book")
+        try shelf.save(fifth, replacing: nil, access: plus)
+        XCTAssertThrowsError(try shelf.highlight(fifth.id, enabled: true)) { error in
+            XCTAssertEqual(error as? CreativeError, .highlightLimit)
+        }
+        try shelf.remove(fifth)
+        try shelf.highlight(books[1].id, enabled: false)
         try shelf.highlight(books[2].id, enabled: true)
         try shelf.replaceHighlight(books[0].id, with: books[1].id)
         XCTAssertEqual(shelf.featured, [books[2], books[1], books[3]])
@@ -384,44 +392,74 @@ final class CreativeSpaceTests: XCTestCase {
         XCTAssertEqual(Set(snapshot.value.books.map(\.id)), Set(values.map(\.id)))
     }
 
+    func testFourCoversAreRealCollectionsOrExplicitHighlights() throws {
+        var catalog = GalleryCatalog()
+        var shelf = CreativeShelf()
+        let titles = ["Little Companions", "In Bloom", "Small Rituals", "After Hours"]
+        let defaults = shelf.studioBooks(in: catalog)
+        XCTAssertEqual(defaults.map(\.title), titles)
+        XCTAssertEqual(defaults.count, 4)
+        XCTAssertTrue(shelf.books.isEmpty)
+        XCTAssertEqual(
+            catalog.collections.prefix(4).compactMap { $0.pages.first },
+            [.bakeryNap, .flowerShop, .breadDay, .moonlitStory])
+        for level in [false, true, false] {
+            catalog.access.premium = level
+            let pages = catalog.collections.flatMap(\.pages)
+            XCTAssertEqual(Set(pages), Set(catalog.available))
+            XCTAssertEqual(pages.count, Set(pages).count)
+            XCTAssertEqual(pages.contains(.starGarden), level)
+            XCTAssertFalse(pages.contains(.moonriseCove))
+            XCTAssertEqual(shelf.studioBooks(in: catalog).map(\.title), titles)
+        }
+        catalog.unlocked.insert(.moonriseCove)
+        XCTAssertTrue(catalog.collections.flatMap(\.pages).contains(.moonriseCove))
+        let books = (0..<4).map { volume("Private \($0)") }
+        for book in books { try shelf.save(book, replacing: nil, access: plus) }
+        XCTAssertEqual(shelf.studioBooks(in: catalog).map(\.title), titles)
+        for i in books.indices {
+            try shelf.highlight(books[i].id, enabled: true)
+            let grid = shelf.studioBooks(in: catalog)
+            XCTAssertEqual(grid.count, 4)
+            XCTAssertEqual(grid.map(\.title), books.prefix(i + 1).map(\.title) + titles.prefix(3 - i))
+        }
+        let restored = try JSONDecoder().decode(CreativeShelf.self, from: JSONEncoder().encode(shelf))
+        XCTAssertEqual(restored.studioBooks(in: catalog), books.map(ShelfVolume.personal))
+        try shelf.remove(books[0])
+        XCTAssertEqual(shelf.studioBooks(in: catalog).last?.title, titles[0])
+    }
+
     func testStudioPreviewSizingOnSmallPhonesSplitViewAndFullPads() {
         for (w, h): (CGFloat, CGFloat) in [
             (320, 410), (375, 620), (390, 630), (430, 727), (760, 244),
             (507, 670), (834, 990), (1194, 662), (1366, 850),
         ] {
-            for count in 1...3 {
-                for accessibility in [false, true] {
-                    let metrics = StudioLayout(
-                        viewport: CGSize(width: w, height: h), count: count,
-                        accessibility: accessibility)
-                    let row = CGFloat(count) * metrics.bookWidth + CGFloat(count - 1) * metrics.bookSpacing + 20
-                    XCTAssertLessThanOrEqual(row, metrics.ledgeWidth + 0.001)
-                    XCTAssertLessThanOrEqual(metrics.ledgeWidth + 8, metrics.contentWidth)
-                    XCTAssertLessThanOrEqual(metrics.contentWidth, w - 32)
-                    XCTAssertLessThanOrEqual(metrics.contentWidth, metrics.sideBySide ? 1000 : 800)
-                    XCTAssertGreaterThanOrEqual(metrics.bookWidth, 76)
-                    XCTAssertGreaterThanOrEqual(metrics.drawingWidth, 90)
-                    if w >= 834 && h >= 650 && !accessibility {
-                        XCTAssertTrue(metrics.roomy)
-                        let subjects = metrics.drawingWidth / 0.76 + metrics.bookWidth / 0.72
-                        XCTAssertLessThanOrEqual(subjects + (metrics.sideBySide ? 174 : 290), h + 0.001)
-                    }
-                }
+            for accessibility in [false, true] {
+                let metrics = StudioLayout(viewport: CGSize(width: w, height: h), accessibility: accessibility)
+                XCTAssertEqual(metrics.bookColumns, metrics.contentWidth >= 700 && !accessibility ? 4 : 2)
+                XCTAssertEqual(4 % metrics.bookColumns, 0)
+                let count = CGFloat(metrics.bookColumns)
+                let cover = (metrics.contentWidth - metrics.bookSpacing * (count - 1)) / count
+                XCTAssertGreaterThanOrEqual(cover, 138)
+                XCTAssertLessThan(cover, cover / StudioLayout.coverRatio)
+                XCTAssertLessThanOrEqual(metrics.contentWidth, w - 32)
+                XCTAssertGreaterThanOrEqual(metrics.drawingWidth, 90)
             }
         }
     }
+
     func testStudioUsesTheLandscapePaperBudgetAndReflowsForSplitView() {
         let landscape = CGSize(width: 1194, height: 664)
-        let wide = StudioLayout(viewport: landscape, count: 3, accessibility: false)
+        let wide = StudioLayout(viewport: landscape, accessibility: false)
         XCTAssertTrue(wide.sideBySide)
         XCTAssertEqual(wide.drawingWidth, 175)
-        XCTAssertEqual(wide.bookWidth, 187)
-        XCTAssertEqual(wide.bookSpacing, 28)
+        XCTAssertEqual(wide.bookColumns, 4)
+        XCTAssertEqual(wide.bookSpacing, 18)
         XCTAssertEqual(wide.todayWidth, 850)
         XCTAssertEqual(wide.todaySpacing, 64)
         for (width, height) in [(900, 899), (1024, 598), (1194, 664), (1366, 854)] {
             let size = CGSize(width: width, height: height)
-            let layout = StudioLayout(viewport: size, count: 3, accessibility: false)
+            let layout = StudioLayout(viewport: size, accessibility: false)
             XCTAssertTrue(layout.sideBySide)
             let reflectionWidth =
                 layout.todayWidth - 2 * layout.todaySpacing
@@ -429,12 +467,12 @@ final class CreativeSpaceTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(reflectionWidth, 238)
             XCTAssertGreaterThanOrEqual(layout.contentWidth - layout.todayWidth, 72)
             XCTAssertGreaterThan(layout.drawingWidth, 142)
-            XCTAssertGreaterThan(layout.bookWidth, 135)
-            XCTAssertFalse(StudioLayout(viewport: size, count: 3, accessibility: true).sideBySide)
+            XCTAssertEqual(layout.bookColumns, 4)
+            XCTAssertFalse(StudioLayout(viewport: size, accessibility: true).sideBySide)
         }
         for (width, height) in [(390, 610), (507, 660), (834, 974), (932, 265)] {
             let size = CGSize(width: width, height: height)
-            XCTAssertFalse(StudioLayout(viewport: size, count: 2, accessibility: false).sideBySide)
+            XCTAssertFalse(StudioLayout(viewport: size, accessibility: false).sideBySide)
         }
     }
 

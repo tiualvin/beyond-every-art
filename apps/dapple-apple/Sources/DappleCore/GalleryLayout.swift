@@ -147,52 +147,35 @@ struct GalleryPresentation {
     }
 }
 
-/// Budget the two visual subjects together. When type grows or a viewport
-/// becomes short, the landing page scrolls instead of clipping its controls.
+/// Keep the journal and the cover grid on the same margins. Four covers fit
+/// across a tablet, while smaller windows break them into two even rows.
 struct StudioLayout {
     let contentWidth: CGFloat
-    let bookWidth: CGFloat
     let drawingWidth: CGFloat
     let roomy: Bool
     let sideBySide: Bool
-    let ledgeWidth: CGFloat
+    let bookColumns: Int
     let bookSpacing: CGFloat
+    static let coverRatio: CGFloat = 0.75
 
-    // Spend landscape width on the print, reflection and actions. Limit
-    // separation on a large iPad and yield space to text in narrower windows.
     var todayWidth: CGFloat { max(0, min(850, contentWidth - 72)) }
     static let actionWidth: CGFloat = 218
     var todaySpacing: CGFloat {
         min(64, max(24, floor((todayWidth - drawingWidth - Self.actionWidth - 320) / 2)))
     }
 
-    init(viewport: CGSize, count: Int, accessibility: Bool) {
-        // Use the actual space remaining below the header and above the dock,
-        // including during Split View. Short landscape phones keep a vertical flow.
+    init(viewport: CGSize, accessibility: Bool) {
         sideBySide =
             !accessibility && viewport.width >= 900 && viewport.height >= 500
             && viewport.width > viewport.height
         contentWidth = max(0, min(sideBySide ? 1000 : 800, viewport.width - (sideBySide ? 80 : 32)))
         roomy = contentWidth >= 590 && !accessibility
-        bookSpacing = sideBySide ? 28 : 14
-        let count = CGFloat(max(1, min(3, count)))
+        bookColumns = contentWidth >= 700 && !accessibility ? 4 : 2
+        bookSpacing = bookColumns == 4 ? 18 : 12
         if sideBySide {
-            // The actions share a row with the print. Reserve only the outer
-            // insets, caption, heading and ledge, then split the rest between
-            // the two paper aspect ratios. Longer content can still scroll.
-            let paperHeight = viewport.height - 174
-            drawingWidth = min(244, max(150, floor(paperHeight * 0.47 * 0.76)))
-            ledgeWidth = min(888, contentWidth - 8)
-            let byColumn = (ledgeWidth - 20 - (count - 1) * bookSpacing) / count
-            let byHeight = (paperHeight - drawingWidth / 0.76) * 0.72
-            bookWidth = min(248, byColumn, max(156, floor(byHeight)))
+            drawingWidth = min(244, max(150, floor((viewport.height - 174) * 0.47 * 0.76)))
         } else {
-            ledgeWidth = max(0, min(640, contentWidth - 8))
             drawingWidth = roomy ? (viewport.height < 760 ? 142 : 168) : (contentWidth < 320 ? 90 : 106)
-            let byColumn = max(0, ledgeWidth - 20 - (count - 1) * bookSpacing) / count
-            let reserved: CGFloat = roomy ? 290 : 250
-            let byHeight = max(108, (viewport.height - reserved - drawingWidth / 0.76) * 0.72)
-            bookWidth = min(172, byColumn, byHeight)
         }
     }
 }
