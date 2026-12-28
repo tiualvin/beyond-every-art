@@ -4,6 +4,21 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Glass dock, Search and book reader · 28 December 2026
+
+This revision starts at the merged Home build, ddb4c69. Swift 6.2 on Linux passed 136 portable tests in Debug, Release and Address Sanitizer with leak detection disabled. The project and Swift syntax checks, strict core concurrency, 55 asset hashes and 3,200 scalar and vector brush comparisons passed. CanvasKit 0.41.0 reproduced the artwork and generated catalog from the updated metadata.
+
+An independent check covered 2,880 metadata lookups, 2,432 filter changes and 32 Studio cover slots across eight combinations of earned and Premium access. A disposable Linux harness exercised the reader coordinator with stand-ins for UIKit, including 704 forward and backward turns, canceled gestures, repeated updates, prepared images and odd final pages. These checks exercise the logic only.
+
+### Checks for an iPhone and iPad Simulator
+
+Run **bash Scripts/check-mac.sh** on a Mac. The hosted tests check the system tab symbols and page controller. The UI tests retain screen captures in the test reports.
+
+1. In dark appearance, scroll a colorful Home card under the dock. Look for continuous artwork above and behind the bar, aligned symbols and full labels. The UI test samples the material beneath Library as the artwork moves. Also check Reduce Transparency and Increase Contrast, which can make the dock opaque.
+2. In Search, choose **Animals** and type **flower** with a software keyboard. Confirm that the field follows the keyboard and the results scroll above it. Check Bakery Nap, Pond Pals and Moonlit Story, then broaden to **All** without retyping. Check the first two results, Flower Shop and Garden anemones. Test a locked drawing, the collection names and VoiceOver access announcements.
+3. Compare Studio to Home. The title and gear should be 4.5 points higher and below the status bar. Check all four illustrated covers with no shelf, then star a personal book, close the app and reopen it. Test both the cover and the edit link.
+4. Open **In Bloom** in a fresh book. Drag a page edge, reverse the turn, try the arrows and rotate. Expect one page on iPhone and a two-page spread on iPad, including a blank right face at the end. Test **Color** on both sides of the spread, return to My Bookshelf, and repeat with Reduce Motion. Check the exported page count, finished artwork and exhibitions separately.
+
 ## Home carousel and Premium preview · 27 December 2026
 
 Swift 6.2 on Linux passed 131 portable tests in Debug, Release and Address Sanitizer with leak detection disabled. The scalar and vector brush checks matched across 3,200 strokes. The Xcode project inventory, Swift syntax, strict core concurrency and 55 asset hashes passed. CanvasKit 0.41.0 reproduced all 16 guides, 10 transparent prints and the Swift catalog. All 150 regions in the three new drawings have visible area.
