@@ -396,9 +396,12 @@ struct GalleryFeed: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 0) {
             Image(systemName: "magnifyingglass")
-                .font(.body.weight(.medium)).foregroundStyle(.secondary).accessibilityHidden(true)
+                .font(.body.weight(.medium)).foregroundStyle(.secondary)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+                .onTapGesture { typing = true }
+                .accessibilityHidden(true)
             TextField("Search drawings", text: $selection.query)
                 .focused($typing).submitLabel(.search)
                 .textFieldStyle(.plain)
@@ -414,16 +417,13 @@ struct GalleryFeed: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
-                        .foregroundStyle(.secondary)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Clear search")
                 .accessibilityIdentifier("clear-search")
             }
         }
-        .padding(.leading, 18).padding(.trailing, selection.query.isEmpty ? 16 : 4)
-        .contentShape(Capsule())
-        .onTapGesture { typing = true }
+        .padding(.leading, 2).padding(.trailing, selection.query.isEmpty ? 16 : 4)
     }
 
     @ViewBuilder private func drawings(_ display: GalleryPresentation) -> some View {
