@@ -60,6 +60,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testTodayHonorsTheLinkedDrawingAndNeverSubstitutesALockedOrMissingPage \
         testPortfolioExportRequiresPreviewAndKeepsPageCount testTodayJournalDrawReflectColdReturnEditAndDelete \
         testQuickJournalSaveAndRecoverAColorOnlyDraft \
+        testBookCurlHasOneOrTwoFacesAndASafeLastVerso testFourStudioCoversOpenTheBoundCollectionReader \
         testHighlightedBookPreviewTurnRotateAndColdReturn testPaletteAndPremiumPreviewReturnToFree \
         testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
         testThemesGridCollectionsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \

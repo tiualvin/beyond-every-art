@@ -39,9 +39,9 @@ enum PrintPresentation: Identifiable {
 
     var arrangement: Exhibition.Layout? {
         switch self {
-        case .book: return nil
+        case .book, .collection: return nil
         case .exhibit(let show): return show.layout
-        case .art, .collection: return .solo
+        case .art: return .solo
         }
     }
 }
@@ -132,10 +132,8 @@ struct PrintReader: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let spreads = PageSpreads(
-                pages: item.pages, layout: item.arrangement,
-                width: geo.size.width, height: geo.size.height)
+        if let arrangement = item.arrangement {
+            let spreads = PageSpreads(pages: item.pages, layout: arrangement)
             let groups = spreads.groups
             let current = spreads.index(containing: focus)
             if groups.indices.contains(current) {
@@ -162,29 +160,19 @@ struct PrintReader: View {
                     controls(groups, current: current)
                 }
             }
+        } else {
+            BookReader(shelf: shelf, pages: item.pages, paint: paint)
         }
     }
 
     @ViewBuilder private func spread(_ ids: [String]) -> some View {
-        switch item {
-        case .book:
-            HStack(spacing: 2) {
-                ForEach(ids, id: \.self) { id in
-                    FramedPrint(shelf: shelf, id: id, frame: .none)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .padding(12)
-            .background(theme.panel)
-        case .exhibit(let show):
+        if case .exhibit(let show) = item {
             ExhibitionWall(shelf: shelf, show: show, pages: ids)
-        case .art, .collection:
-            if let id = ids.first {
-                FramedPrint(shelf: shelf, id: id, frame: .none)
-                    .padding(16)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(theme.panel)
-            }
+        } else if let id = ids.first {
+            FramedPrint(shelf: shelf, id: id, frame: .none)
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(theme.panel)
         }
     }
 

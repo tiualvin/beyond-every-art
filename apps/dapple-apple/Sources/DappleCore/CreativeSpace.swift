@@ -258,25 +258,88 @@ extension Array where Element: Identifiable & Equatable {
     }
 }
 
-/// Keep the same paper in sight when rotating between one-up and spreads.
+/// Book binding depends on the device, never the orientation. Exhibitions
+/// and exported sheets instead use the arrangement chosen for the artwork.
 struct PageSpreads: Equatable, Sendable {
     let pages: [String]
     let size: Int
-    var groups: [[String]] {
-        stride(from: 0, to: pages.count, by: size).map { start in
-            Array(pages[start..<min(start + size, pages.count)])
-        }
+
+    init(pages: [String], bookOnPad: Bool) {
+        self.pages = pages
+        size = bookOnPad ? 2 : 1
     }
+
+    init(pages: [String], layout: Exhibition.Layout) {
+        self.pages = pages
+        size = layout.size
+    }
+
+    var count: Int { (pages.count + size - 1) / size }
+    // A center spine always needs two faces, even at the end of an odd
+    // book. The blank is visual only and never appears in export or editing.
+    var leafCount: Int { count * size }
+
+    func leaves(at spread: Int) -> Range<Int> {
+        guard (0..<count).contains(spread) else { return 0..<0 }
+        let start = spread * size
+        return start..<(start + size)
+    }
+
+    func page(at leaf: Int) -> String? {
+        pages.indices.contains(leaf) ? pages[leaf] : nil
+    }
+
+    var groups: [[String]] {
+        (0..<count).map { leaves(at: $0).compactMap(page(at:)) }
+    }
+
     func index(containing page: String?) -> Int {
         guard let page, let position = pages.firstIndex(of: page) else { return 0 }
         return position / size
     }
-    init(pages: [String], layout: Exhibition.Layout? = nil, width: CGFloat, height: CGFloat) {
-        self.pages = pages
-        if let layout {
-            size = layout.size
+
+    func paperSize(in viewport: CGSize) -> CGSize {
+        let ratio = CGFloat(size) * 0.78
+        let height = max(0, min(viewport.height, viewport.width / ratio))
+        return CGSize(width: height * ratio, height: height)
+    }
+
+    func progress(at spread: Int) -> String {
+        let range = leaves(at: spread)
+        guard !range.isEmpty else { return "" }
+        let first = range.lowerBound + 1, last = min(pages.count, range.upperBound)
+        let numbers = first == last ? String(first) : "\(first)–\(last)"
+        return "\(numbers) of \(pages.count)"
+    }
+}
+
+/// Commit only the spread that actually landed. An interrupted page curl
+/// may return to the original paper. Ignore extra input during a turn.
+struct BookPosition: Equatable, Sendable {
+    enum Turn: Equatable, Sendable { case idle, gesture, button(Int) }
+    private(set) var index = 0
+    private(set) var turn = Turn.idle
+
+    func canTurn(_ step: Int, in book: PageSpreads) -> Bool {
+        turn == .idle && (step == 1 || step == -1) && (0..<book.count).contains(index + step)
+    }
+
+    mutating func request(_ step: Int, in book: PageSpreads, animated: Bool) {
+        guard canTurn(step, in: book) else { return }
+        if animated {
+            turn = .button(index + step)
         } else {
-            size = width >= 680 && width > height ? 2 : 1
+            index += step
         }
+    }
+
+    mutating func startGesture() {
+        if turn == .idle { turn = .gesture }
+    }
+
+    mutating func settle(firstLeaf: Int?, in book: PageSpreads) {
+        defer { turn = .idle }
+        guard let firstLeaf, (0..<book.leafCount).contains(firstLeaf) else { return }
+        index = firstLeaf / book.size
     }
 }

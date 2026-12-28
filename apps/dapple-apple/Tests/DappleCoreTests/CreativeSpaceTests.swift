@@ -338,22 +338,86 @@ final class CreativeSpaceTests: XCTestCase {
     func testEveryPageKeptInOrderAcrossSpreadsLayoutsAndRotation() {
         for count in 0...Artwork.all.count {
             let ids = Artwork.all.prefix(count).map(\.id)
-            for (width, height): (CGFloat, CGFloat) in [
-                (320, 480), (390, 726), (800, 290), (834, 1100), (1194, 764),
-            ] {
-                let book = PageSpreads(pages: ids, width: width, height: height)
-                XCTAssertEqual(book.size, width >= 680 && width > height ? 2 : 1)
+            for pad in [false, true] {
+                let book = PageSpreads(pages: ids, bookOnPad: pad)
+                XCTAssertEqual(book.size, pad ? 2 : 1)
                 XCTAssertEqual(book.groups.flatMap { $0 }, ids)
-                for layout in Exhibition.Layout.allCases {
-                    let result = PageSpreads(pages: ids, layout: layout, width: width, height: height)
-                    XCTAssertEqual(result.groups.flatMap { $0 }, ids)
-                    XCTAssertTrue(result.groups.allSatisfy { !$0.isEmpty && $0.count <= layout.size })
-                    for id in ids {
-                        XCTAssertTrue(result.groups[result.index(containing: id)].contains(id))
-                        XCTAssertTrue(book.groups[book.index(containing: id)].contains(id))
-                    }
+                XCTAssertEqual(book.count, pad ? (count + 1) / 2 : count)
+                XCTAssertEqual(book.leafCount, count + (pad ? count % 2 : 0))
+                XCTAssertTrue(book.leaves(at: -1).isEmpty)
+                XCTAssertTrue(book.leaves(at: book.count).isEmpty)
+                XCTAssertNil(book.page(at: -1))
+                XCTAssertNil(book.page(at: count))
+                for id in ids {
+                    XCTAssertTrue(book.groups[book.index(containing: id)].contains(id))
+                }
+                for index in 0..<book.count {
+                    let leaves = book.leaves(at: index)
+                    XCTAssertEqual(leaves.count, pad ? 2 : 1)
+                    XCTAssertEqual(leaves.compactMap(book.page(at:)), book.groups[index])
+                }
+                for (width, height): (CGFloat, CGFloat) in [
+                    (320, 480), (390, 726), (800, 290), (834, 1100), (1194, 764), (350, 850),
+                ] {
+                    let size = book.paperSize(in: CGSize(width: width, height: height))
+                    XCTAssertLessThanOrEqual(size.width, width + 0.001)
+                    XCTAssertLessThanOrEqual(size.height, height + 0.001)
+                    XCTAssertEqual(size.width / CGFloat(book.size) / size.height, 0.78, accuracy: 0.001)
                 }
             }
+            for layout in Exhibition.Layout.allCases {
+                let result = PageSpreads(pages: ids, layout: layout)
+                XCTAssertEqual(result.groups.flatMap { $0 }, ids)
+                XCTAssertTrue(result.groups.allSatisfy { !$0.isEmpty && $0.count <= layout.size })
+                for id in ids {
+                    XCTAssertTrue(result.groups[result.index(containing: id)].contains(id))
+                }
+            }
+        }
+    }
+
+    func testInteractiveAndButtonTurnsIgnoreRepeatsAndRecoverAfterCancellation() {
+        for pad in [false, true] {
+            let book = PageSpreads(pages: ["a", "b", "c", "d", "e"], bookOnPad: pad)
+            var position = BookPosition()
+            XCTAssertFalse(position.canTurn(-1, in: book))
+            XCTAssertFalse(position.canTurn(2, in: book))
+            XCTAssertEqual(book.progress(at: 0), pad ? "1–2 of 5" : "1 of 5")
+            position.startGesture()
+            position.request(1, in: book, animated: true)
+            XCTAssertEqual(position.turn, .gesture)
+            position.settle(firstLeaf: 0, in: book)
+            XCTAssertEqual(position.index, 0)
+            position.startGesture()
+            position.settle(firstLeaf: book.size, in: book)
+            XCTAssertEqual(position.index, 1)
+            position.request(1, in: book, animated: true)
+            position.request(-1, in: book, animated: true)
+            XCTAssertEqual(position.turn, .button(2))
+            XCTAssertEqual(position.index, 1)
+            position.settle(firstLeaf: nil, in: book)
+            XCTAssertEqual(position.index, 1)
+            for target in 2..<book.count {
+                position.request(1, in: book, animated: true)
+                XCTAssertEqual(position.turn, .button(target))
+                position.settle(firstLeaf: target * book.size, in: book)
+                XCTAssertEqual(position.index, target)
+                XCTAssertEqual(position.turn, .idle)
+            }
+            XCTAssertEqual(book.progress(at: position.index), "5 of 5")
+            XCTAssertFalse(position.canTurn(1, in: book))
+            XCTAssertEqual(book.leaves(at: position.index).compactMap(book.page(at:)), ["e"])
+            position.settle(firstLeaf: book.leafCount, in: book)
+            XCTAssertEqual(position.index, book.count - 1)
+            for target in (0..<(book.count - 1)).reversed() {
+                position.request(-1, in: book, animated: false)
+                XCTAssertEqual(position.index, target)
+                XCTAssertEqual(position.turn, .idle)
+            }
+            XCTAssertFalse(position.canTurn(-1, in: book))
+            let empty = PageSpreads(pages: [], bookOnPad: pad)
+            XCTAssertFalse(position.canTurn(1, in: empty))
+            XCTAssertEqual(empty.progress(at: 0), "")
         }
     }
 

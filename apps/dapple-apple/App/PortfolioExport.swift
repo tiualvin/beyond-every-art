@@ -89,9 +89,7 @@ enum PortfolioRenderer {
         } else {
             rect = CGRect(x: 0, y: 0, width: 595, height: 842)
         }
-        let ranges = PageSpreads(
-            pages: item.pages, layout: item.arrangement ?? .solo,
-            width: rect.width, height: rect.height)
+        let ranges = PageSpreads(pages: item.pages, layout: item.arrangement ?? .solo)
         var groups = ranges.groups
         if case .book = item { groups.insert([], at: 0) }
         var failed = false

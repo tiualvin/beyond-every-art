@@ -1473,6 +1473,60 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("undo").isEnabled)
     }
 
+    private func checkBookProgress(_ expected: String) {
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", expected), object: find("book-progress"))
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
+    }
+
+    func testFourStudioCoversOpenTheBoundCollectionReader() {
+        app.launch()
+        tap("tab-studio")
+        let scroll = find("studio-scroll")
+        reveal("studio-volume-After Hours", in: "studio-scroll")
+        if find("studio-volume-After Hours").frame.maxY > find("tab-studio").frame.minY { scroll.swipeUp() }
+        let covers = ["Little Companions", "In Bloom", "Small Rituals", "After Hours"].map {
+            find("studio-volume-" + $0)
+        }
+        XCTAssertEqual(covers[0].frame.minY, covers[1].frame.minY, accuracy: 1)
+        XCTAssertLessThan(covers[0].frame.maxX, covers[1].frame.minX)
+        for cover in covers { XCTAssertGreaterThan(cover.frame.height, cover.frame.width) }
+        XCTAssertLessThanOrEqual(covers[3].frame.maxY, find("tab-studio").frame.minY)
+        record("Four illustrated Studio books")
+        if !covers[1].isHittable { scroll.swipeDown() }
+        tap("studio-volume-In Bloom")
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        checkBookProgress(pad ? "1–2 of 3" : "1 of 3")
+        XCTAssertFalse(find("viewer-previous").isEnabled)
+        let left = find("reader-page-flower-shop")
+        let right = pad ? find("reader-page-garden-anemones") : left
+        if pad { XCTAssertLessThanOrEqual(left.frame.maxX, right.frame.minX) }
+        record("In Bloom open at the first page")
+        let from = right.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.65))
+        let to = left.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.65))
+        from.press(forDuration: 0.08, thenDragTo: to)
+        checkBookProgress(pad ? "3 of 3" : "2 of 3")
+        if !pad { tap("viewer-next") }
+        checkBookProgress("3 of 3")
+        XCTAssertFalse(find("viewer-next").isEnabled)
+        XCTAssertTrue(find("reader-page-olive-grove").exists)
+        record("In Bloom final page")
+        tap("viewer-previous")
+        checkBookProgress(pad ? "1–2 of 3" : "2 of 3")
+        find("close-preview").tap()
+        if !find("studio-bookshelf").isHittable { scroll.swipeDown() }
+        tap("studio-bookshelf")
+        reveal("collection-In Bloom", in: "bookshelf-scroll")
+        tap("collection-In Bloom")
+        tap("viewer-next")
+        checkBookProgress(pad ? "3 of 3" : "2 of 3")
+        XCTAssertEqual(find("viewer-color").label, pad ? "Color Olive grove" : "Color Garden anemones")
+        tap("viewer-color")
+        XCTAssertEqual(find("close-editor").label, "Back to My Bookshelf")
+        tap("close-editor")
+        XCTAssertTrue(find("bookshelf-scroll").exists)
+    }
+
     func testHighlightedBookPreviewTurnRotateAndColdReturn() {
         app.launch()
         openBookshelf()
@@ -1482,6 +1536,8 @@ final class DappleUITests: XCTestCase {
         title.typeText("By the window\n")
         tap("pick-bakery-nap")
         tap("pick-bread-day")
+        reveal("pick-window-seat", in: "book-pages")
+        tap("pick-window-seat")
         find("book-next").tap()
         if app.frame.width >= 700 {
             XCUIDevice.shared.orientation = .landscapeLeft
@@ -1510,9 +1566,12 @@ final class DappleUITests: XCTestCase {
         let bookButton = firstButton("book-")
         XCTAssertTrue(bookButton.waitForExistence(timeout: 6))
         bookButton.tap()
-        tap("preview-book")
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        checkBookProgress(pad ? "1–2 of 3" : "1 of 3")
         tap("viewer-next")
+        checkBookProgress(pad ? "3 of 3" : "2 of 3")
         XCUIDevice.shared.orientation = .landscapeLeft
+        checkBookProgress(pad ? "3 of 3" : "2 of 3")
         XCTAssertTrue(find("close-preview").isHittable)
         record("Landscape book preview")
         find("close-preview").tap()
