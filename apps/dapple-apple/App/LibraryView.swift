@@ -80,36 +80,38 @@ struct LibraryView: View {
                 viewport: window.size, tab: shelf.selection.tab,
                 accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge,
                 bottomSafeArea: window.safeAreaInsets.bottom)
-            // Reserve the dock's entire row. Filters and cards should
-            // never be visible or tappable through a translucent control.
-            VStack(spacing: 0) {
-                GalleryFeed(shelf: shelf, selection: $shelf.selection, layout: layout)
-                    .id(shelf.selection.tab)
-                    .transition(.identity)
-                    .transaction(value: shelf.selection.tab) { transaction in
-                        // Only the dock indicator moves when switching tabs.
-                        transaction.animation = nil
-                        transaction.disablesAnimations = true
-                    }
+            // Let artwork move behind both panes. Reserve room to scroll
+            // the last control above the dock, without clipping the feed.
+            ZStack(alignment: .bottom) {
+                GalleryFeed(
+                    shelf: shelf, selection: $shelf.selection, layout: layout,
+                    bottomClearance: layout.dockClearance
+                )
+                .id(shelf.selection.tab)
+                .transition(.identity)
+                .transaction(value: shelf.selection.tab) { transaction in
+                    // Only the dock indicator moves when switching tabs.
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
                 HStack(spacing: GalleryLayout.dockGap) {
                     GalleryTabs(selected: shelf.selection.tab, select: select, layout: layout)
                     Button {
                         routes.show(.search(.all))
                     } label: {
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: 19, weight: .semibold))
+                            .font(.system(size: 23, weight: .medium))
                             .frame(width: layout.dockHeight, height: layout.dockHeight)
                             .contentShape(Circle())
                     }
                     .buttonStyle(PressFeedback())
-                    .controlSurface(Circle(), interactive: true)
+                    .controlSurface(Circle(), interactive: true, floating: true)
                     .accessibilityLabel("Search")
                     .accessibilityIdentifier("open-search")
                     .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
                 }
                 .symbolRenderingMode(.monochrome)
                 .tint(Color.primary)
-                .padding(.top, GalleryLayout.dockTop)
                 .padding(.bottom, layout.dockBottom)
                 .frame(maxWidth: .infinity)
                 .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
@@ -194,14 +196,15 @@ private struct GalleryTabs: View {
                 Button {
                     select(tab)
                 } label: {
-                    VStack(spacing: 2) {
+                    VStack(spacing: 3) {
                         Image(systemName: tab.dockSymbol(selected: active))
                             .font(.system(size: GalleryLayout.dockSymbolSize, weight: .medium))
-                            .frame(width: 26, height: 22)
+                            .frame(width: 30, height: 25)
                         if labels {
                             Text(tab.rawValue)
-                                .font(.system(size: labelSize, weight: active ? .bold : .medium))
+                                .font(.system(size: min(13, labelSize), weight: active ? .semibold : .medium))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.9)
                         }
                     }
                     .foregroundStyle(.primary)
@@ -233,7 +236,7 @@ private struct GalleryTabs: View {
                 .accessibilityHidden(true)
         }
         .padding(GalleryLayout.dockInset)
-        .controlSurface(Capsule())
+        .controlSurface(Capsule(), floating: true)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
         .accessibilityLabel("Sections")
@@ -283,6 +286,7 @@ struct GalleryFeed: View {
     let shelf: Bookshelf
     @Binding var selection: GallerySelection
     let layout: GalleryLayout
+    var bottomClearance: CGFloat = 0
     @Environment(GalleryRouter.self) private var routes
     @FocusState private var typing: Bool
     @Environment(\.dappleTheme) private var theme
@@ -298,9 +302,9 @@ struct GalleryFeed: View {
         VStack(spacing: 0) {
             GalleryHeader(selection: selection)
                 .frame(width: layout.headerWidth)
-                .padding(.top, GalleryLayout.headerTop)
+                .padding(.top, layout.titleInset)
             if selection.tab == .studio {
-                StudioLanding(shelf: shelf)
+                StudioLanding(shelf: shelf, bottomClearance: bottomClearance)
             } else {
                 GeometryReader { available in
                     feed(display, height: available.size.height)
@@ -334,7 +338,7 @@ struct GalleryFeed: View {
                     }
                 }
                 .frame(width: layout.width)
-                .padding(.bottom, 24)
+                .padding(.bottom, bottomClearance + 24)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)

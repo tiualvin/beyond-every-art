@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StudioLanding: View {
     let shelf: Bookshelf
+    let bottomClearance: CGFloat
     @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var scene
@@ -20,6 +21,7 @@ struct StudioLanding: View {
                 }
                 .frame(width: layout.contentWidth)
                 .padding(.vertical, 16)
+                .padding(.bottom, bottomClearance)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)

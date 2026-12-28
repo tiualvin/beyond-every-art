@@ -430,9 +430,10 @@ final class BookshelfTests: XCTestCase {
                     XCTAssertEqual(name.hasSuffix(".fill"), selected)
                     #if compiler(>=6.2)
                         if #available(iOS 26, *) {
-                            let small = try XCTUnwrap(SystemGallery.icon(tab, selected: selected))
-                            XCTAssertEqual(small.renderingMode, .alwaysTemplate)
-                            XCTAssertLessThan(small.size.height, 25)
+                            let image = try XCTUnwrap(SystemGallery.icon(tab, selected: selected))
+                            XCTAssertEqual(image.renderingMode, .alwaysTemplate)
+                            XCTAssertTrue(image.isSymbolImage)
+                            XCTAssertEqual(image.size, icon.size)
                         }
                     #endif
                 }

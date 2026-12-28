@@ -250,9 +250,9 @@ final class LibraryNavigationTests: XCTestCase {
         }
     }
 
-    func testSmallerDockGraphicsLeaveTheWholeTargetAvailable() {
-        XCTAssertEqual(GalleryLayout.dockSymbolSize / 23, 0.75, accuracy: 0.001)
-        XCTAssertEqual(GalleryLayout.dockLabelSize / 13, 0.75, accuracy: 0.025)
+    func testDockSymbolsAndCaptionsLeaveTheWholeTargetAvailable() {
+        XCTAssertEqual(GalleryLayout.dockSymbolSize, 21)
+        XCTAssertEqual(GalleryLayout.dockLabelSize, 11)
         for width: CGFloat in [320, 375, 390, 414, 430, 744, 834, 1194, 1366] {
             let dock = GalleryLayout(
                 viewport: CGSize(width: width, height: 730), tab: .home,
@@ -271,6 +271,7 @@ final class LibraryNavigationTests: XCTestCase {
                 viewport: CGSize(width: 375, height: 734), tab: .home, accessibility: false,
                 largeType: false, bottomSafeArea: CGFloat(inset))
             XCTAssertEqual(phone.dockBottom, CGFloat(expected))
+            XCTAssertEqual(phone.dockClearance, phone.dockHeight + CGFloat(expected) + GalleryLayout.dockTop)
             XCTAssertEqual(phone.dockWidth, 343)
             XCTAssertEqual(phone.dockHeight, 64)
             XCTAssertEqual(phone.tabHeight, 56)
@@ -354,6 +355,8 @@ final class LibraryNavigationTests: XCTestCase {
                         XCTAssertEqual((width - layout.headerWidth) / 2, margin)
                         XCTAssertGreaterThanOrEqual(layout.headerWidth, layout.width)
                         XCTAssertGreaterThanOrEqual(GalleryLayout.headerHeight, 44)
+                        XCTAssertEqual(layout.titleInset, tab == .studio ? 3.5 : 8)
+                        XCTAssertGreaterThan(layout.titleInset, 0)
                     }
                 }
             }

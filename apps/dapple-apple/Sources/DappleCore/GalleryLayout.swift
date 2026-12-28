@@ -8,11 +8,12 @@ struct GalleryLayout {
     static let gap: CGFloat = 12
     static let dockInset: CGFloat = 4
     static let dockGap: CGFloat = 10
-    // Keep the bubble and hit targets full size. Only the artwork and type
-    // inside a tab get smaller, relative to the old 23 pt / 13 pt pair.
-    static let dockSymbolSize: CGFloat = 23 * 0.75
-    static let dockLabelSize: CGFloat = 10
+    // The fallback uses the same symbol weight and baseline for all three
+    // sections. UIKit sizes its own symbols and captions on iOS 26.
+    static let dockSymbolSize: CGFloat = 21
+    static let dockLabelSize: CGFloat = 11
     static let dockTop: CGFloat = 12
+    let titleInset: CGFloat
     let headerWidth: CGFloat
     let width: CGFloat
     let columns: Int
@@ -26,11 +27,15 @@ struct GalleryLayout {
     var tabWidth: CGFloat { (tabBarWidth - 2 * Self.dockInset) / CGFloat(GalleryTab.allCases.count) }
     var tabHeight: CGFloat { dockHeight - 2 * Self.dockInset }
     let dockBottom: CGFloat
+    var dockClearance: CGFloat { dockHeight + dockBottom + Self.dockTop }
 
     init(
         viewport: CGSize, tab: GalleryTab, accessibility: Bool, largeType: Bool,
         bottomSafeArea: CGFloat = 0
     ) {
+        // The mirrored screen is roughly 2 pixels per point. Stay inside
+        // the safe area even on a phone with a notch or Dynamic Island.
+        titleInset = tab == .studio ? 3.5 : Self.headerTop
         let margin: CGFloat = viewport.width >= 700 ? 30 : 16
         let home = tab == .home
         // Align Settings to the safe window edge even when the grid is

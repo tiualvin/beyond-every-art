@@ -683,7 +683,8 @@ final class DappleUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(search.frame.minX, row.maxX)
         XCTAssertEqual(search.frame.midY, row.midY, accuracy: 2)
         let scroll = selected == "Studio" ? "studio-scroll" : "gallery-scroll"
-        XCTAssertLessThanOrEqual(find(scroll).frame.maxY, row.minY)
+        // A reserved, opaque dock row used to cut off artwork above the glass.
+        XCTAssertGreaterThan(find(scroll).frame.maxY, row.midY)
         XCTAssertLessThanOrEqual(window.maxY - dock.maxY, 48)
         XCTAssertGreaterThanOrEqual(window.maxY - dock.maxY, 0)
         XCTAssertEqual(dock.midX, window.midX, accuracy: 6)
@@ -941,11 +942,11 @@ final class DappleUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(initial.width, 44)
         XCTAssertGreaterThanOrEqual(initial.height, 44)
         XCTAssertLessThanOrEqual(window.maxX - initial.maxX, 32)
-        func checkGear() {
+        func checkGear(studio: Bool = false) {
             let gear = find("open-settings")
             XCTAssertTrue(gear.isHittable)
             XCTAssertEqual(gear.frame.midX, initial.midX, accuracy: 1)
-            XCTAssertEqual(gear.frame.midY, initial.midY, accuracy: 1)
+            XCTAssertEqual(gear.frame.midY, initial.midY - (studio ? 4.5 : 0), accuracy: 1)
         }
         checkGear()
         tap("browse-themes")
@@ -980,7 +981,7 @@ final class DappleUITests: XCTestCase {
         checkGear()
         for tab in ["tab-library", "tab-studio", "tab-home"] {
             tap(tab)
-            checkGear()
+            checkGear(studio: tab == "tab-studio")
         }
     }
 
