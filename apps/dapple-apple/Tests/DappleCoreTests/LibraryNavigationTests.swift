@@ -322,6 +322,7 @@ final class LibraryNavigationTests: XCTestCase {
                 viewport: CGSize(width: 375, height: 734), tab: .home, accessibility: false,
                 largeType: false, bottomSafeArea: CGFloat(inset))
             XCTAssertEqual(phone.dockBottom, CGFloat(expected))
+            XCTAssertEqual(phone.dockPadding + CGFloat(inset), CGFloat(expected))
             XCTAssertEqual(phone.dockClearance, phone.dockHeight + CGFloat(expected) + GalleryLayout.dockTop)
             XCTAssertEqual(phone.dockWidth, 343)
             XCTAssertEqual(phone.dockHeight, 64)
@@ -340,7 +341,7 @@ final class LibraryNavigationTests: XCTestCase {
     func testDockSlotsDuringRotationAndInVeryNarrowWindows() {
         for width: CGFloat in [0, 220, 260, 320, 375, 393, 430, 507, 744, 1194] {
             for height: CGFloat in [0, 285, 430, 734, 812] {
-                for inset: CGFloat in [0, 20, 21, 34, 50] {
+                for inset: CGFloat in [0, 20, 21, 34, 50, 336] {
                     let layout = GalleryLayout(
                         viewport: CGSize(width: width, height: height), tab: .home,
                         accessibility: true, largeType: true, bottomSafeArea: inset)
@@ -349,6 +350,7 @@ final class LibraryNavigationTests: XCTestCase {
                     XCTAssertEqual(
                         layout.tabWidth * 3 + 2 * GalleryLayout.dockInset, layout.tabBarWidth, accuracy: 0.001)
                     XCTAssertGreaterThanOrEqual(layout.dockBottom, inset - 12)
+                    XCTAssertLessThanOrEqual(abs(layout.dockPadding), 12)
                     XCTAssertEqual(layout.tabBarWidth + GalleryLayout.dockGap + layout.dockHeight, layout.dockWidth)
                     XCTAssertGreaterThanOrEqual(layout.dockHeight, 44)
                     if width >= 220 { XCTAssertLessThanOrEqual(layout.dockWidth, width) }

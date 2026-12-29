@@ -11,6 +11,7 @@ enum GalleryDestination: Hashable { case settings, journal, bookshelf, palettes 
     private(set) var dock = GalleryDockPhase.tabs
 
     func show(_ destination: GalleryDestination) {
+        expandField()
         path.append(destination)
     }
 
@@ -152,7 +153,7 @@ struct LibraryView: View {
     }
 
     private func select(_ tab: GalleryTab) {
-        guard shelf.selection.tab != tab else { return }
+        guard routes.dock == .tabs, routes.path.isEmpty, shelf.selection.tab != tab else { return }
         shelf.selection.select(tab)
     }
 }

@@ -31,6 +31,7 @@ struct GalleryLayout {
     var tabWidth: CGFloat { (tabBarWidth - 2 * Self.dockInset) / CGFloat(GalleryTab.allCases.count) }
     var tabHeight: CGFloat { dockHeight - 2 * Self.dockInset }
     let dockBottom: CGFloat
+    let dockPadding: CGFloat
     var dockClearance: CGFloat { dockHeight + dockBottom + Self.dockTop }
 
     init(
@@ -72,6 +73,9 @@ struct GalleryLayout {
         // and positive, even before the window has its final bounds.
         dockWidth = min(424, max(minimum, viewport.width - 32))
         dockBottom = bottomSafeArea > 0 ? max(16, bottomSafeArea - 12) : 8
+        // SwiftUI already avoids the keyboard. Express the desired bottom
+        // offset relative to that edge so a dismissal never adds it twice.
+        dockPadding = dockBottom - bottomSafeArea
         searchHeight = accessibility ? 72 : largeType ? 56 : 50
         searchWidth = min(620, max(minimum, viewport.width - 16))
     }

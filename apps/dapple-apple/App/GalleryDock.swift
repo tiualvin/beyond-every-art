@@ -111,6 +111,7 @@ struct GalleryDock: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var scene
     @Environment(\.isEnabled) private var enabled
+    @State private var hasFocusedSearch = false
 
     private var phase: GalleryDockPhase { routes.dock }
 
@@ -133,25 +134,32 @@ struct GalleryDock: View {
         .controlGlassGroup()
         .symbolRenderingMode(.monochrome)
         .tint(Color.primary)
-        .padding(.bottom, phase == .search ? 8 : layout.dockBottom)
+        // Stay in the keyboard's safe area throughout the morph. The resting
+        // dock sits a little lower than the field above the keyboard.
+        .padding(.bottom, phase == .search ? 8 : layout.dockPadding)
         .animation(reduceMotion || voiceOver ? nil : .snappy(duration: 0.32, extraBounce: 0.02), value: phase)
         .frame(maxHeight: .infinity, alignment: .bottom)
-        // In editing mode the system supplies both the keyboard's height
-        // and timing, including interactive dismissal and external keyboards.
-        .ignoresSafeArea(.container, edges: phase == .search ? [] : .bottom)
         .task(id: phase) {
             guard phase == .opening else { return }
-            // In the reference the section contracts first, then the keyboard
-            // starts to rise about 0.4 s after the button is released.
+            // On repeat visits the keyboard begins moving while the tab
+            // pill is still contracting. The system owns the actual lift.
             if !reduceMotion && !voiceOver {
-                do { try await Task.sleep(for: .milliseconds(390)) } catch { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(hasFocusedSearch ? 125 : 390))
+                } catch { return }
             }
             guard !Task.isCancelled, phase == .opening else { return }
             routes.expandField()
             if enabled && scene == .active && routes.path.isEmpty { typing = true }
         }
         .onChange(of: typing) { _, focused in
-            if focused { routes.expandField() }
+            if focused {
+                hasFocusedSearch = true
+                routes.expandField()
+            }
+        }
+        .onChange(of: scene) { _, phase in
+            if phase != .active { routes.expandField() }
         }
     }
 
