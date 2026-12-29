@@ -29,7 +29,7 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 ## Home, Library and Studio
 
-The dock has three monochrome tabs and a separate Search button. Tap or slide between tabs. Artwork scrolls underneath the glass, and the last item can scroll clear of it. All three symbols and captions share the same alignment on iPhone and iPad. Large accessibility sizes and short landscape windows use symbols with spoken labels. Opening a book, Journal, Settings or the editor hides the dock.
+Home, Library, Studio and Search keep their title and Settings above the scrolling artwork. The dock has three monochrome tabs and a separate Search button. Tap or slide between tabs. Artwork scrolls underneath the glass, and the last item can scroll clear of it. All three symbols and captions share the same alignment on iPhone and iPad. Large accessibility sizes and short landscape windows use symbols with spoken labels. Opening a book, Journal, Settings or the editor hides the dock.
 
 - **Home** opens with **Continue** when you have unfinished work. Swipe **Today & Themes** horizontally. A lock and play badge marks the daily unlock, an open lock an earned drawing, a star a featured page, a sun the free daily page and a crown a Premium page. Use Search for subject filters. The carousel skips the drawing shown in Continue. A redo-only save qualifies for Continue. A finished page, starter example or save awaiting recovery does not.
 - **Today’s unlock** alternates between Moonrise Cove and Daybreak Peaks at local midnight. Each simulated ad earns only its own drawing. A completed unlock stays earned on later rotations. The free journal suggestion rotates separately and never requires an ad.

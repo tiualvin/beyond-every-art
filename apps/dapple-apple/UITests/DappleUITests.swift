@@ -1023,6 +1023,35 @@ final class DappleUITests: XCTestCase {
         checkDock("Home")
     }
 
+    func testGlassHeadersStayOverAllFourScrollViews() {
+        app.launch()
+        func check(_ name: String) {
+            let viewport = find(name == "Studio" ? "studio-scroll" : "gallery-scroll")
+            let title = find("gallery-heading")
+            let gear = find("open-settings")
+            let heading = title.frame
+            let button = gear.frame
+            XCTAssertEqual(title.label, name)
+            XCTAssertLessThan(heading.maxX, button.minX)
+            XCTAssertLessThan(viewport.frame.minY, button.midY)
+            XCTAssertGreaterThanOrEqual(button.height, 44)
+            viewport.swipeUp()
+            XCTAssertEqual(title.frame.midY, heading.midY, accuracy: 1)
+            XCTAssertEqual(gear.frame.midY, button.midY, accuracy: 1)
+            XCTAssertTrue(gear.isHittable)
+            record(name + " after scrolling beneath the glass header")
+        }
+        check("Home")
+        tap("tab-library")
+        check("Library")
+        tap("tab-studio")
+        check("Studio")
+        openSearch()
+        check("Search")
+        tap("close-search")
+        checkDock("Studio")
+    }
+
     func testPinnedSettingsAndInlineLevels() {
         app.launch()
         let initial = find("open-settings").frame
@@ -1105,15 +1134,11 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("levels").isHittable)
     }
 
-    /// Sample the glass between the icon and the leading edge of the
-    /// unselected Library tab. Ignore text, snapshots of the status bar,
-    /// and the dock selection highlight.
-    private func dockSample(_ tab: CGRect) throws -> [Int] {
-        let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+    /// Sample a patch away from text and the selection highlight.
+    private func colorSample(_ area: CGRect, on screen: CGImage) throws -> [Int] {
         let scale = CGFloat(screen.width) / app.frame.width
-        let patch = CGRect(
-            x: (tab.minX + tab.width * 0.13 - app.frame.minX) * scale,
-            y: (tab.midY - 5 - app.frame.minY) * scale, width: tab.width * 0.09 * scale, height: 10 * scale)
+        let patch = area.offsetBy(dx: -app.frame.minX, dy: -app.frame.minY)
+            .applying(CGAffineTransform(scaleX: scale, y: scale))
         let sample = try XCTUnwrap(screen.cropping(to: patch.integral))
         var pixel = [UInt8](repeating: 0, count: 4)
         try pixel.withUnsafeMutableBytes { buffer in
@@ -1139,19 +1164,30 @@ final class DappleUITests: XCTestCase {
         // solid, high-contrast surfaces. Their layout still runs above.
         if UIAccessibility.isReduceTransparencyEnabled || UIAccessibility.isDarkerSystemColorsEnabled { return }
         let tab = find("tab-library").frame
-        let first = try dockSample(tab)
+        let dock = CGRect(x: tab.minX + tab.width * 0.13, y: tab.midY - 5, width: tab.width * 0.09, height: 10)
+        let header = CGRect(x: app.frame.midX - 4, y: find("open-settings").frame.midY - 5, width: 8, height: 10)
+        let baseline = try XCTUnwrap(app.screenshot().image.cgImage)
+        let firstDock = try colorSample(dock, on: baseline)
+        let firstHeader = try colorSample(header, on: baseline)
+        var dockChanged = false
+        var headerChanged = false
         let scroll = find("gallery-scroll")
         for _ in 0..<8 {
             let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.65))
             let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.46))
             start.press(forDuration: 0.06, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.25)
-            let current = try dockSample(tab)
-            if zip(first, current).contains(where: { abs($0.0 - $0.1) > 3 }) {
-                record("Home content visible through the dock")
-                return
+            let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+            let bottom = try colorSample(dock, on: screen)
+            let top = try colorSample(header, on: screen)
+            if zip(firstDock, bottom).contains(where: { abs($0.0 - $0.1) > 3 }) { dockChanged = true }
+            if zip(firstHeader, top).contains(where: { abs($0.0 - $0.1) > 3 }) { headerChanged = true }
+            if dockChanged && headerChanged {
+                record("Home content behind the header and dock")
+                break
             }
         }
-        XCTFail("The material stayed flat as artwork moved behind the dock")
+        XCTAssertTrue(dockChanged, "The dock stayed flat as artwork moved behind it")
+        XCTAssertTrue(headerChanged, "Content stopped below the floating header")
     }
 
     func testGalleryDockSelectionAndReselection() {

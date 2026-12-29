@@ -68,7 +68,7 @@ while IFS=$'\t' read -r kind identifier version name; do
         testSearchDockFollowsKeyboardAndBroadensFlowerResults testSearchFocusAndCloseRestoreScrolledHome \
         testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningHomeKeepsContinueAboveCarousel \
         testSearchSurvivesDrawingAndReturnsToTheOriginalSection testSearchMorphKeepsDockSelectionAndCancelsLateFocus \
-        testHomeArtworkChangesTheGlassUnderTheDock \
+        testHomeArtworkChangesTheGlassUnderTheDock testGlassHeadersStayOverAllFourScrollViews \
         testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \

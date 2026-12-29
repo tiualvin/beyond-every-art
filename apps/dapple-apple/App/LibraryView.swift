@@ -179,25 +179,43 @@ struct GalleryFeed: View {
     var stopTyping: () -> Void = {}
     @Environment(GalleryRouter.self) private var routes
     @State private var preview: Artwork?
-    @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
 
     var body: some View {
-        let display = GalleryPresentation(
-            selection, catalog: shelf.catalog, today: shelf.today,
-            offersTestAds: shelf.offersTestAds)
-        // Keep one Settings link outside the scroll view. Neither the sticky
-        // filters nor the transition between subjects and levels can move it.
-        VStack(spacing: 0) {
-            GalleryHeader(selection: selection)
-                .frame(width: layout.headerWidth)
-                .padding(.top, layout.titleInset)
-            if selection.tab == .studio {
-                StudioLanding(shelf: shelf, bottomClearance: bottomClearance)
-            } else {
-                GeometryReader { available in
-                    feed(display, height: available.size.height)
+        GeometryReader { window in
+            let available = max(0, window.size.height - layout.titleInset - GalleryLayout.headerHeight)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    if selection.tab == .studio {
+                        let viewport = CGSize(
+                            width: window.size.width, height: max(0, available - bottomClearance))
+                        StudioLanding(
+                            shelf: shelf,
+                            layout: StudioLayout(viewport: viewport, accessibility: type.isAccessibilitySize)
+                        )
+                        .padding(.bottom, bottomClearance)
+                    } else {
+                        feed(height: available)
+                    }
+                }
+                // A ScrollView inset reserves the resting position of the first
+                // row while the actual viewport continues behind the glass.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    GalleryHeader(selection: selection)
+                        .frame(width: layout.headerWidth)
+                        .padding(.top, layout.titleInset)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(.basedOnSize)
+                .accessibilityIdentifier(selection.tab == .studio ? "studio-scroll" : "gallery-scroll")
+                .onChange(of: selection.filter) { _, _ in
+                    guard selection.searching else { return }
+                    stopTyping()
+                    proxy.scrollTo("search-start", anchor: .top)
+                }
+                .onChange(of: selection.query) { _, _ in
+                    if selection.searching { proxy.scrollTo("search-start", anchor: .top) }
                 }
             }
         }
@@ -205,46 +223,36 @@ struct GalleryFeed: View {
             PremiumDrawingSheet(shelf: shelf, origin: selection.searching ? "Search" : "Home", preview: $preview))
     }
 
-    private func feed(_ display: GalleryPresentation, height: CGFloat) -> some View {
+    private func feed(height: CGFloat) -> some View {
+        let display = GalleryPresentation(
+            selection, catalog: shelf.catalog, today: shelf.today,
+            offersTestAds: shelf.offersTestAds)
         let pin = !selection.isHome && vertical != .compact && !type.isAccessibilitySize && height > 300
-        return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
-                    SettingsRetry(shelf: shelf)
-                    if selection.isHome {
-                        LibraryPicks(shelf: shelf, display: display, layout: layout, preview: $preview)
-                    } else {
-                        if selection.searching {
-                            Color.clear.frame(height: 1).id("search-start").accessibilityHidden(true)
-                        } else {
-                            LibraryScopePicker(selection: $selection).padding(.top, 12)
-                        }
-                        Section {
-                            drawings(display)
-                        } header: {
-                            GalleryFilters(selection: $selection)
-                                .padding(.top, 8).padding(.bottom, 14)
-                                .frame(maxWidth: .infinity)
-                                .background(theme.background)
-                        }
-                    }
+        return LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
+            SettingsRetry(shelf: shelf)
+            if selection.isHome {
+                LibraryPicks(shelf: shelf, display: display, layout: layout, preview: $preview)
+            } else {
+                if selection.searching {
+                    Color.clear.frame(height: 1).id("search-start").accessibilityHidden(true)
+                } else {
+                    LibraryScopePicker(selection: $selection).padding(.top, 12)
                 }
-                .frame(width: layout.width)
-                .padding(.bottom, bottomClearance + 24)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .scrollBounceBehavior(.basedOnSize)
-            .accessibilityIdentifier("gallery-scroll")
-            .onChange(of: selection.filter) { _, _ in
-                guard selection.searching else { return }
-                stopTyping()
-                proxy.scrollTo("search-start", anchor: .top)
-            }
-            .onChange(of: selection.query) { _, _ in
-                if selection.searching { proxy.scrollTo("search-start", anchor: .top) }
+                Section {
+                    drawings(display)
+                } header: {
+                    GalleryFilters(selection: $selection)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .frame(maxWidth: .infinity)
+                        .controlSurface(RoundedRectangle(cornerRadius: 22, style: .continuous), floating: true)
+                        .padding(.top, 8).padding(.bottom, 12)
+                }
             }
         }
+        .frame(width: layout.width)
+        .padding(.bottom, bottomClearance + 24)
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func drawings(_ display: GalleryPresentation) -> some View {
