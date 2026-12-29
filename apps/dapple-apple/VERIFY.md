@@ -4,6 +4,23 @@ The native project began on 16–17 December 2026 using a Linux cloud computer. 
 
 **Mac validation is outstanding.** This computer has no Xcode, iOS SDK, Apple Metal compiler, Simulator, Instruments, iPhone, iPad or Apple Pencil. The Apple framework calls and shader still need an Xcode build. No on-device frame rate, touch latency, haptic feel, VoiceOver behavior or visual smoothness has been measured.
 
+## Compact Home, pinned glass and Search motion · 29 December 2026
+
+This revision starts at the merged reader build, `f332e49`. The Home offer keeps its column width. Its target height at the standard text size is about 182 points on the 414-point phone, compared with 260 in the supplied capture. The height grows to fit larger type. The close button on the right of the field returns to the original tab. The small clear button inside the field only clears the text.
+
+Swift 6.2 on Linux passed 137 portable tests in Debug, Release and Address Sanitizer with leak detection disabled. The dock calculation covers 2,772 combinations of window and text size through the three phases. A separate smoke test exercised 48 Search route sequences with an array standing in for the navigation path. Project inventory, Swift syntax and format, strict core concurrency, all 55 artwork hashes and 3,200 brush comparisons passed.
+
+### Checks on Apple platforms
+
+Use **bash Scripts/check-mac.sh** on a Mac with an iPhone and iPad Simulator. Check iOS 26 Liquid Glass and the older material fallback separately. The following measurements and visual checks require an Apple runtime.
+
+1. Check **Today & Themes** on a fresh and returning Home. Confirm one title per drawing and badges for the simulated unlock, free daily page, featured picks and Premium. Earn the unlock and verify the open lock. VoiceOver should describe each action. Check the full Premium card and its trial terms at standard and accessibility text sizes.
+2. Tap and slide between Home, Library and Studio. Look for full captions with common baselines. Scroll each tab and Search. Verify that artwork passes behind the fixed title and gear without a solid edge. Repeat in landscape, Split View, light and dark appearance, and with Reduce Transparency enabled.
+3. Start Search while partway through Home. Check the tab pill collapsing to the current icon, the field widening, then the detached X moving with the keyboard. Try a second opening, a quick cancellation, Settings, a hardware keyboard, VoiceOver and Reduce Motion. Opening **Slow mornings** should show Cozy without forcing the keyboard up.
+4. Search **flower** in Animals. Tap the magnifier to hide and restore the keyboard, clear just the query, scroll the last result above the field, then close Search with the X. Check that the original tab and scroll position return.
+
+Older sections below describe the builds named in their headings.
+
 ## Glass dock, Search and book reader · 28 December 2026
 
 This revision starts at the merged Home build, ddb4c69. Swift 6.2 on Linux passed 136 portable tests in Debug, Release and Address Sanitizer with leak detection disabled. The project and Swift syntax checks, strict core concurrency, 55 asset hashes and 3,200 scalar and vector brush comparisons passed. CanvasKit 0.41.0 reproduced the artwork and generated catalog from the updated metadata.
