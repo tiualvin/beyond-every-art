@@ -12,7 +12,8 @@ export const NewsletterSignups: CollectionConfig = {
     hidden: ({ user }) => !isAdmin(user),
     useAsTitle: 'email',
     defaultColumns: ['email', 'source', 'createdAt'],
-    description: 'Email signups captured from the public /newsletter page.',
+    description:
+      'First signup request and source captured on the website. Check Klaviyo for confirmed list membership and current email consent.',
   },
   access: {
     // Signups arrive through the /newsletter server action, which writes with

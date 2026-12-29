@@ -75,34 +75,6 @@ test.describe('header chrome', () => {
     await expect(panel).toBeHidden()
   })
 
-  test('subscribe modal records a signup without leaving the page', async ({
-    page,
-  }) => {
-    await openHome(page)
-
-    // By role alone: the dialog is labelled by its own heading, and that
-    // heading changes once the signup succeeds.
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeHidden()
-
-    // Located by class, not label: the bar's call to action is editable in
-    // site settings and currently reads "Newsletter".
-    await page.locator('.site-header__subscribe').click()
-    await expect(dialog).toBeVisible()
-
-    await dialog
-      .getByLabel('Email address')
-      .fill(`chrome-${Date.now()}@example.com`)
-    await dialog.getByRole('button', { name: 'Subscribe' }).click()
-
-    await expect(dialog.getByText(/you.re on the list/i)).toBeVisible()
-    // The whole point of the modal over the newsletter page: no navigation.
-    expect(new URL(page.url()).pathname).toBe('/')
-
-    await dialog.getByRole('button', { name: 'Done' }).click()
-    await expect(dialog).toBeHidden()
-  })
-
   test('the paid plan prices both periods and offers no dead payment button', async ({
     page,
   }) => {

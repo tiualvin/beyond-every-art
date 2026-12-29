@@ -32,10 +32,12 @@ export const fr: Dictionary = {
     close: 'Fermer',
   },
   subscribe: {
-    onTheList: 'Votre inscription est confirmée',
-    onTheListBody:
-      'Vous recevrez notre lettre en anglais sur les matériaux, les techniques et le sens des œuvres.',
-    done: 'Terminer',
+    handoffTitle: 'Finaliser votre inscription',
+    handoffBody:
+      'Saisissez la même adresse e-mail dans le formulaire de Klaviyo, puis cliquez sur le lien dans l’e-mail de confirmation pour terminer votre inscription.',
+    continueToKlaviyo: 'Continuer sur Klaviyo',
+    unavailable:
+      'L’inscription à la lettre est temporairement indisponible. Veuillez réessayer plus tard.',
     title: 'La lettre de la revue',
     lede: 'Lisez la revue ou soutenez-la pour accéder aux articles réservés aux membres.',
     chooseMembership: 'Choisir une formule',

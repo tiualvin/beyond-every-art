@@ -17,7 +17,6 @@ export type SignupCopy = {
   submitLabel: string
   consentText: string
   privacyLink: string
-  successMessage: string
   /** The live campaign this came from, or null for the module's own fields. */
   campaignId: string | null
 }
@@ -26,8 +25,6 @@ const DEFAULT_HEADING = 'Stay close to the work'
 const DEFAULT_SUBMIT = 'Subscribe'
 const DEFAULT_CONSENT =
   'Occasional emails about new work. No spam, unsubscribe any time.'
-const DEFAULT_SUCCESS =
-  'You’re on the list. New stories arrive when they’re ready.'
 
 /** A date field's value as a timestamp, or null when it is unset or unusable. */
 function toTime(value: string | null | undefined): number | null {
@@ -101,7 +98,6 @@ export function resolveSignupCopy(
     submitLabel: pick(live?.submitLabel, data.submitLabel, DEFAULT_SUBMIT),
     consentText: pick(live?.consentText, null, DEFAULT_CONSENT),
     privacyLink: pick(live?.privacyLink, null, ''),
-    successMessage: pick(live?.successMessage, null, DEFAULT_SUCCESS),
     campaignId: live?.id != null ? String(live.id) : null,
   }
 }

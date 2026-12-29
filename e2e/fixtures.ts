@@ -24,6 +24,11 @@ export const fixtures = {
     slug: 'e2e-duplicate-title-heading',
     title: 'E2E Duplicate Title Heading',
   },
+  newsletter: {
+    articleSlug: 'e2e-newsletter-article',
+    subscribePage:
+      'https://manage.kmail-lists.com/subscriptions/subscribe?a=TEST01&g=YkdPSk',
+  },
   readingGuide: {
     slug: 'e2e-reading-guide',
     title: 'Comparing colors across backgrounds',

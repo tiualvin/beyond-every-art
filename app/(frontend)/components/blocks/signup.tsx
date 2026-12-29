@@ -5,6 +5,9 @@ import { useActionState, useId } from 'react'
 import { subscribeFromArticle } from '@/app/(frontend)/newsletter/actions'
 import type { SignupData } from '@/blocks/schema'
 import { resolveSignupCopy } from '@/lib/content/signup-campaign'
+import { dictionaryFor } from '@/lib/i18n/dictionaries'
+
+import { NewsletterHandoff } from '../newsletter-handoff'
 
 /**
  * A newsletter signup placed inside an article body.
@@ -27,8 +30,14 @@ import { resolveSignupCopy } from '@/lib/content/signup-campaign'
  * decides which, and the server action asks it the same question about the
  * same record rather than believing the id this form submits.
  */
-export function Signup({ data }: { data: SignupData }) {
-  const [status, formAction, pending] = useActionState(
+export function Signup({
+  data,
+  locale,
+}: {
+  data: SignupData
+  locale?: string
+}) {
+  const [result, formAction, pending] = useActionState(
     subscribeFromArticle,
     null,
   )
@@ -42,11 +51,12 @@ export function Signup({ data }: { data: SignupData }) {
   const emailId = `${fieldId}-email`
   const consentId = `${fieldId}-consent`
   const copy = resolveSignupCopy(data)
+  const t = dictionaryFor(locale).subscribe
 
-  if (status === 'success') {
+  if (result?.status === 'continue') {
     return (
-      <section className="module module--signup signup signup--done">
-        <p className="signup__done-text">{copy.successMessage}</p>
+      <section className="module module--signup signup signup--handoff">
+        <NewsletterHandoff url={result.url} copy={t} />
       </section>
     )
   }
@@ -64,7 +74,7 @@ export function Signup({ data }: { data: SignupData }) {
           <input type="hidden" name="campaign" value={copy.campaignId} />
         )}
         <label className="visually-hidden" htmlFor={emailId}>
-          Email address
+          {t.emailAddress}
         </label>
         <input
           id={emailId}
@@ -73,22 +83,27 @@ export function Signup({ data }: { data: SignupData }) {
           name="email"
           required
           autoComplete="email"
-          placeholder="you@example.com"
+          placeholder={t.emailPlaceholder}
           aria-describedby={consentId}
         />
         <button className="signup__btn" type="submit" disabled={pending}>
-          {pending ? 'Subscribing…' : copy.submitLabel}
+          {pending ? t.subscribing : copy.submitLabel}
         </button>
       </form>
 
-      {status === 'invalid' && (
+      {result?.status === 'invalid' && (
         <p className="signup__note signup__note--error" role="status">
-          That address doesn&rsquo;t look right. Check it and try again.
+          {t.invalidEmail}
         </p>
       )}
-      {status === 'error' && (
+      {result?.status === 'error' && (
         <p className="signup__note signup__note--error" role="status">
-          Something went wrong. Please try again in a moment.
+          {t.serverError}
+        </p>
+      )}
+      {result?.status === 'unavailable' && (
+        <p className="signup__note signup__note--error" role="status">
+          {t.unavailable}
         </p>
       )}
 
