@@ -7,12 +7,84 @@ import XCTest
 #endif
 
 final class GalleryTests: XCTestCase {
+    func testSearchFindsFlowersWithinAnimalScenesAndBroadensWithoutLosingTheQuery() {
+        let catalog = GalleryCatalog()
+        var selection = GallerySelection.search(subject: .animals)
+        func display() -> GalleryPresentation {
+            GalleryPresentation(selection, catalog: catalog, today: .teaForTwo, offersTestAds: false)
+        }
+        selection.query = "flower"
+        let animals = selection.pages(from: catalog)
+        XCTAssertEqual(animals, [.bakeryNap, .pondPals, .moonlitStory])
+        XCTAssertTrue(animals.allSatisfy { PageFilter.animals.includes($0, status: catalog[$0]) })
+        XCTAssertEqual(selection.filter, .animals)
+        let count = display().broaderCount
+        selection.showAllMatches()
+        let all = selection.pages(from: catalog)
+        XCTAssertEqual(selection.query, "flower")
+        XCTAssertEqual(selection.filter, .all)
+        XCTAssertEqual(count, all.count)
+        XCTAssertEqual(Array(all.prefix(2)), [.flowerShop, .gardenAnemones])
+        XCTAssertTrue(Set(animals).isSubset(of: all))
+        XCTAssertNil(display().broaderCount)
+
+        selection.chooseSubject(.animals)
+        selection.query = "lighthouse"
+        XCTAssertEqual(display().count, 0)
+        XCTAssertEqual(display().broaderCount, 1)
+        selection.toggleLevels()
+        selection.filter = .hard
+        XCTAssertEqual(display().broaderCount, 1)
+        selection.showAllMatches()
+        XCTAssertEqual(selection.filter, .allLevels)
+        XCTAssertEqual(selection.pages(from: catalog), [.coastalWalk])
+        selection.query = "z9x8"
+        XCTAssertNil(display().broaderCount)
+    }
+
+    func testSearchUnderstandsCollectionSubjectPluralAndPunctuation() {
+        var search = GallerySelection.search()
+        for (query, expected): (String, Artwork) in [
+            ("water-lily ducks", .pondPals), ("  CÁFÉ   kittens", .bakeryNap),
+            ("Artist’s TABLE, drawing", .windowSeat), ("bunnies", .pondPals),
+            ("in bloom striped vase", .gardenAnemones), ("flowers bicycle", .flowerShop),
+            ("teddy-bear apron", .breadDay), ("after hours, armchair", .moonlitStory),
+            ("hot-air balloon", .aboveTheClouds), ("daisies, cookies", .bakeryNap),
+        ] {
+            search.query = query
+            XCTAssertEqual(search.pages(from: GalleryCatalog()), [expected], query)
+        }
+        for page in Artwork.all {
+            XCTAssertTrue(page.collection?.hasContent == true)
+            search.query = page.groupName
+            let all = GalleryCatalog(unlocked: [.daybreakPeaks, .moonriseCove])
+            XCTAssertTrue(search.pages(from: all).contains(page))
+        }
+    }
+
+    func testSearchIconsReflectPermissionsAndNeverGrantAccess() {
+        var catalog = GalleryCatalog()
+        XCTAssertTrue(Artwork.free.allSatisfy { catalog.searchAccess(for: $0) == .free })
+        XCTAssertNil(catalog.searchAccess(for: .daybreakPeaks))
+        XCTAssertFalse(catalog.discoverable.contains(.daybreakPeaks))
+        catalog.unlocked.insert(.daybreakPeaks)
+        XCTAssertEqual(catalog.searchAccess(for: .daybreakPeaks), .unlocked)
+        XCTAssertTrue(catalog.discoverable.contains(.daybreakPeaks))
+        for active in [false, true, false] {
+            catalog.access.premium = active
+            XCTAssertEqual(catalog.searchAccess(for: .starGarden), active ? .premium : .locked)
+            XCTAssertEqual(catalog.available.contains(.starGarden), active)
+            XCTAssertTrue(catalog.discoverable.contains(.starGarden))
+            XCTAssertFalse(catalog.discoverable.contains(.moonriseCove))
+        }
+    }
+
     func testFreeCatalogFiltersSearchAndGroups() {
         let shelf = GalleryCatalog()
         XCTAssertEqual(shelf.available.count, 12)
-        XCTAssertEqual(Artwork.all.count, 13)
-        XCTAssertEqual(Set(Artwork.all.map(\.id)).count, 13)
-        XCTAssertEqual(shelf.feature, .bakeryNap)
+        XCTAssertEqual(Artwork.all.count, 16)
+        XCTAssertEqual(Set(Artwork.all.map(\.id)).count, 16)
+        XCTAssertNil(shelf.feature)
         XCTAssertEqual(shelf.available.filter { shelf[$0].starter }.count, 4)
         var gallery = GallerySelection(filter: .allLevels)
         let groups = gallery.sections(gallery.pages(from: shelf))
@@ -40,11 +112,11 @@ final class GalleryTests: XCTestCase {
     func testStarterColorsAreNotPersonalProgressAndUndoKeepsResume() {
         var shelf = GalleryCatalog()
         var gallery = GallerySelection()
-        gallery.select(.studio)
+        gallery.selectProjects()
         XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
         gallery.filter = .collections
         XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
-        gallery.select(.favorites)
+        gallery.select(.library)
         gallery.filter = .inProgress
         XCTAssertTrue(gallery.pages(from: shelf).isEmpty)
 
@@ -53,7 +125,7 @@ final class GalleryTests: XCTestCase {
         shelf[.bakeryNap].history = 1
         shelf[.bakeryNap].marks = 0
         XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap])
-        gallery.select(.studio)
+        gallery.selectProjects()
         XCTAssertEqual(gallery.pages(from: shelf), [.bakeryNap])
         gallery.filter = .finished
         XCTAssertEqual(gallery.pages(from: shelf), [.pondPals])
@@ -68,7 +140,7 @@ final class GalleryTests: XCTestCase {
     func testPinOrderFiltersCompletionAndLastUnfinished() {
         var shelf = GalleryCatalog()
         var gallery = GallerySelection()
-        gallery.select(.favorites)
+        gallery.select(.library)
         XCTAssertEqual(gallery.pages(from: shelf).map(\.id), shelf.kit.favorites)
         gallery.filter = .unstarted
         XCTAssertEqual(gallery.pages(from: shelf), [.moonlitStory, .bakeryNap, .flowerShop, .windowSeat])
@@ -89,7 +161,7 @@ final class GalleryTests: XCTestCase {
         gallery.filter = .allPages
         gallery.sort = .title
         XCTAssertEqual(gallery.pages(from: shelf).first, .bakeryNap)
-        gallery.select(.studio)
+        gallery.selectProjects()
         gallery.filter = .finished
         XCTAssertEqual(gallery.pages(from: shelf), [.windowSeat])
         shelf.kit.toggleFavorite(.gardenAnemones)

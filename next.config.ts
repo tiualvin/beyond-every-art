@@ -36,8 +36,13 @@ const nextConfig: NextConfig = {
     const headers = buildSecurityHeaders({
       isDevelopment: process.env.NODE_ENV === 'development',
     })
-    if (headers.length === 0) return []
-    return [{ source: '/:path*', headers }]
+    return [
+      ...(headers.length === 0 ? [] : [{ source: '/:path*', headers }]),
+      {
+        source: '/downloads/printmaking-look-guess-verify.pdf',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+    ]
   },
   // The image optimizer, bounded. See `lib/security/images.ts` for what each
   // clause closes and why the block does not live in this file: a config that

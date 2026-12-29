@@ -64,9 +64,8 @@ final class CanvasInput {
         let pivot = layout.fitBounds.center
         var factor: CGFloat = 1, turn: CGFloat = 0
         switch command {
-        case .fit: return layout.fitted
+        case .fit, .straighten: return layout.fitted
         case .fill: return layout.filled
-        case .straighten: return .fit(in: layout.fitBounds, angle: 0, sheet: layout.paper)
         case .zoomIn: factor = 1.25
         case .zoomOut: factor = 0.8
         case .rotateLeft: turn = -.pi / 12

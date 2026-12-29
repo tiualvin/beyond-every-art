@@ -15,8 +15,11 @@ struct OpenBook {
     let painting: Painting
     let gpu: PaperGPU?
 
-    static func load(_ artwork: Artwork, from library: LibraryStorage, kit: BrushKit) throws -> OpenBook {
-        try library.authorize(artwork)
+    static func load(
+        _ artwork: Artwork, from library: LibraryStorage, kit: BrushKit,
+        access: CreativeAccess = CreativeAccess()
+    ) throws -> OpenBook {
+        try library.authorize(artwork, access: access)
         let (guide, art) = try ArtResources.load(artwork)
         let store = PageStore(root: library.root, guide: guide)
         let document = try store.open()
@@ -58,6 +61,7 @@ final class Studio {
     @ObservationIgnored private let writer: SaveQueue
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var previewDirty = false
+    @ObservationIgnored private(set) var changedMarks = false
     @ObservationIgnored private var refreshingCover = false
 
     @ObservationIgnored let gpu: PaperGPU?
@@ -67,6 +71,11 @@ final class Studio {
     private(set) var started: Bool
     private(set) var starter: Bool
     private(set) var kit: BrushKit
+    let brushSamples = BrushPreview.Samples()
+    // Only the picker and its live readout observe a scrub. Avoid invalidating
+    // every kit observer and queuing a settings task at each wheel sample.
+    private var colorPreview: UInt32?
+    var displayedColor: UInt32 { colorPreview ?? kit.color }
     private(set) var tools = ToolState()
     private(set) var editing = false
     private(set) var busy = false {
@@ -84,10 +93,15 @@ final class Studio {
         let folder: URL
     }
     var backup: Backup?
+    // A single handoff signal for this editor, never per-stroke view state.
+    var firstFrameReady = false
     var needsFit = false
     var problem: Problem?
 
-    init(_ book: OpenBook) {
+    let personalPalettes: [PersonalPalette]
+
+    init(_ book: OpenBook, personalPalettes: [PersonalPalette] = []) {
+        self.personalPalettes = personalPalettes
         printLayer = book.art
         painting = book.painting
         store = book.store
@@ -108,6 +122,7 @@ final class Studio {
 
     func beginContact(_ contact: Contact, in input: CanvasInput) {
         guard acceptsDrawing else { return }
+        if tools.tray == .color { commitColorPreview() }
         input.begin(contact, tools: tools, kit: kit)
         if tools.tray != nil && input.tracks(contact.id) { dismissTray() }
     }
@@ -198,6 +213,7 @@ final class Studio {
     /// request. The conflicting book stays read-only and remains open.
     func prepareSeparateCopy() {
         guard pageError, !busy, !closing else { return }
+        commitColorPreview()
         canvas?.cancelContact()
         busy = true
         let drawing = painting.document, preferences = kit, guide = painting.surface.guide
@@ -214,6 +230,7 @@ final class Studio {
 
     func suspend() {
         canvas?.pauseDisplay()
+        commitColorPreview()
         if backgroundTask == .invalid {
             backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish local coloring save") {
                 [weak self] in
@@ -235,6 +252,17 @@ final class Studio {
         backgroundTask = .invalid
     }
 
+    func previewColor(_ color: UInt32) {
+        guard acceptsDrawing, tools.tray == .color, displayedColor != color else { return }
+        colorPreview = color
+    }
+
+    func commitColorPreview() {
+        guard let color = colorPreview else { return }
+        colorPreview = nil
+        editKit { $0.color = color }
+    }
+
     func editKit(_ edit: (inout BrushKit) -> Void) {
         var next = kit
         edit(&next)
@@ -248,7 +276,7 @@ final class Studio {
         canvas?.cancelContact()
         painting.setStarter(visible)
         starter = visible
-        changedPage()
+        changedPage(marks: false)
         if !editing { refreshCover() }
     }
 
@@ -259,7 +287,8 @@ final class Studio {
         if started != document.started { started = document.started }
     }
 
-    private func changedPage() {
+    private func changedPage(marks: Bool = true) {
+        if marks { changedMarks = true }
         previewDirty = true
         updateHistory()
         canvas?.render()
@@ -335,10 +364,20 @@ final class Studio {
         tools.colors()
     }
 
-    func showBrushes() { tools.brushes() }
+    func showBrushes() {
+        rememberColorIfNeeded()
+        tools.brushes()
+    }
     func showAdjust() { tools.adjust() }
+
+    private func rememberColorIfNeeded() {
+        guard tools.tray == .color else { return }
+        commitColorPreview()
+        editKit { $0.remember($0.color) }
+    }
+
     func dismissTray() {
-        if tools.tray == .color { editKit { $0.remember($0.color) } }
+        rememberColorIfNeeded()
         tools.close()
     }
 

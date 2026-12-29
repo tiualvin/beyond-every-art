@@ -25,11 +25,14 @@ final class CatalogIntegrationTests: XCTestCase {
 
     func testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch() throws {
         var checksums = [String: UInt64]()
-        var reward = RewardSimulation(reward: .moonriseCove)
-        let attempt = try XCTUnwrap(reward.start())
-        XCTAssertTrue(reward.finish(.complete, attempt: attempt, active: true, receipts: library.receipts))
+        for item in Reward.allCases where item.page != nil {
+            var reward = RewardSimulation(reward: item)
+            let attempt = try XCTUnwrap(reward.start())
+            XCTAssertTrue(reward.finish(.complete, attempt: attempt, active: true, receipts: library.receipts))
+        }
+        let access = CreativeAccess(premium: true)
         for (number, artwork) in Artwork.all.enumerated() {
-            try library.authorize(artwork)
+            try library.authorize(artwork, access: access)
             let guide = try guide(artwork)
             XCTAssertEqual(guide.width * guide.height, guide.labels.count)
             XCTAssertEqual(guide.count, artwork.sourceRegions + (artwork == .bakeryNap ? 1 : 0))
@@ -66,13 +69,16 @@ final class CatalogIntegrationTests: XCTestCase {
             XCTAssertEqual(library.summary(artwork).marks, 0)
             XCTAssertEqual(library.summary(artwork).history, 1)
         }
-        XCTAssertEqual(checksums.count, 13)
-        XCTAssertEqual(Set(checksums.values).count, 13)
-        let reopened = library.load()
+        XCTAssertEqual(checksums.count, Artwork.all.count)
+        XCTAssertEqual(Set(checksums.values).count, Artwork.all.count)
+        var reopened = library.load()
+        XCTAssertFalse(reopened.permits(.starGarden))
+        XCTAssertEqual(reopened[.starGarden].history, 1)
+        reopened.access = access
         var gallery = GallerySelection()
-        gallery.select(.studio)
+        gallery.selectProjects()
         XCTAssertEqual(Set(gallery.pages(from: reopened).map(\.id)), Set(Artwork.all.map(\.id)))
-        gallery.select(.favorites)
+        gallery.select(.library)
         gallery.filter = .inProgress
         XCTAssertEqual(gallery.pages(from: reopened).map(\.id), reopened.kit.favorites)
         for artwork in Artwork.all.reversed() {

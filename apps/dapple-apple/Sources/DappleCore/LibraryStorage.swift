@@ -36,7 +36,9 @@ struct LibraryStorage: Sendable {
     func load() -> GalleryCatalog {
         var result = GalleryCatalog(kit: preferences.load(), unlocked: receipts.unlocked)
         if !result.permits(result.kit.appearance) { result.kit.appearance = .system }
-        for page in result.available { result[page] = summary(page) }
+        for page in Artwork.all where page.access == .premium || result.permits(page) {
+            result[page] = summary(page)
+        }
         return result
     }
 
@@ -44,9 +46,9 @@ struct LibraryStorage: Sendable {
         PageStore.summary(root: root, artwork: artwork)
     }
 
-    func authorize(_ artwork: Artwork) throws {
+    func authorize(_ artwork: Artwork, access: CreativeAccess = CreativeAccess()) throws {
         guard Artwork.page(id: artwork.id) == artwork,
-            !artwork.isBonus || receipts.contains(.moonriseCove)
+            artwork.access.permits(access, earned: receipts.contains)
         else { throw Failure.unavailable }
     }
 
@@ -61,9 +63,11 @@ struct LibraryStorage: Sendable {
 
     /// Run off the main thread, only when the editor is closed. Reading the
     /// full document prevents a menu command from accepting partial recovery.
-    func change(_ action: PageEdit, guide: RegionGuide, revision: UInt64) throws -> PageSummary {
+    func change(
+        _ action: PageEdit, guide: RegionGuide, revision: UInt64, access: CreativeAccess = CreativeAccess()
+    ) throws -> PageSummary {
         let artwork = guide.artwork
-        try authorize(artwork)
+        try authorize(artwork, access: access)
         let store = PageStore(root: root, guide: guide)
         let book = try store.open()
         guard book.recovery == nil else { throw PageStoreError.recoveryRequired }

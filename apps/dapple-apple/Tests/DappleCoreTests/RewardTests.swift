@@ -52,7 +52,7 @@ final class RewardTests: XCTestCase {
         XCTAssertTrue(loaded.permits(.dusk))
         XCTAssertEqual(loaded.kit.appearance, .dusk)
         try Data("bad settings".utf8).write(to: root.appendingPathComponent("tools-v1.json"))
-        XCTAssertEqual(storage.load().unlocked, Set(Reward.allCases))
+        XCTAssertEqual(storage.load().unlocked, [.moonriseCove, .dawnAndDusk])
     }
 
     func testThemeOnlyNeverUnlocksBonusOrRecolorsArt() throws {
@@ -74,6 +74,21 @@ final class RewardTests: XCTestCase {
         XCTAssertFalse(store.receipts.contains(.moonriseCove))
         try Data("truncated".utf8).write(to: file)
         XCTAssertEqual(store.load().unlocked, [])
+    }
+
+    func testRewardStaysBoundToSelectedPrintAndCannotGrantPremium() throws {
+        let storage = LibraryStorage(root: root)
+        var flow = RewardSimulation(reward: .daybreakPeaks)
+        let id = try XCTUnwrap(flow.start())
+        XCTAssertTrue(flow.finish(.complete, attempt: id, active: true, receipts: storage.receipts))
+        XCTAssertEqual(storage.load().unlocked, [.daybreakPeaks])
+        XCTAssertNoThrow(try storage.authorize(.daybreakPeaks))
+        XCTAssertThrowsError(try storage.authorize(.moonriseCove, access: CreativeAccess(premium: true)))
+        for page in [Artwork.starGarden, .aboveTheClouds] {
+            XCTAssertThrowsError(try storage.authorize(page))
+            XCTAssertNoThrow(try storage.authorize(page, access: CreativeAccess(premium: true)))
+            XCTAssertFalse(storage.load().permits(page))
+        }
     }
 
     func testCannotGrantOnWriteFailure() throws {

@@ -37,8 +37,29 @@ struct Artwork: Identifiable, Hashable, Sendable {
     var guideVersion: String { guideHash + "/apple-1" }
     var imageExtension: String { kind == .drawing ? "png" : "jpg" }
     var hasStarter: Bool { kind == .illustration }
-    var isBonus: Bool { id == Self.moonriseCove.id }
+
+    enum Access: Equatable, Sendable {
+        case free, rewarded(Reward), premium
+
+        func permits(_ access: CreativeAccess, earned: (Reward) -> Bool) -> Bool {
+            switch self {
+            case .free: return true
+            case .rewarded(let reward): return earned(reward)
+            case .premium: return access.premium
+            }
+        }
+    }
+
+    var access: Access {
+        if self == .starGarden || self == .aboveTheClouds { return .premium }
+        if let reward = Reward(rawValue: id), reward.page != nil { return .rewarded(reward) }
+        return .free
+    }
+
     var groupName: String { collection ?? category }
+
+    // This edition credits the studio. Collection names are not artist names.
+    var artistCredit: String { "Beyond Every Art" }
 
     // The four examples have a stable order, below any actual edit date.
     var starterOrder: Int {
@@ -51,6 +72,6 @@ struct Artwork: Identifiable, Hashable, Sendable {
         }
     }
     var initiallyColored: Bool { starterOrder > 0 }
-    static var free: [Artwork] { all.filter { !$0.isBonus } }
+    static var free: [Artwork] { all.filter { $0.access == .free } }
     static func page(id: String) -> Artwork? { all.first { $0.id == id } }
 }

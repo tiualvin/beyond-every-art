@@ -148,7 +148,7 @@ private struct TraySwitch: ToggleStyle {
                             .frame(width: 20, height: 20).padding(3)
                     }
                     .frame(width: 44, height: 26)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: configuration.isOn)
+                    .animation(reduceMotion ? nil : GleamMotion.selection, value: configuration.isOn)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
@@ -165,6 +165,8 @@ struct LevelControl: View {
     let suffix: String
     let large: Bool
     @Binding var value: Int
+    var trackColors: [Color]? = nil
+    @Environment(\.layoutDirection) private var direction
 
     private var fraction: CGFloat {
         CGFloat(value - range.lowerBound) / CGFloat(range.upperBound - range.lowerBound)
@@ -206,13 +208,22 @@ struct LevelControl: View {
             GeometryReader { proxy in
                 let length = max(1, proxy.size.width - 24)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.48))
-                        .frame(width: length, height: 5)
-                        .offset(x: 12)
-                    Capsule().fill(Color.primary)
-                        .frame(width: fraction * length, height: 5)
-                        .offset(x: 12)
-                    Circle().fill(Color.primary)
+                    if let trackColors {
+                        Capsule()
+                            .fill(LinearGradient(colors: trackColors, startPoint: .leading, endPoint: .trailing))
+                            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.23), lineWidth: 1))
+                            .frame(width: length, height: 7)
+                            .offset(x: 12)
+                    } else {
+                        Capsule().fill(Color.primary.opacity(0.48))
+                            .frame(width: length, height: 5)
+                            .offset(x: 12)
+                        Capsule().fill(Color.primary)
+                            .frame(width: fraction * length, height: 5)
+                            .offset(x: 12)
+                    }
+                    Circle().fill(trackColors == nil ? Color.primary : Color.white)
+                        .overlay(Circle().strokeBorder(.black.opacity(trackColors == nil ? 0 : 0.48), lineWidth: 1))
                         .frame(width: 20, height: 20)
                         .offset(x: 2 + fraction * length)
                 }
@@ -227,7 +238,8 @@ struct LevelControl: View {
                 Color.clear.contentShape(Rectangle())
                     .gesture(
                         DragGesture(minimumDistance: 0).onChanged { drag in
-                            let u = min(1, max(0, (drag.location.x - 12) / max(1, proxy.size.width - 24)))
+                            let relative = min(1, max(0, (drag.location.x - 12) / max(1, proxy.size.width - 24)))
+                            let u = direction == .rightToLeft ? 1 - relative : relative
                             let next =
                                 range.lowerBound + Int((CGFloat(range.upperBound - range.lowerBound) * u).rounded())
                             if next != value { value = next }

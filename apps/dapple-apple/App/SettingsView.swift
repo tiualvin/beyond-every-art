@@ -13,7 +13,6 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Settings").galleryTitle()
             VStack(alignment: .leading, spacing: 12) {
                 Text("Appearance").font(.headline).accessibilityAddTraits(.isHeader)
                 LazyVGrid(
@@ -70,7 +69,18 @@ struct SettingsView: View {
                 .accessibilityIdentifier("haptic-feedback")
             }
 
-            group("Studio") {
+            group("Color tools") {
+                NavigationLink(value: GalleryDestination.palettes) {
+                    HStack {
+                        Label("My palettes", systemImage: "swatchpalette")
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote.bold())
+                    }
+                    .frame(minHeight: 54)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("my-palettes")
+                Divider()
                 Button {
                     palettes = true
                 } label: {
@@ -108,11 +118,26 @@ struct SettingsView: View {
                 .frame(minHeight: 54)
             }
 
+            #if DEBUG
+                group("Premium preview") {
+                    Toggle(isOn: Binding(get: { shelf.previewPremium }, set: { shelf.previewPremium = $0 })) {
+                        Label("Try Premium", systemImage: "paintbrush.pointed")
+                    }
+                    .frame(minHeight: 54)
+                    .accessibilityIdentifier("preview-premium")
+                    Text(
+                        "Test for this session only, with no purchase. Free includes two books, three palettes, journal history and finished art. Turning this off keeps everything you made."
+                    )
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
+                }
+            #endif
+
             Button {
                 about = true
             } label: {
                 HStack {
-                    Label("About Dapple", systemImage: "info.circle")
+                    Label("About Gleam", systemImage: "info.circle")
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.bold())
                 }
@@ -123,7 +148,7 @@ struct SettingsView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("about-dapple")
             .sheet(isPresented: $about) {
-                AboutDapple().presentationDetents([.medium, .large])
+                AboutGleam().presentationDetents([.medium, .large])
             }
         }
     }
@@ -237,13 +262,13 @@ struct ThemePreview: View {
     // the currently selected appearance. System shows both halves together.
     private func sample(_ theme: Appearance) -> some View {
         VStack(spacing: 5) {
-            Image(systemName: "magnifyingglass")
+            Image(systemName: "house.fill")
                 .font(.system(size: 8, weight: .semibold))
                 .foregroundStyle(theme.accent)
                 .padding(.leading, 5)
                 .frame(maxWidth: .infinity, minHeight: 12, alignment: .leading)
                 .background(theme.panel, in: Capsule())
-            PageImage(shelf: shelf, page: .bakeryNap, featured: true)
+            PageImage(shelf: shelf, page: .bakeryNap)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             HStack(spacing: 4) {
                 ForEach(Palette.all[shelf.kit.palette].colors.prefix(4), id: \.self) { color in
@@ -311,20 +336,21 @@ private struct PaletteChoices: View {
     }
 }
 
-private struct AboutDapple: View {
+private struct AboutGleam: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Dapple is a coloring book from Beyond Every Art.")
+                    GleamMark()
+                    Text("Gleam is a coloring book from Beyond Every Art.")
                         .font(.system(.title2, design: .serif, weight: .bold))
                     Text(
-                        "Drawings, favorites and test unlocks stay on this device. Removing Dapple can remove your work."
+                        "Drawings, favorites and test unlocks stay on this device. Removing Gleam can remove your work."
                     )
                     Text("Your Library").font(.headline).accessibilityAddTraits(.isHeader)
                     Text(
-                        "Choose Levels to browse by difficulty. Hold a drawing or tap its three dots to save it to Favorites, hide starter colors or mark it finished. Drawing again moves it back to In progress."
+                        "Choose Levels to browse by difficulty. Hold a drawing or tap its three dots to save it to Library, hide starter colors or mark it finished. Find unfinished and completed work under Library → Projects."
                     )
                     Text("On the page").font(.headline).accessibilityAddTraits(.isHeader)
                     Text(
@@ -341,7 +367,7 @@ private struct AboutDapple: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(22)
             }
-            .navigationTitle("About Dapple")
+            .navigationTitle("About Gleam")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

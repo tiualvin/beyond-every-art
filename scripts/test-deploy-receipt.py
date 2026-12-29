@@ -39,8 +39,14 @@ case "$1" in
   fetch) exit 0 ;;
   rev-parse) if [ -f "$DEPLOY_PATH/reset" ]; then echo "$DEPLOY_SHA"; else echo "$CURRENT_SHA"; fi ;;
   merge-base)
-    if [ "$4" = origin/main ]; then exit 0; fi
-    if [ "$CASE" = normal ]; then [ "$3" = "$OLD_SHA" ] && [ "$4" = "$DEPLOY_SHA" ]; else [ "$3" = "$DEPLOY_SHA" ] && [ "$4" = "$CURRENT_SHA" ]; fi ;;
+    if [ "$4" = origin/main ]; then
+      if [ "$CASE" = unmerged_checkout ] && [ "$3" = "$CURRENT_SHA" ]; then exit 1; fi
+      exit 0
+    fi
+    case "$CASE" in
+      normal|recreate_*) [ "$3" = "$OLD_SHA" ] && [ "$4" = "$DEPLOY_SHA" ] ;;
+      *) [ "$3" = "$DEPLOY_SHA" ] && [ "$4" = "$CURRENT_SHA" ] ;;
+    esac ;;
   reset) echo reset >> "$MUTATIONS"; touch "$DEPLOY_PATH/reset" ;;
   *) exit 97 ;;
 esac
@@ -49,20 +55,31 @@ esac
 DOCKER = r"""
 case "$*" in
   "compose ps -q caddy") if [ "$CASE" != missing_proxy ]; then echo proxy; fi ;;
-  "inspect -f {{.State.Status}} proxy") if [ "$CASE" = restarting ]; then echo restarting; else echo running; fi ;;
+  "inspect -f {{.State.Status}} proxy")
+    if [ "$CASE" = restarting ] || { [ "$CASE" = recreate_proxy_bad ] && [ -f "$DEPLOY_PATH/recreated" ]; }; then
+      echo restarting
+    else
+      echo running
+    fi ;;
   "compose exec -T caddy sha256sum /etc/caddy/Caddyfile"|"compose exec -T caddy sha256sum /srv/ads.txt")
     # Mimic a process that consumes its stdin. The runner must not be streaming
     # the rest of the executing remote script through this file descriptor.
     cat >/dev/null
     case "$CASE" in
-      stale) echo "wrong file" ;;
+      stale|recreate_stale) echo "wrong file" ;;
+      recreate_ok|recreate_proxy_bad) if [ -f "$DEPLOY_PATH/recreated" ]; then echo "same file"; else echo "wrong file"; fi ;;
       checksum_error) exit 1 ;;
       empty_checksum) exit 0 ;;
       *) echo "same file" ;;
     esac ;;
   "compose exec -T app printenv SOURCE_COMMIT")
-    if [ "$CASE" = wrong_stamp ]; then echo "$OLD_SHA"; elif [ "$CASE" = normal ]; then echo "$DEPLOY_SHA"; else echo "$CURRENT_SHA"; fi ;;
+    case "$CASE" in
+      wrong_stamp) echo "$OLD_SHA" ;;
+      normal|recreate_*) echo "$DEPLOY_SHA" ;;
+      *) echo "$CURRENT_SHA" ;;
+    esac ;;
   "compose exec -T app node -e "*) if [ "$CASE" = health_error ]; then exit 1; else echo "Verified internal app health: ok"; fi ;;
+  "compose up -d --force-recreate caddy") echo "$*" >> "$MUTATIONS"; touch "$DEPLOY_PATH/recreated" ;;
   "compose build "*|"compose run "*|"compose pull "*|"compose up "*) echo "$*" >> "$MUTATIONS" ;;
   "compose ps --all"|"compose logs "*) exit 0 ;;
   *) echo "unexpected docker: $*" >&2; exit 96 ;;
@@ -114,6 +131,9 @@ if __name__ == "__main__":
     run_case("newer", NEWER, True)
     for failure in ("restarting", "missing_proxy", "stale", "checksum_error",
                     "empty_checksum", "missing_host", "health_error", "wrong_stamp",
-                    "truncated", "pair_only", "wrong_pair"):
+                    "truncated", "pair_only", "wrong_pair", "unmerged_checkout"):
         run_case(failure, NEWER, False)
     run_case("normal", OLDER, True, mutates=True)
+    run_case("recreate_ok", OLDER, True, mutates=True)
+    run_case("recreate_proxy_bad", OLDER, False, mutates=True)
+    run_case("recreate_stale", OLDER, False, mutates=True)

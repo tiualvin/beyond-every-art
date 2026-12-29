@@ -42,11 +42,33 @@ while IFS=$'\t' read -r kind identifier version name; do
     for test in testCloseRelaunchUndoRedoStarterAndToolMemory testAdjustDrawCloseColdResumeAndDiscardedUndoCache \
         testLibraryPaintHistoryAndColdResume testMovementFocusRotationAndCleanDismissal \
         testClippedAwningAndColorAfterEraser testLargeTypeDarkControls \
+        testAnchoredBrushStripColorShortcutAndHistory testPullDownTrayKeepsPigmentHistoryAndTool testMixColorAndResume \
+        testWheelPreviewCommitsOnceBeforeDrawingSuspendingOrClosing \
+        testOpeningUsesTheActualPrintThenLandsExactlyOnFit testOpeningRejectsOffscreenInvalidAndPreRotationLocations \
+        testFailedOpenClearsThePrintAndReenablesBrowsing testPrintOriginFollowsHostScrollingAndDetachment \
+        testOpeningPrintCannotSwitchDocumentsBlockRecoveryOrSurviveAStaleCallback \
+        testAllPagesOpenAndRefitUprightAcrossOrientationChanges testScenicPagesOpenInLandscapeAndReturnToFit \
+        testTabletToolbarsShareTheSafeCenterAndSpreadTheirTargets \
+        testTabletFitKeepsCenteredPaperClearOfControlsAndAllMenuChoices \
         testFillDrawAboveControlsAndRestoreFit testSoftwareFillHasNoGapWithToolsVisible \
         testWriterRetainsRecoveryGateAndAcceptsSubsequentEdits \
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
-        testGalleryDockSelectionAndReselection testSettingsFixedModePaletteAndLandscape \
+        testCarouselPaywallCancelActivateAndExpire testHomeFeatureDestinations testPremiumPageRequiresSessionAfterColdLaunch \
+        testHomeAndVisualStudioRoutes testDraftSaveAndDiscardWaitForInFlightAutosave \
+        testJournalAndBookUseOneDrawingWithProtectedNotesAcrossLaunch \
+        testTodayHonorsTheLinkedDrawingAndNeverSubstitutesALockedOrMissingPage \
+        testPortfolioExportRequiresPreviewAndKeepsPageCount testTodayJournalDrawReflectColdReturnEditAndDelete \
+        testQuickJournalSaveAndRecoverAColorOnlyDraft \
+        testBookCurlHasOneOrTwoFacesAndASafeLastVerso testFourStudioCoversOpenTheBoundCollectionReader \
+        testHighlightedBookPreviewTurnRotateAndColdReturn testPaletteAndPremiumPreviewReturnToFree \
+        testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
+        testThemesGridCollectionsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
+        testSearchDockFollowsKeyboardAndBroadensFlowerResults \
+        testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningHomeKeepsContinueAboveCarousel \
+        testSearchSurvivesDrawingAndReturnsToTheOriginalSection testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve \
+        testHomeArtworkChangesTheGlassUnderTheDock \
+        testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \
         testFirstStrokeThroughTrayKeepsOriginalContactPressureRegionAndPose \
@@ -57,7 +79,7 @@ while IFS=$'\t' read -r kind identifier version name; do
             failed=1
         fi
     done
-    for test in testCompositeMatchesCPUAfterDirtyUploadEraseAndUndo testTiltedFitZoomAndEdgeToEdgeFill \
+    for test in testCompositeMatchesCPUAfterDirtyUploadEraseAndUndo testUprightFitRotationZoomAndEdgeToEdgeFill \
         testVectorPrintAndThemedDeskMatchCPU; do
         if grep -Ei "$test.*skipped" "$work/$kind.log" >/dev/null; then
             echo "$kind skipped $test. Metal validation is outstanding." >&2
@@ -69,7 +91,7 @@ while IFS=$'\t' read -r kind identifier version name; do
     done
 done < "$work/targets.tsv"
 echo "Review the .xcresult reports in $work"
-if [ "$phone" = 0 ]; then echo "iOS 26+ iPhone system tab bar check outstanding." >&2; fi
+if [ "$phone" = 0 ]; then echo "iOS 26+ iPhone dock check outstanding." >&2; fi
 if [ "$legacy" = 0 ]; then echo "iOS 17–18 iPhone fallback check outstanding." >&2; fi
 if [ "$pad" = 0 ] || [ $((phone + legacy)) = 0 ]; then
     echo "The full check needs an available iPhone and iPad Simulator running iOS 17 or later." >&2

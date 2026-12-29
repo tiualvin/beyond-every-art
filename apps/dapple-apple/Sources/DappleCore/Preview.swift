@@ -22,15 +22,31 @@ enum BrushPreview {
     static let height = 48
     static let scale = 2
 
+    /// Keep two sets of five pixel buffers (660 KiB) per open editor.
+    /// Switching between Brushes, Adjust and Color can reuse unchanged nib
+    /// renders. The actor has no reference to the canvas or its paint surface.
+    actor Samples {
+        private var entries: [(key: Key, data: Data)] = []
+
+        func pixels(brush: Brush, kit: BrushKit) throws -> Data {
+            try Task.checkCancellation()
+            let key = Key(brush: brush, kit: kit)
+            if let index = entries.firstIndex(where: { $0.key == key }) {
+                let item = entries.remove(at: index)
+                entries.append(item)
+                return item.data
+            }
+            let data = try BrushPreview.image(brush: brush, kit: kit)
+            if entries.count == 2 * Brush.allCases.count { entries.removeFirst() }
+            entries.append((key, data))
+            return data
+        }
+    }
+
     /// Contrast the sample against a neutral surface while retaining the
     /// exact selected pigment and opacity. In particular, white stays visible.
     static func darkBackground(color: UInt32, darkChrome: Bool) -> Bool {
-        func linear(_ bits: UInt32) -> Double {
-            let s = Double(bits & 255) / 255
-            return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
-        }
-        let luma = 0.2126 * linear(color >> 16) + 0.7152 * linear(color >> 8) + 0.0722 * linear(color)
-        return luma > (darkChrome ? 0.19 : 0.48)
+        PigmentContrast.luminance(color) > (darkChrome ? 0.19 : 0.48)
     }
 
     static func image(brush: Brush, kit: BrushKit) throws -> Data {

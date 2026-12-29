@@ -1,5 +1,17 @@
 import Foundation
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 import Observation
+
+/// Ephemeral, never persisted. The snapshot contains just the print, never a
+/// screen capture, journal text or controls. The editor still loads from disk.
+struct OpeningPrint: Identifiable {
+    let id = UUID()
+    let page: Artwork
+    let image: CGImage
+    let source: PrintLocation?
+}
 
 /// The gallery owns the preferences until the editor opens. Finish the last
 /// queued write before handing the book to the editor's independent save queue.
@@ -12,11 +24,24 @@ final class Bookshelf {
     }
 
     let storage: LibraryStorage
+    let collection: PersonalStore<CreativeShelf>
+    let journal: PersonalStore<ColorJournal>
+    var composing: JournalDraft?
+    private(set) var editorOrigin = "Home"
+    var access: CreativeAccess { catalog.access }
+    #if DEBUG
+        var previewPremium: Bool {
+            get { access.premium }
+            set { catalog.access.premium = newValue }
+        }
+    #endif
     let previews: PagePreviews
     let offersTestAds: Bool
     private(set) var catalog: GalleryCatalog
     private(set) var today = DailyPage.page(on: Date())
+    private(set) var localDay = LocalDay()
     private(set) var studio: Studio?
+    private(set) var opening: OpeningPrint?
     private(set) var busy = false
     private(set) var settingsIssue = false
     private(set) var savingSettings = false
@@ -31,6 +56,9 @@ final class Bookshelf {
     init(storage: LibraryStorage, catalog: GalleryCatalog, arguments: [String] = ProcessInfo.processInfo.arguments)
     {
         self.storage = storage
+        let files = CreativeFiles(root: storage.root)
+        collection = PersonalStore(files.shelf, initial: CreativeShelf())
+        journal = PersonalStore(files.journal, initial: ColorJournal())
         self.catalog = catalog
         previews = PagePreviews(library: storage)
         #if DEBUG
@@ -43,7 +71,9 @@ final class Bookshelf {
     var kit: BrushKit { catalog.kit }
 
     func refreshDay() {
-        today = DailyPage.page(on: Date())
+        let date = Date()
+        today = DailyPage.page(on: date)
+        localDay = LocalDay(date)
     }
 
     func editKit(_ edit: (inout BrushKit) -> Void) {
@@ -75,21 +105,39 @@ final class Bookshelf {
         }
     }
 
-    func open(_ page: Artwork) {
+    func finishOpening(_ id: UUID) {
+        // A previous animation can complete after a cancellation or retry.
+        if opening?.id == id { opening = nil }
+    }
+
+    func open(_ page: Artwork, from origin: String? = nil, preview: OpeningPrint? = nil) {
         guard !busy, studio == nil, catalog.permits(page) else { return }
+        editorOrigin = origin ?? selection.tab.rawValue
+        let needsReview = catalog[page].needsReview
+        opening = !needsReview && preview?.page == page ? preview : nil
         busy = true
         Task {
             defer { busy = false }
             await settingsTask?.value
-            let library = storage, tools = kit
+            let library = storage, tools = kit, access = self.access
             do {
                 let book = try await Task.detached(priority: .userInitiated) {
-                    try OpenBook.load(page, from: library, kit: tools)
+                    try OpenBook.load(page, from: library, kit: tools, access: access)
                 }.value
-                let editor = Studio(book)
-                if book.recovery == nil { editor.open() }
+                // A quick first tap can land before the launch task finishes.
+                if !collection.loaded && !collection.unavailable { await collection.load() }
+                let editor = Studio(book, personalPalettes: collection.value.palettes)
+                if book.recovery == nil {
+                    if preview == nil && !needsReview {
+                        opening = OpeningPrint(page: page, image: book.cover, source: nil)
+                    }
+                    editor.open()
+                } else {
+                    opening = nil
+                }
                 studio = editor
             } catch {
+                opening = nil
                 showProblem(error, page: page)
             }
         }
@@ -97,6 +145,7 @@ final class Bookshelf {
 
     func cancelRecovery() {
         guard let editor = studio, editor.recovery != nil, !editor.busy else { return }
+        opening = nil
         studio = nil
     }
 
@@ -109,25 +158,37 @@ final class Bookshelf {
             if summary != catalog[page] {
                 await previews.refresh(page, summary: summary, cover: editor.cover)
             }
+            let previous = catalog[page]
             catalog[page] = summary
             lastDisplays[page.id] = editor.gpu == nil || editor.softwareDisplay ? "Software" : "Metal"
             catalog.kit = editor.kit
+            opening = nil
             studio = nil
             busy = false
             if settingsIssue { saveSettings() }
+            if editor.changedMarks && previous.revision != summary.revision {
+                let day = LocalDay()
+                await collection.change { $0.record(page, before: previous, after: summary, day: day) }
+            }
         }
     }
 
     func change(_ page: Artwork, _ edit: LibraryStorage.PageEdit) {
         guard !busy, studio == nil, catalog.permits(page) else { return }
         busy = true
-        let library = storage, revision = catalog[page].revision
+        let library = storage, previous = catalog[page]
+        let revision = previous.revision, access = self.access
         Task {
             defer { busy = false }
             do {
                 catalog[page] = try await Task.detached(priority: .userInitiated) {
-                    try library.change(edit, guide: ArtResources.guide(for: page), revision: revision)
+                    try library.change(
+                        edit, guide: ArtResources.guide(for: page), revision: revision, access: access)
                 }.value
+                if edit == .finished(true) {
+                    let result = catalog[page], day = LocalDay()
+                    await collection.change { $0.record(page, before: previous, after: result, day: day) }
+                }
             } catch {
                 catalog[page] = await Task.detached { library.summary(page) }.value
                 showProblem(error, page: page)
@@ -139,7 +200,7 @@ final class Bookshelf {
         let detail: String
         switch error {
         case PageStoreError.newerFormat:
-            detail = "This drawing needs a newer version of Dapple. Its files are unchanged."
+            detail = "This drawing needs a newer version of Gleam. Its files are unchanged."
         case PageStoreError.incompatiblePage:
             detail = "The save belongs to a different edition of the artwork. Its files are unchanged."
         case PageStoreError.recoveryRequired:
@@ -147,7 +208,7 @@ final class Bookshelf {
         case PageStoreError.changedOnDisk:
             detail = "The saved drawing changed. Check the page before trying again."
         default:
-            detail = "Dapple couldn’t read or save this page. Check available storage and try again."
+            detail = "Gleam couldn’t read or save this page. Check available storage and try again."
         }
         problem = Problem(title: page.title, detail: detail)
     }
@@ -156,8 +217,6 @@ final class Bookshelf {
     func applyReward(_ item: Reward) {
         guard offersTestAds, reward == item, storage.receipts.contains(item) else { return }
         catalog.unlocked.insert(item)
-        if item == .moonriseCove {
-            catalog[.moonriseCove] = storage.summary(.moonriseCove)
-        }
+        if let page = item.page { catalog[page] = storage.summary(page) }
     }
 }

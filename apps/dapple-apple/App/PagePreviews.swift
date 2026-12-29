@@ -21,8 +21,12 @@ actor PagePreviews {
 
     func clear() { images.removeAllObjects() }
 
-    func thumbnail(for page: Artwork, summary: PageSummary) -> CGImage? {
+    func thumbnail(
+        for page: Artwork, summary: PageSummary, access: CreativeAccess = CreativeAccess()
+    ) -> CGImage? {
         guard !Task.isCancelled else { return nil }
+        // Never show cached personal marks on a locked Premium teaser.
+        if page.access == .premium && !access.premium { return Self.example(page) }
         let name = key(page, summary)
         if let image = images.object(forKey: name) { return image }
         let rendered = autoreleasepool { () -> CGImage? in
@@ -34,7 +38,7 @@ actor PagePreviews {
                 return Self.example(page)
             }
             do {
-                try library.authorize(page)
+                try library.authorize(page, access: access)
                 let (guide, layer) = try ArtResources.load(page)
                 let opened = try PageStore(root: library.root, guide: guide).open()
                 try Task.checkCancellation()
@@ -89,5 +93,34 @@ actor PagePreviews {
         context.interpolationQuality = .high
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return context.makeImage()
+    }
+}
+
+extension PagePreviews {
+    /// Work on the preview actor, never the editor surface or its input queue.
+    func palette(for page: Artwork, summary: PageSummary, access: CreativeAccess) -> [UInt32] {
+        guard summary.finished, !summary.needsReview,
+            let image = thumbnail(for: page, summary: summary, access: access),
+            let space = CGColorSpace(name: CGColorSpace.sRGB)
+        else { return [] }
+        let side = 80
+        var bytes = Array(repeating: UInt8(255), count: side * side * 4)
+        return bytes.withUnsafeMutableBytes { (data: UnsafeMutableRawBufferPointer) -> [UInt32] in
+            let bitmap = CGBitmapInfo.byteOrder32Big.union(
+                CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))
+            guard let buffer = data.baseAddress,
+                let context = CGContext(
+                    data: buffer, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                    space: space, bitmapInfo: bitmap.rawValue)
+            else { return [] }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            let pixels: [UInt32] = stride(from: 0, to: data.count, by: 4).map { i in
+                let red = UInt32(data[i]) << 16
+                let green = UInt32(data[i + 1]) << 8
+                return red | green | UInt32(data[i + 2])
+            }
+            return PaletteWorkshop.extract(pixels)
+        }
     }
 }

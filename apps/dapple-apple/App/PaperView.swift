@@ -39,6 +39,7 @@ final class PaperView: UIView {
     private var fallbackImage: UIImage?
     private var fallbackPixels = Data()
     private var paused = false
+    private var awaitingFirstFrame = true
     private var lastTools: ToolState?
     private var lastFit: Bool?
     var displayActive: Bool {
@@ -216,6 +217,14 @@ final class PaperView: UIView {
         setNeedsDisplay()
     }
 
+    /// A successful GPU command or software draw is enough to begin the
+    /// handoff. This is not a display timing or touch-latency measurement.
+    func completedPaperFrame() {
+        guard awaitingFirstFrame else { return }
+        awaitingFirstFrame = false
+        DispatchQueue.main.async { [weak studio] in studio?.firstFrameReady = true }
+    }
+
     func render() {
         guard !paused else { return }
         if let metal { metal.setNeedsDisplay() } else { setNeedsDisplay() }
@@ -264,6 +273,7 @@ final class PaperView: UIView {
         paper.addClip()
         fallbackImage?.draw(in: input.pose.sheet)
         context.restoreGState()
+        if fallbackImage != nil { completedPaperFrame() }
     }
 
     @objc private func reveal() -> Bool {

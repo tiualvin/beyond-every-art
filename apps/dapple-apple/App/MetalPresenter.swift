@@ -211,6 +211,7 @@ final class MetalPresenter: NSObject, MTKViewDelegate {
                     if self.commandRetries > 2 { host.useSoftwareDisplay() } else { view?.setNeedsDisplay() }
                 } else {
                     self.commandRetries = 0
+                    host.completedPaperFrame()
                     if self.pending { view?.setNeedsDisplay() }
                 }
             }
