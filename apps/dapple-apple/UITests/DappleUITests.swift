@@ -610,11 +610,22 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(find("undo").isEnabled)
     }
 
-    private func openSearch() {
+    private func openSearch(keepFocus: Bool = false) {
         tap("open-search")
-        XCTAssertTrue(find("close-search").isHittable)
+        // Focus is delayed until the section pill has contracted. It also
+        // works with a hardware keyboard attached to the simulator.
+        let hide = find("hide-search-keyboard")
+        let field = find("search-drawings")
+        let close = find("close-search")
+        XCTAssertTrue(close.isHittable)
+        XCTAssertEqual(close.label, "Close search")
+        XCTAssertGreaterThanOrEqual(close.frame.minX, field.frame.maxX)
+        XCTAssertEqual(close.frame.midY, field.frame.midY, accuracy: 2)
         XCTAssertEqual(find("gallery-heading").label, "Search")
-        XCTAssertTrue(find("search-drawings").exists)
+        if !keepFocus {
+            hide.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        }
         XCTAssertFalse(item("tab-home").exists && item("tab-home").isHittable)
     }
 
@@ -622,7 +633,7 @@ final class DappleUITests: XCTestCase {
     /// viewport on compact phones. Never tap through the floating controls.
     private func revealGallery(_ id: String, towardsTop: Bool = false) {
         let list = find("gallery-scroll")
-        let dock = item("tab-home")
+        let dock = item("search-drawings").exists ? item("search-drawings") : item("tab-home")
         let bottom = dock.exists && dock.isHittable ? dock.frame.minY : list.frame.maxY
         for _ in 0..<16 {
             let element = item(id)
@@ -689,7 +700,6 @@ final class DappleUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(window.maxY - dock.maxY, 0)
         XCTAssertEqual(dock.midX, window.midX, accuracy: 6)
         if selected == "Library" { XCTAssertFalse(item("drawing-count").exists) }
-        let nativeTabBar = app.tabBars.firstMatch.exists
         for (name, button) in zip(names, buttons) {
             XCTAssertTrue(button.isHittable, name)
             XCTAssertEqual(button.label, name)
@@ -698,13 +708,7 @@ final class DappleUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, name)
             XCTAssertEqual(button.frame.width, first.width, accuracy: 1, name)
             XCTAssertEqual(button.frame.midY, first.midY, accuracy: 1, name)
-            // UIKit expands neighboring accessibility frames past the visible
-            // edges. Each tab must still have its own 44-point tap target.
-            let frame = button.frame
-            let target =
-                nativeTabBar
-                ? CGRect(x: frame.midX - 22, y: frame.midY - 22, width: 44, height: 44)
-                : frame.insetBy(dx: 1, dy: 1)
+            let target = button.frame.insetBy(dx: 1, dy: 1)
             for other in buttons where other.label != name {
                 XCTAssertFalse(target.intersects(other.frame), name)
             }
@@ -718,7 +722,9 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(item("continue-bakery-nap").exists)
         let gear = find("open-settings")
         XCTAssertGreaterThan(gear.frame.midX, find("gallery-heading").frame.maxX)
-        let themes = find("browse-themes")
+        let themes = find("today-themes")
+        XCTAssertEqual(themes.label, "Today & Themes")
+        XCTAssertFalse(item("browse-themes").exists)
         let rail = find("home-carousel")
         XCTAssertLessThanOrEqual(themes.frame.maxY, rail.frame.minY)
         XCTAssertTrue(rail.frame.intersects(find(dailyOffer()).frame))
@@ -772,8 +778,8 @@ final class DappleUITests: XCTestCase {
 
     func testThemesGridCollectionsAndLastPageClearTheDock() {
         app.launch()
-        tap("browse-themes")
-        menu("theme-filter-animals", label: "Animals")
+        openSearch()
+        tap("filter-animals")
         XCTAssertTrue(find("filter-animals").isSelected)
         revealGallery("open-bakery")
         let first = find("open-bakery")
@@ -783,7 +789,7 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue((first.value as? String)?.contains("Little Companions") == true)
         XCTAssertTrue((first.value as? String)?.contains("Free") == true)
         XCTAssertFalse((first.value as? String)?.contains("Beyond Every Art") == true)
-        record("Animals after opening Themes")
+        record("Animals in Search")
         XCTAssertFalse(item("open-search").exists)
         XCTAssertTrue(find("filter-animals").isSelected)
         tap("filter-all")
@@ -794,7 +800,7 @@ final class DappleUITests: XCTestCase {
         // Even the daily page belongs to the complete Search catalogue.
         for _ in 0..<10 {
             list.swipeUp()
-            if last.exists && last.isHittable && last.frame.maxY <= list.frame.maxY { break }
+            if last.exists && last.isHittable && last.frame.maxY <= dock.frame.minY { break }
         }
         XCTAssertTrue(last.isHittable)
         XCTAssertLessThanOrEqual(last.frame.maxY, dock.frame.minY)
@@ -805,6 +811,30 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(item("filter-all").exists)
     }
 
+    func testSearchFocusAndCloseRestoreScrolledHome() {
+        app.launch()
+        revealGallery("home-cozy")
+        let start = find("home-cozy").frame.midY
+        openSearch(keepFocus: true)
+        let field = find("search-drawings")
+        field.typeText("flower")
+        XCTAssertEqual(field.value as? String, "flower")
+        let close = find("close-search")
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists && keyboard.frame.width >= app.frame.width * 0.9 {
+            XCTAssertLessThanOrEqual(close.frame.maxY, keyboard.frame.minY + 1)
+        }
+        XCTAssertLessThan(find("clear-search").frame.maxX, close.frame.minX)
+        tap("clear-search")
+        XCTAssertTrue(find("hide-search-keyboard").exists)
+        record("Focused Search with a separate glass close button")
+        tap("close-search")
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        checkDock("Home")
+        XCTAssertEqual(find("home-cozy").frame.midY, start, accuracy: 2)
+        XCTAssertFalse(item("search-drawings").exists)
+    }
+
     func testSearchDockFollowsKeyboardAndBroadensFlowerResults() {
         app.launch()
         openSearch()
@@ -812,7 +842,7 @@ final class DappleUITests: XCTestCase {
         let field = find("search-drawings")
         let list = find("gallery-scroll")
         let resting = field.frame
-        XCTAssertLessThanOrEqual(list.frame.maxY, resting.minY + 1)
+        XCTAssertGreaterThan(list.frame.maxY, resting.midY)
         XCTAssertLessThan(app.frame.maxY - resting.maxY, 64)
         field.tap()
         field.typeText("flower")
@@ -824,7 +854,7 @@ final class DappleUITests: XCTestCase {
             XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1)
             XCTAssertLessThan(field.frame.midY, resting.midY)
         }
-        XCTAssertLessThanOrEqual(list.frame.maxY, field.frame.minY + 1)
+        XCTAssertGreaterThan(list.frame.maxY, field.frame.midY)
         record("Flowers in animal scenes above the keyboard")
         tap("search-all-matches")
         XCTAssertTrue(find("filter-all").isSelected)
@@ -917,7 +947,7 @@ final class DappleUITests: XCTestCase {
             let to = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.4))
             from.press(forDuration: 0.06, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
-        XCTFail("Couldn’t expose drawing in Today & themes")
+        XCTFail("Couldn’t expose drawing in Today & Themes")
     }
 
     func testTodayUsesOneContinueRouteAfterDrawing() {
@@ -937,7 +967,7 @@ final class DappleUITests: XCTestCase {
         let resume = find("continue-" + page)
         XCTAssertTrue(resume.label.contains("Today"))
         XCTAssertFalse(item(id).exists)
-        XCTAssertTrue(find("browse-themes").isHittable)
+        XCTAssertTrue(find("today-themes").exists)
         resume.tap()
         XCTAssertTrue(find("undo").isEnabled)
     }
@@ -978,6 +1008,7 @@ final class DappleUITests: XCTestCase {
         revealGallery("home-cozy")
         tap("home-cozy")
         XCTAssertTrue(find("filter-cozy").isSelected)
+        XCTAssertTrue(find("show-search-keyboard").exists)
         tap("close-search")
         revealGallery("home-journal")
         tap("home-journal")
@@ -990,6 +1021,35 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("new-palette").exists)
         closeSettings()
         checkDock("Home")
+    }
+
+    func testGlassHeadersStayOverAllFourScrollViews() {
+        app.launch()
+        func check(_ name: String) {
+            let viewport = find(name == "Studio" ? "studio-scroll" : "gallery-scroll")
+            let title = find("gallery-heading")
+            let gear = find("open-settings")
+            let heading = title.frame
+            let button = gear.frame
+            XCTAssertEqual(title.label, name)
+            XCTAssertLessThan(heading.maxX, button.minX)
+            XCTAssertLessThan(viewport.frame.minY, button.midY)
+            XCTAssertGreaterThanOrEqual(button.height, 44)
+            viewport.swipeUp()
+            XCTAssertEqual(title.frame.midY, heading.midY, accuracy: 1)
+            XCTAssertEqual(gear.frame.midY, button.midY, accuracy: 1)
+            XCTAssertTrue(gear.isHittable)
+            record(name + " after scrolling beneath the glass header")
+        }
+        check("Home")
+        tap("tab-library")
+        check("Library")
+        tap("tab-studio")
+        check("Studio")
+        openSearch()
+        check("Search")
+        tap("close-search")
+        checkDock("Studio")
     }
 
     func testPinnedSettingsAndInlineLevels() {
@@ -1006,8 +1066,8 @@ final class DappleUITests: XCTestCase {
             XCTAssertEqual(gear.frame.midY, initial.midY - (studio ? 4.5 : 0), accuracy: 1)
         }
         checkGear()
-        tap("browse-themes")
-        menu("theme-filter-animals", label: "Animals")
+        openSearch()
+        tap("filter-animals")
         let mode = find("levels")
         XCTAssertEqual(mode.frame.midY, find("filter-animals").frame.midY, accuracy: 1)
         XCTAssertLessThanOrEqual(initial.maxY, mode.frame.minY)
@@ -1057,7 +1117,7 @@ final class DappleUITests: XCTestCase {
         checkDock("Home")
         let resume = find("continue-window-seat")
         XCTAssertTrue(resume.isHittable)
-        let themes = find("browse-themes")
+        let themes = find("today-themes")
         XCTAssertLessThan(resume.frame.maxY, themes.frame.minY)
         let rail = find("home-carousel")
         XCTAssertLessThanOrEqual(themes.frame.maxY, rail.frame.minY)
@@ -1074,15 +1134,11 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue(find("levels").isHittable)
     }
 
-    /// Sample the glass between the icon and the leading edge of the
-    /// unselected Library tab. Ignore text, snapshots of the status bar,
-    /// and changes to the shape of UIKit's selection highlight.
-    private func dockSample(_ tab: CGRect) throws -> [Int] {
-        let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+    /// Sample a patch away from text and the selection highlight.
+    private func colorSample(_ area: CGRect, on screen: CGImage) throws -> [Int] {
         let scale = CGFloat(screen.width) / app.frame.width
-        let patch = CGRect(
-            x: (tab.minX + tab.width * 0.13 - app.frame.minX) * scale,
-            y: (tab.midY - 5 - app.frame.minY) * scale, width: tab.width * 0.09 * scale, height: 10 * scale)
+        let patch = area.offsetBy(dx: -app.frame.minX, dy: -app.frame.minY)
+            .applying(CGAffineTransform(scaleX: scale, y: scale))
         let sample = try XCTUnwrap(screen.cropping(to: patch.integral))
         var pixel = [UInt8](repeating: 0, count: 4)
         try pixel.withUnsafeMutableBytes { buffer in
@@ -1108,19 +1164,30 @@ final class DappleUITests: XCTestCase {
         // solid, high-contrast surfaces. Their layout still runs above.
         if UIAccessibility.isReduceTransparencyEnabled || UIAccessibility.isDarkerSystemColorsEnabled { return }
         let tab = find("tab-library").frame
-        let first = try dockSample(tab)
+        let dock = CGRect(x: tab.minX + tab.width * 0.13, y: tab.midY - 5, width: tab.width * 0.09, height: 10)
+        let header = CGRect(x: app.frame.midX - 4, y: find("open-settings").frame.midY - 5, width: 8, height: 10)
+        let baseline = try XCTUnwrap(app.screenshot().image.cgImage)
+        let firstDock = try colorSample(dock, on: baseline)
+        let firstHeader = try colorSample(header, on: baseline)
+        var dockChanged = false
+        var headerChanged = false
         let scroll = find("gallery-scroll")
         for _ in 0..<8 {
             let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.65))
             let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.46))
             start.press(forDuration: 0.06, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.25)
-            let current = try dockSample(tab)
-            if zip(first, current).contains(where: { abs($0.0 - $0.1) > 3 }) {
-                record("Home content visible through the dock")
-                return
+            let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+            let bottom = try colorSample(dock, on: screen)
+            let top = try colorSample(header, on: screen)
+            if zip(firstDock, bottom).contains(where: { abs($0.0 - $0.1) > 3 }) { dockChanged = true }
+            if zip(firstHeader, top).contains(where: { abs($0.0 - $0.1) > 3 }) { headerChanged = true }
+            if dockChanged && headerChanged {
+                record("Home content behind the header and dock")
+                break
             }
         }
-        XCTFail("The material stayed flat as artwork moved behind the dock")
+        XCTAssertTrue(dockChanged, "The dock stayed flat as artwork moved behind it")
+        XCTAssertTrue(headerChanged, "Content stopped below the floating header")
     }
 
     func testGalleryDockSelectionAndReselection() {

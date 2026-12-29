@@ -2,31 +2,20 @@ import SwiftUI
 
 struct StudioLanding: View {
     let shelf: Bookshelf
-    let bottomClearance: CGFloat
+    let layout: StudioLayout
     @State private var viewing: PrintPresentation?
-    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
-        GeometryReader { geo in
-            let layout = StudioLayout(
-                viewport: CGSize(width: geo.size.width, height: max(0, geo.size.height - bottomClearance)),
-                accessibility: type.isAccessibilitySize)
-            ScrollView {
-                VStack(alignment: .leading, spacing: layout.sideBySide ? 22 : 28) {
-                    TodayInColor(shelf: shelf, journalLink: true, layout: layout)
-                        .journalPrivacy()
-                    shelfLink(layout)
-                    StoreStatus(store: shelf.collection)
-                }
-                .frame(width: layout.contentWidth)
-                .padding(.vertical, 16)
-                .padding(.bottom, bottomClearance)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .accessibilityIdentifier("studio-scroll")
+        VStack(alignment: .leading, spacing: layout.sideBySide ? 22 : 28) {
+            TodayInColor(shelf: shelf, journalLink: true, layout: layout)
+                .journalPrivacy()
+            shelfLink(layout)
+            StoreStatus(store: shelf.collection)
         }
+        .frame(width: layout.contentWidth)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
         .modifier(ReaderCover(shelf: shelf, origin: "Studio", viewing: $viewing))
         .task(id: scene) {
             if scene == .active && !shelf.journal.loaded { await shelf.journal.load() }

@@ -1,20 +1,35 @@
 import Observation
 import SwiftUI
 
-enum GalleryDestination: Hashable { case settings, journal, bookshelf, palettes, search(PageFilter) }
+enum GalleryDestination: Hashable { case settings, journal, bookshelf, palettes }
 
-/// Search shares the outer stack with Settings, the Journal and Bookshelf.
-/// The underlying library selection stays untouched throughout the visit.
+/// Keep Search in the same window as the dock, with its own selection. Other
+/// destinations can still push above it without losing a query or scroll position.
 @Observable final class GalleryRouter {
     var path = NavigationPath()
+    var search = GallerySelection.search()
+    private(set) var dock = GalleryDockPhase.tabs
 
     func show(_ destination: GalleryDestination) {
+        expandField()
         path.append(destination)
+    }
+
+    func openSearch(subject: PageFilter = .all, focus: Bool = false) {
+        guard path.isEmpty, !dock.searching else { return }
+        search = .search(subject: subject)
+        dock = focus ? .opening : .search
+    }
+
+    func expandField() {
+        if dock == .opening { dock = .search }
+    }
+
+    func closeSearch() {
+        dock = .tabs
     }
 }
 
-/// The tab controller and the rest of the app use the same navigation stack,
-/// even when the tapped button belongs to a child hosting controller.
 struct GalleryLink<Label: View>: View {
     let value: GalleryDestination
     @ViewBuilder let label: () -> Label
@@ -32,6 +47,7 @@ struct GalleryLink<Label: View>: View {
 struct LibraryView: View {
     @Bindable var shelf: Bookshelf
     @State private var routes = GalleryRouter()
+    @FocusState private var typing: Bool
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.dappleTheme) private var theme
 
@@ -42,8 +58,6 @@ struct LibraryView: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: GalleryDestination.self) { destination in
                     switch destination {
-                    case .search(let subject):
-                        GallerySearch(shelf: shelf, subject: subject)
                     case .journal:
                         ColorJournalView(shelf: shelf)
                     case .bookshelf:
@@ -58,69 +72,68 @@ struct LibraryView: View {
         .environment(routes)
     }
 
-    @ViewBuilder private var gallery: some View {
-        #if compiler(>=6.2)
-            if #available(iOS 26, *) {
-                SystemGallery(shelf: shelf, routes: routes)
-                    .ignoresSafeArea(.container)
-                    .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
-                        old != new && shelf.kit.haptics
-                    }
-            } else {
-                fallbackGallery
+    private var gallery: some View {
+        GeometryReader { window in
+            let searching = routes.dock.searching
+            let layout = GalleryLayout(
+                viewport: window.size, tab: searching ? .home : shelf.selection.tab,
+                accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge,
+                bottomSafeArea: window.safeAreaInsets.bottom)
+            ZStack(alignment: .bottom) {
+                // Leave the original scroll view mounted at its resting height.
+                // The Search keyboard must never scroll the tab underneath.
+                tabFeed
+                    .ignoresSafeArea(searching ? .keyboard : [], edges: .bottom)
+                    .opacity(searching ? 0 : 1)
+                    .disabled(searching)
+                    .allowsHitTesting(!searching)
+                    .accessibilityHidden(searching)
+                if searching {
+                    GalleryFeed(
+                        shelf: shelf, selection: $routes.search, layout: layout,
+                        bottomClearance: layout.searchHeight + 8, stopTyping: stopTyping
+                    )
+                    .transition(.identity)
+                    .accessibilityAction(.escape) { closeSearch() }
+                }
+                GalleryDock(
+                    layout: layout, selected: shelf.selection.tab, select: select,
+                    routes: routes, typing: $typing, close: closeSearch
+                )
+                .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
+                    old != new && shelf.kit.haptics
+                }
             }
-        #else
-            fallbackGallery
-        #endif
+        }
+        .onChange(of: routes.path.count) { _, _ in stopTyping() }
+        .onChange(of: shelf.busy) { _, busy in if busy { stopTyping() } }
+        .onChange(of: shelf.details) { _, page in if page != nil { stopTyping() } }
     }
 
-    private var fallbackGallery: some View {
+    private var tabFeed: some View {
         GeometryReader { window in
             let layout = GalleryLayout(
                 viewport: window.size, tab: shelf.selection.tab,
                 accessibility: type.isAccessibilitySize, largeType: type >= .xxLarge,
                 bottomSafeArea: window.safeAreaInsets.bottom)
-            // Let artwork move behind both panes. Reserve room to scroll
-            // the last control above the dock, without clipping the feed.
-            ZStack(alignment: .bottom) {
-                GalleryFeed(
-                    shelf: shelf, selection: $shelf.selection, layout: layout,
-                    bottomClearance: layout.dockClearance
-                )
-                .id(shelf.selection.tab)
-                .transition(.identity)
-                .transaction(value: shelf.selection.tab) { transaction in
-                    // Only the dock indicator moves when switching tabs.
-                    transaction.animation = nil
-                    transaction.disablesAnimations = true
-                }
-                HStack(spacing: GalleryLayout.dockGap) {
-                    GalleryTabs(selected: shelf.selection.tab, select: select, layout: layout)
-                    Button {
-                        routes.show(.search(.all))
-                    } label: {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 23, weight: .medium))
-                            .frame(width: layout.dockHeight, height: layout.dockHeight)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(PressFeedback())
-                    .controlSurface(Circle(), interactive: true, floating: true)
-                    .accessibilityLabel("Search")
-                    .accessibilityIdentifier("open-search")
-                    .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
-                }
-                .symbolRenderingMode(.monochrome)
-                .tint(Color.primary)
-                .padding(.bottom, layout.dockBottom)
-                .frame(maxWidth: .infinity)
-                .sensoryFeedback(.selection, trigger: shelf.selection.tab) { old, new in
-                    old != new && shelf.kit.haptics
-                }
-            }
-            // Count the home indicator only once and respect side cutouts.
+            GalleryFeed(
+                shelf: shelf, selection: $shelf.selection, layout: layout,
+                bottomClearance: layout.dockClearance
+            )
+            .id(shelf.selection.tab)
+            .transition(.identity)
             .ignoresSafeArea(.container, edges: .bottom)
         }
+    }
+
+    private func stopTyping() {
+        routes.expandField()
+        typing = false
+    }
+
+    private func closeSearch() {
+        typing = false
+        routes.closeSearch()
     }
 
     private var settingsPage: some View {
@@ -140,7 +153,7 @@ struct LibraryView: View {
     }
 
     private func select(_ tab: GalleryTab) {
-        guard shelf.selection.tab != tab else { return }
+        guard routes.dock == .tabs, routes.path.isEmpty, shelf.selection.tab != tab else { return }
         shelf.selection.select(tab)
     }
 }
@@ -159,165 +172,51 @@ private struct SettingsRetry: View {
     }
 }
 
-extension GalleryTab {
-    /// Selection is visible by shape even when there isn't room for labels.
-    func dockSymbol(selected: Bool) -> String {
-        let symbol: String
-        switch self {
-        case .home: symbol = "house"
-        case .library: symbol = "books.vertical"
-        case .studio: symbol = "paintbrush.pointed"
-        }
-        return selected ? symbol + ".fill" : symbol
-    }
-}
-
-private struct GalleryTabs: View {
-    let selected: GalleryTab
-    let select: (GalleryTab) -> Void
-    let layout: GalleryLayout
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
-    @Environment(\.dynamicTypeSize) private var type
-    @Environment(\.layoutDirection) private var direction
-    @ScaledMetric(relativeTo: .caption2) private var labelWidth: CGFloat = 51
-    @ScaledMetric(relativeTo: .caption2) private var labelSize: CGFloat = GalleryLayout.dockLabelSize
-    @GestureState private var tracking: GalleryTab?
-
-    var body: some View {
-        let tabs = GalleryTab.allCases
-        let labels = !type.isAccessibilitySize && layout.tabHeight >= 56 && layout.tabWidth >= labelWidth
-        let highlighted = tracking ?? selected
-        let index = tabs.firstIndex(of: highlighted) ?? 0
-        HStack(spacing: 0) {
-            ForEach(tabs) { tab in
-                let active = selected == tab
-                Button {
-                    select(tab)
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: tab.dockSymbol(selected: active))
-                            .font(.system(size: GalleryLayout.dockSymbolSize, weight: .medium))
-                            .frame(width: 30, height: 25)
-                        if labels {
-                            Text(tab.rawValue)
-                                .font(.system(size: min(13, labelSize), weight: active ? .semibold : .medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.9)
-                        }
-                    }
-                    .foregroundStyle(.primary)
-                    .frame(width: layout.tabWidth, height: layout.tabHeight)
-                    .contentShape(Rectangle())
-                }
-                .accessibilityLabel(tab.rawValue)
-                .accessibilityIdentifier("tab-" + tab.rawValue.lowercased())
-                .accessibilityAddTraits(active ? .isSelected : [])
-                .accessibilityShowsLargeContentViewer {
-                    Label(tab.rawValue, systemImage: tab.dockSymbol(selected: active))
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .highPriorityGesture(slide)
-        .background(alignment: .leading) {
-            Capsule()
-                .fill(Color.primary.opacity(0.12))
-                .overlay {
-                    if contrast == .increased || differentiate {
-                        Capsule().strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.5)
-                    }
-                }
-                .frame(width: layout.tabWidth, height: layout.tabHeight)
-                .padding(.leading, CGFloat(index) * layout.tabWidth)
-                .animation(reduceMotion ? nil : GleamMotion.selection, value: highlighted)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-        .padding(GalleryLayout.dockInset)
-        .controlSurface(Capsule(), floating: true)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isTabBar)
-        .accessibilityLabel("Sections")
-    }
-
-    /// A tap is a normal Button activation. Sliding previews the destination
-    /// without changing the page until release. Leaving the pill cancels it.
-    private var slide: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .updating($tracking) { value, state, _ in
-                state = layout.tab(at: value.location, rightToLeft: direction == .rightToLeft)
-            }
-            .onEnded { value in
-                if let tab = layout.tab(at: value.location, rightToLeft: direction == .rightToLeft) {
-                    select(tab)
-                }
-            }
-    }
-}
-
-/// A separate stack entry gives Search its own scroll position, query and
-/// subject/level selection. Going to Settings or coloring retains all three.
-private struct GallerySearch: View {
-    let shelf: Bookshelf
-    @State private var selection: GallerySelection
-    @Environment(\.dynamicTypeSize) private var type
-    @Environment(\.dappleTheme) private var theme
-
-    init(shelf: Bookshelf, subject: PageFilter) {
-        self.shelf = shelf
-        _selection = State(initialValue: .search(subject: subject))
-    }
-
-    var body: some View {
-        GeometryReader { window in
-            let layout = GalleryLayout(
-                viewport: window.size, tab: .home, accessibility: type.isAccessibilitySize,
-                largeType: type >= .xxLarge)
-            GalleryFeed(shelf: shelf, selection: $selection, layout: layout)
-        }
-        .background(theme.background.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-    }
-}
-
 struct GalleryFeed: View {
     let shelf: Bookshelf
     @Binding var selection: GallerySelection
     let layout: GalleryLayout
-    var bottomClearance: CGFloat = 0
+    let bottomClearance: CGFloat
+    var stopTyping: () -> Void = {}
     @Environment(GalleryRouter.self) private var routes
-    @FocusState private var typing: Bool
     @State private var preview: Artwork?
-    @Environment(\.dappleTheme) private var theme
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
 
     var body: some View {
-        let display = GalleryPresentation(
-            selection, catalog: shelf.catalog, today: shelf.today,
-            offersTestAds: shelf.offersTestAds)
-        // Keep one Settings link outside the scroll view. Neither the sticky
-        // filters nor the transition between subjects and levels can move it.
-        VStack(spacing: 0) {
-            if !selection.searching || !typing || vertical != .compact {
-                GalleryHeader(selection: selection)
-                    .frame(width: layout.headerWidth)
-                    .padding(.top, layout.titleInset)
-            }
-            if selection.tab == .studio {
-                StudioLanding(shelf: shelf, bottomClearance: bottomClearance)
-            } else {
-                GeometryReader { available in
-                    feed(display, height: available.size.height)
+        GeometryReader { window in
+            let available = max(0, window.size.height - layout.titleInset - GalleryLayout.headerHeight)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    if selection.tab == .studio {
+                        let viewport = CGSize(
+                            width: window.size.width, height: max(0, available - bottomClearance))
+                        StudioLanding(
+                            shelf: shelf,
+                            layout: StudioLayout(viewport: viewport, accessibility: type.isAccessibilitySize)
+                        )
+                        .padding(.bottom, bottomClearance)
+                    } else {
+                        feed(height: available)
+                    }
                 }
-                if selection.searching {
-                    // This row is outside the scroll view, in the keyboard's
-                    // safe area. SwiftUI tracks interactive keyboard dismissal.
-                    searchDock
-                        .frame(width: layout.width)
-                        .padding(.vertical, vertical == .compact ? 4 : 8)
+                // A ScrollView inset reserves the resting position of the first
+                // row while the actual viewport continues behind the glass.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    GalleryHeader(selection: selection)
+                        .frame(width: layout.headerWidth)
+                        .padding(.top, layout.titleInset)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(.basedOnSize)
+                .accessibilityIdentifier(selection.tab == .studio ? "studio-scroll" : "gallery-scroll")
+                .onChange(of: selection.filter) { _, _ in
+                    guard selection.searching else { return }
+                    stopTyping()
+                    proxy.scrollTo("search-start", anchor: .top)
+                }
+                .onChange(of: selection.query) { _, _ in
+                    if selection.searching { proxy.scrollTo("search-start", anchor: .top) }
                 }
             }
         }
@@ -325,105 +224,36 @@ struct GalleryFeed: View {
             PremiumDrawingSheet(shelf: shelf, origin: selection.searching ? "Search" : "Home", preview: $preview))
     }
 
-    private func feed(_ display: GalleryPresentation, height: CGFloat) -> some View {
+    private func feed(height: CGFloat) -> some View {
+        let display = GalleryPresentation(
+            selection, catalog: shelf.catalog, today: shelf.today,
+            offersTestAds: shelf.offersTestAds)
         let pin = !selection.isHome && vertical != .compact && !type.isAccessibilitySize && height > 300
-        return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
-                    SettingsRetry(shelf: shelf)
-                    if selection.isHome {
-                        LibraryPicks(shelf: shelf, display: display, layout: layout, preview: $preview)
-                    } else {
-                        if selection.searching {
-                            Color.clear.frame(height: 1).id("search-start").accessibilityHidden(true)
-                        } else {
-                            LibraryScopePicker(selection: $selection).padding(.top, 12)
-                        }
-                        Section {
-                            drawings(display)
-                        } header: {
-                            GalleryFilters(selection: $selection)
-                                .padding(.top, 8).padding(.bottom, 14)
-                                .frame(maxWidth: .infinity)
-                                .background(theme.background)
-                        }
-                    }
+        return LazyVStack(alignment: .leading, spacing: 0, pinnedViews: pin ? [.sectionHeaders] : []) {
+            SettingsRetry(shelf: shelf)
+            if selection.isHome {
+                LibraryPicks(shelf: shelf, display: display, layout: layout, preview: $preview)
+            } else {
+                if selection.searching {
+                    Color.clear.frame(height: 1).id("search-start").accessibilityHidden(true)
+                } else {
+                    LibraryScopePicker(selection: $selection).padding(.top, 12)
                 }
-                .frame(width: layout.width)
-                .padding(.bottom, bottomClearance + 24)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .scrollBounceBehavior(.basedOnSize)
-            .accessibilityIdentifier("gallery-scroll")
-            .onChange(of: selection.filter) { _, _ in
-                guard selection.searching else { return }
-                typing = false
-                proxy.scrollTo("search-start", anchor: .top)
-            }
-            .onChange(of: selection.query) { _, _ in
-                if selection.searching { proxy.scrollTo("search-start", anchor: .top) }
-            }
-            .onChange(of: shelf.busy) { _, busy in
-                if busy { typing = false }
-            }
-            .onChange(of: routes.path.count) { _, _ in typing = false }
-        }
-    }
-
-    // Keep the keyboard down until an explicit tap. Search is also the
-    // browsing destination for people who only want to see the grid.
-    private var searchDock: some View {
-        HStack(spacing: 8) {
-            searchField
-                .controlSurface(Capsule(), floating: true)
-            if typing {
-                Button {
-                    typing = false
-                } label: {
-                    Image(systemName: "keyboard.chevron.compact.down")
-                        .font(.body.weight(.medium))
-                        .frame(width: 48, height: 48).contentShape(Circle())
+                Section {
+                    drawings(display)
+                } header: {
+                    GalleryFilters(selection: $selection)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .frame(maxWidth: .infinity)
+                        .controlSurface(RoundedRectangle(cornerRadius: 22, style: .continuous), floating: true)
+                        .padding(.top, 8).padding(.bottom, 12)
                 }
-                .buttonStyle(PressFeedback())
-                .controlSurface(Circle(), interactive: true, floating: true)
-                .accessibilityLabel("Hide keyboard")
-                .accessibilityIdentifier("hide-search-keyboard")
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("search-dock")
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 0) {
-            Image(systemName: "magnifyingglass")
-                .font(.body.weight(.medium)).foregroundStyle(.secondary)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-                .onTapGesture { typing = true }
-                .accessibilityHidden(true)
-            TextField("Search drawings", text: $selection.query)
-                .focused($typing).submitLabel(.search)
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled().textInputAutocapitalization(.never)
-                .onSubmit { typing = false }
-                .frame(minHeight: 50)
-                .accessibilityLabel("Search drawings")
-                .accessibilityHint("Search by subject, collection, title or artist.")
-                .accessibilityIdentifier("search-drawings")
-            if !selection.query.isEmpty {
-                Button {
-                    selection.query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .accessibilityLabel("Clear search")
-                .accessibilityIdentifier("clear-search")
-            }
-        }
-        .padding(.leading, 2).padding(.trailing, selection.query.isEmpty ? 16 : 4)
+        .frame(width: layout.width)
+        .padding(.bottom, bottomClearance + 24)
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func drawings(_ display: GalleryPresentation) -> some View {
@@ -472,7 +302,7 @@ struct GalleryFeed: View {
                     GalleryCard(
                         shelf: shelf, page: page, height: layout.tileHeight, discovery: selection.searching
                     ) { page in
-                        typing = false
+                        stopTyping()
                         preview = page
                     }
                 }
@@ -512,7 +342,7 @@ struct GalleryFeed: View {
                 SecondaryAction(title: "Reset filters") { selection.resetSearch() }
                     .accessibilityIdentifier("reset-filters")
             } else {
-                SecondaryAction(title: "Browse drawings") { routes.show(.search(.all)) }
+                SecondaryAction(title: "Browse drawings") { routes.openSearch() }
                     .accessibilityIdentifier("browse-drawings")
             }
         }

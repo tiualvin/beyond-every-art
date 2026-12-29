@@ -2,27 +2,13 @@ import SwiftUI
 
 struct GalleryHeader: View {
     let selection: GallerySelection
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            if selection.searching {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.backward")
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(width: 44, height: 44).contentShape(Circle())
-                }
-                .buttonStyle(PressFeedback())
-                .controlSurface(Circle(), interactive: true)
-                .accessibilityLabel("Back")
-                .accessibilityIdentifier("close-search")
-                .frame(height: GalleryLayout.headerHeight)
-            }
             title
+            Spacer(minLength: 0)
             GalleryLink(value: GalleryDestination.settings) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 21, weight: .medium))
@@ -30,20 +16,25 @@ struct GalleryHeader: View {
                     .contentShape(Circle())
             }
             .buttonStyle(PressFeedback())
-            .controlSurface(Circle(), interactive: true)
+            .controlSurface(Circle(), interactive: true, floating: true)
             .accessibilityLabel("Settings")
             .accessibilityIdentifier("open-settings")
             .accessibilityShowsLargeContentViewer { Label("Settings", systemImage: "gearshape") }
             .frame(height: GalleryLayout.headerHeight)
         }
+        .controlGlassGroup()
     }
 
     private var title: some View {
         let compact = vertical == .compact || type.isAccessibilitySize
         return Text(selection.searching ? "Search" : selection.tab.rawValue)
             .font(.system(compact ? .title2 : .largeTitle, design: .serif, weight: .bold))
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: GalleryLayout.headerHeight, alignment: .leading)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 2)
+            .frame(minHeight: GalleryLayout.headerHeight)
+            .controlSurface(Capsule(), floating: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("gallery-heading")
     }

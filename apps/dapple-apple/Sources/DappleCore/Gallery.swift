@@ -107,7 +107,7 @@ struct GallerySelection: Equatable {
         }
     }
 
-    // The Themes menu can leave the level row just like the inline button.
+    // Switching back to a subject remembers the last level in this search.
     mutating func chooseSubject(_ subject: PageFilter) {
         guard tab == .home, tab.filters.contains(subject) else { return }
         if byLevel { lastLevel = filter }

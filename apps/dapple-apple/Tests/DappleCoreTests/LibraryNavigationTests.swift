@@ -60,6 +60,9 @@ final class LibraryNavigationTests: XCTestCase {
             }
             XCTAssertEqual(picks().first?.action, .unlock(reward))
             XCTAssertEqual(picks().first?.page, reward.page)
+            XCTAssertEqual(
+                picks().map { $0.badge(today: today) },
+                [.ad, .featured, .premium, .daily, .premium, .featured])
             XCTAssertEqual(picks().filter { $0.action == .premium }.map(\.page), premium)
             XCTAssertGreaterThanOrEqual(picks().filter { $0.action == .color }.count, 2)
             XCTAssertEqual(picks(ads: false), Array(picks().dropFirst()))
@@ -67,8 +70,12 @@ final class LibraryNavigationTests: XCTestCase {
             catalog.unlocked.insert(reward)
             XCTAssertEqual(picks(ads: false).first?.action, .color)
             XCTAssertEqual(picks(ads: false).first?.page, reward.page)
+            XCTAssertEqual(picks(ads: false).first?.badge(today: today), .unlocked)
             catalog.access.premium = true
             XCTAssertTrue(picks().allSatisfy { $0.action == .color })
+            XCTAssertEqual(
+                picks().map { $0.badge(today: today) },
+                [.unlocked, .featured, .premium, .daily, .premium, .featured])
             catalog = GalleryCatalog()
         }
     }
@@ -261,17 +268,51 @@ final class LibraryNavigationTests: XCTestCase {
     }
 
     func testDockSymbolsAndCaptionsLeaveTheWholeTargetAvailable() {
-        XCTAssertEqual(GalleryLayout.dockSymbolSize, 21)
-        XCTAssertEqual(GalleryLayout.dockLabelSize, 11)
+        XCTAssertLessThan(GalleryLayout.dockSymbolSize, GalleryLayout.symbolBox)
+        XCTAssertLessThan(GalleryLayout.dockLabelSize, GalleryLayout.captionBox)
+        let rows = GalleryLayout.symbolBox + GalleryLayout.captionGap + GalleryLayout.captionBox
         for width: CGFloat in [320, 375, 390, 414, 430, 744, 834, 1194, 1366] {
             let dock = GalleryLayout(
                 viewport: CGSize(width: width, height: 730), tab: .home,
                 accessibility: false, largeType: false)
             XCTAssertGreaterThanOrEqual(dock.tabWidth, 68)
+            XCTAssertGreaterThanOrEqual(dock.tabHeight - rows, 12)
             XCTAssertGreaterThanOrEqual(dock.tabHeight, 44)
             XCTAssertGreaterThanOrEqual(dock.dockHeight, 44)
             XCTAssertLessThan(dock.tabBarWidth + dock.dockHeight, dock.dockWidth)
             XCTAssertEqual(dock.dockWidth, min(424, width - 32))
+        }
+    }
+
+    func testSearchExpandsFromMagnifierAndReleasesTheCloseButton() {
+        for width in stride(from: 220, through: 1370, by: 5) {
+            for height in [240, 375, 714, 1024] {
+                for (large, accessibility) in [(false, false), (true, false), (true, true)] {
+                    let layout = GalleryLayout(
+                        viewport: CGSize(width: width, height: height), tab: .home,
+                        accessibility: accessibility, largeType: large, bottomSafeArea: 34)
+                    let tabs = GalleryDockLayout(layout, phase: .tabs)
+                    let opening = GalleryDockLayout(layout, phase: .opening)
+                    let search = GalleryDockLayout(layout, phase: .search)
+                    XCTAssertEqual(tabs.sections, layout.tabBarWidth)
+                    XCTAssertEqual(tabs.field, tabs.height)
+                    XCTAssertEqual(opening.sections, opening.height)
+                    XCTAssertEqual(opening.width, tabs.width)
+                    XCTAssertEqual(opening.sections + GalleryLayout.dockGap + opening.field, opening.width)
+                    XCTAssertEqual(opening.trailingSpace, 0)
+                    XCTAssertGreaterThan(opening.field, tabs.field)
+                    XCTAssertEqual(search.sections, 0)
+                    XCTAssertGreaterThan(search.field, opening.field)
+                    XCTAssertEqual(search.field + search.trailingSpace, search.width)
+                    XCTAssertGreaterThanOrEqual(search.height, 44)
+                    XCTAssertGreaterThan(search.trailingSpace, search.height)
+                    XCTAssertLessThanOrEqual(search.width, min(CGFloat(width), 620))
+                    if width >= 320 {
+                        // Clear, the magnifier and the X each have their own slot.
+                        XCTAssertGreaterThanOrEqual(search.field - 2 * 44 - 4, 120)
+                    }
+                }
+            }
         }
     }
 
@@ -281,6 +322,7 @@ final class LibraryNavigationTests: XCTestCase {
                 viewport: CGSize(width: 375, height: 734), tab: .home, accessibility: false,
                 largeType: false, bottomSafeArea: CGFloat(inset))
             XCTAssertEqual(phone.dockBottom, CGFloat(expected))
+            XCTAssertEqual(phone.dockPadding + CGFloat(inset), CGFloat(expected))
             XCTAssertEqual(phone.dockClearance, phone.dockHeight + CGFloat(expected) + GalleryLayout.dockTop)
             XCTAssertEqual(phone.dockWidth, 343)
             XCTAssertEqual(phone.dockHeight, 64)
@@ -299,7 +341,7 @@ final class LibraryNavigationTests: XCTestCase {
     func testDockSlotsDuringRotationAndInVeryNarrowWindows() {
         for width: CGFloat in [0, 220, 260, 320, 375, 393, 430, 507, 744, 1194] {
             for height: CGFloat in [0, 285, 430, 734, 812] {
-                for inset: CGFloat in [0, 20, 21, 34, 50] {
+                for inset: CGFloat in [0, 20, 21, 34, 50, 336] {
                     let layout = GalleryLayout(
                         viewport: CGSize(width: width, height: height), tab: .home,
                         accessibility: true, largeType: true, bottomSafeArea: inset)
@@ -308,6 +350,7 @@ final class LibraryNavigationTests: XCTestCase {
                     XCTAssertEqual(
                         layout.tabWidth * 3 + 2 * GalleryLayout.dockInset, layout.tabBarWidth, accuracy: 0.001)
                     XCTAssertGreaterThanOrEqual(layout.dockBottom, inset - 12)
+                    XCTAssertLessThanOrEqual(abs(layout.dockPadding), 12)
                     XCTAssertEqual(layout.tabBarWidth + GalleryLayout.dockGap + layout.dockHeight, layout.dockWidth)
                     XCTAssertGreaterThanOrEqual(layout.dockHeight, 44)
                     if width >= 220 { XCTAssertLessThanOrEqual(layout.dockWidth, width) }
@@ -399,7 +442,7 @@ final class LibraryNavigationTests: XCTestCase {
         }
     }
 
-    func testThemesMenuAlsoRemembersDifficultyWhenReturningToSubjects() {
+    func testChoosingASubjectRemembersDifficultyWhenReturningToSubjects() {
         var selection = GallerySelection(filter: .hard)
         selection.chooseSubject(.animals)
         XCTAssertEqual(selection.filter, .animals)

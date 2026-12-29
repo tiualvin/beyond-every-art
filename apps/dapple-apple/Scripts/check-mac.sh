@@ -55,7 +55,8 @@ while IFS=$'\t' read -r kind identifier version name; do
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
         testCarouselPaywallCancelActivateAndExpire testHomeFeatureDestinations testPremiumPageRequiresSessionAfterColdLaunch \
-        testHomeAndVisualStudioRoutes testDraftSaveAndDiscardWaitForInFlightAutosave \
+        testHomeAndVisualStudioRoutes testHomeBadgesAndCompactPremiumInvitation \
+        testDraftSaveAndDiscardWaitForInFlightAutosave \
         testJournalAndBookUseOneDrawingWithProtectedNotesAcrossLaunch \
         testTodayHonorsTheLinkedDrawingAndNeverSubstitutesALockedOrMissingPage \
         testPortfolioExportRequiresPreviewAndKeepsPageCount testTodayJournalDrawReflectColdReturnEditAndDelete \
@@ -64,10 +65,10 @@ while IFS=$'\t' read -r kind identifier version name; do
         testHighlightedBookPreviewTurnRotateAndColdReturn testPaletteAndPremiumPreviewReturnToFree \
         testFinishedPrintOpensInBookshelfAndExhibitionPreview testBrushColorRoundTripRemembersShadeWithoutChangingHistory \
         testThemesGridCollectionsAndLastPageClearTheDock testTodayUsesOneContinueRouteAfterDrawing \
-        testSearchDockFollowsKeyboardAndBroadensFlowerResults \
+        testSearchDockFollowsKeyboardAndBroadensFlowerResults testSearchFocusAndCloseRestoreScrolledHome \
         testGalleryDockHasDistinctMonochromeSymbolsForBothStates testReturningHomeKeepsContinueAboveCarousel \
-        testSearchSurvivesDrawingAndReturnsToTheOriginalSection testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve \
-        testHomeArtworkChangesTheGlassUnderTheDock \
+        testSearchSurvivesDrawingAndReturnsToTheOriginalSection testSearchMorphKeepsDockSelectionAndCancelsLateFocus \
+        testHomeArtworkChangesTheGlassUnderTheDock testGlassHeadersStayOverAllFourScrollViews \
         testGalleryDockSelectionAndReselection testPinnedSettingsAndInlineLevels testSettingsFixedModePaletteAndLandscape \
         testLargestTextDockAndFreshStudio testAppearancePreviewColorsAcrossSchemes \
         testDragFromAdjustAndColorDismissesAndDrawsOnce testTrayTapOnlyClosesOnExposedCanvasAndLeavesHistoryAlone \

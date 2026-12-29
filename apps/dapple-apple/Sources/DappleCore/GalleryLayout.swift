@@ -8,10 +8,12 @@ struct GalleryLayout {
     static let gap: CGFloat = 12
     static let dockInset: CGFloat = 4
     static let dockGap: CGFloat = 10
-    // The fallback uses the same symbol weight and baseline for all three
-    // sections. UIKit sizes its own symbols and captions on iOS 26.
-    static let dockSymbolSize: CGFloat = 21
-    static let dockLabelSize: CGFloat = 11
+    // Keep both rows identical across all three tabs, including filled symbols.
+    static let dockSymbolSize: CGFloat = 19
+    static let dockLabelSize: CGFloat = 10.5
+    static let symbolBox: CGFloat = 23
+    static let captionBox: CGFloat = 16
+    static let captionGap: CGFloat = 2
     static let dockTop: CGFloat = 12
     let titleInset: CGFloat
     let headerWidth: CGFloat
@@ -23,10 +25,13 @@ struct GalleryLayout {
     let cardWidth: CGFloat
     let dockWidth: CGFloat
     let dockHeight: CGFloat
+    let searchHeight: CGFloat
+    let searchWidth: CGFloat
     var tabBarWidth: CGFloat { dockWidth - dockHeight - Self.dockGap }
     var tabWidth: CGFloat { (tabBarWidth - 2 * Self.dockInset) / CGFloat(GalleryTab.allCases.count) }
     var tabHeight: CGFloat { dockHeight - 2 * Self.dockInset }
     let dockBottom: CGFloat
+    let dockPadding: CGFloat
     var dockClearance: CGFloat { dockHeight + dockBottom + Self.dockTop }
 
     init(
@@ -68,6 +73,11 @@ struct GalleryLayout {
         // and positive, even before the window has its final bounds.
         dockWidth = min(424, max(minimum, viewport.width - 32))
         dockBottom = bottomSafeArea > 0 ? max(16, bottomSafeArea - 12) : 8
+        // SwiftUI already avoids the keyboard. Express the desired bottom
+        // offset relative to that edge so a dismissal never adds it twice.
+        dockPadding = dockBottom - bottomSafeArea
+        searchHeight = accessibility ? 72 : largeType ? 56 : 50
+        searchWidth = min(620, max(minimum, viewport.width - 16))
     }
 
     func tab(at point: CGPoint, rightToLeft: Bool) -> GalleryTab? {
@@ -79,14 +89,80 @@ struct GalleryLayout {
     }
 }
 
+/// The magnifier is the same trailing surface throughout. First it takes
+/// space from the tabs. Then the section chip retreats and X separates.
+enum GalleryDockPhase {
+    case tabs, opening, search
+
+    var searching: Bool { self != .tabs }
+}
+
+struct GalleryDockLayout {
+    let width: CGFloat
+    let height: CGFloat
+    let sections: CGFloat
+    let field: CGFloat
+    let trailingSpace: CGFloat
+
+    init(_ layout: GalleryLayout, phase: GalleryDockPhase) {
+        switch phase {
+        case .tabs:
+            width = layout.dockWidth
+            height = layout.dockHeight
+            sections = layout.tabBarWidth
+            field = height
+            trailingSpace = 0
+        case .opening:
+            width = layout.dockWidth
+            height = layout.searchHeight
+            sections = height
+            field = width - sections - GalleryLayout.dockGap
+            trailingSpace = 0
+        case .search:
+            width = layout.searchWidth
+            height = layout.searchHeight
+            sections = 0
+            trailingSpace = height + 8
+            field = width - trailingSpace
+        }
+    }
+}
+
 struct HomePick: Identifiable, Equatable {
     enum Action: Equatable {
         case color, unlock(Reward), premium
     }
 
+    /// The caption is just the page title. VoiceOver still names the badge.
+    enum Badge: String, CaseIterable {
+        case ad = "Today · Free with a simulated ad"
+        case unlocked = "Today · Unlocked"
+        case daily = "Today · Free"
+        case featured = "Featured · Free"
+        case premium = "Premium"
+
+        var symbol: String {
+            switch self {
+            case .ad: return "lock.fill"
+            case .unlocked: return "lock.open.fill"
+            case .daily: return "sun.max.fill"
+            case .featured: return "star.fill"
+            case .premium: return "crown.fill"
+            }
+        }
+    }
+
     let page: Artwork
     let action: Action
     var id: String { page.id }
+
+    func badge(today: Artwork) -> Badge {
+        switch page.access {
+        case .rewarded: return action == .color ? .unlocked : .ad
+        case .premium: return .premium
+        case .free: return page == today ? .daily : .featured
+        }
+    }
 
     // Use the same local-day clock as the journal, but keep its suggestion
     // free. A receipt always belongs to the print, even across midnight.
