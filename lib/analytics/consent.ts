@@ -171,7 +171,18 @@ export function consentBootstrap(env: Env = process.env): string {
 
   return [
     'window.dataLayer = window.dataLayer || [];',
-    'function gtag(){dataLayer.push(arguments);}',
+    // Only an explicit update is safe to reflect. The default pair includes
+    // a grant that may not apply to the reader's region. Keep forwarding
+    // every command in Google's original arguments-object format.
+    `function gtag(){
+      dataLayer.push(arguments);
+      var decision = arguments[2];
+      if (arguments[0] === 'consent' && arguments[1] === 'update' &&
+          decision && !decision.region && 'analytics_storage' in Object(decision)) {
+        document.documentElement.dataset.analyticsConsent =
+          decision.analytics_storage === 'granted' ? 'granted' : 'denied';
+      }
+    }`,
     "gtag('set','ads_data_redaction',true);",
     commands,
   ].join('\n')

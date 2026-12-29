@@ -124,6 +124,22 @@ export const es: Dictionary = {
     moreFromJournal: 'Más de la revista',
   },
   blocks: {
+    affiliate: {
+      single: 'De la biblioteca',
+      reading: 'Para seguir leyendo',
+      materials: 'Materiales y herramientas',
+      shop: 'Selección del taller',
+      carousel: 'Selección del taller',
+      shopNow: 'Comprar ahora',
+      carouselRole: 'carrusel',
+      previous: 'Producto anterior',
+      next: 'Producto siguiente',
+      show: (title) => `Mostrar ${title}`,
+      position: (current, total) => `Producto ${current} de ${total}`,
+      cta: 'Ver en Amazon',
+      paid: '(enlace de pago)',
+      disclosure: 'Usamos enlaces de afiliados.',
+    },
     hex: {
       copy: 'Copiar hex',
       copied: 'Copiado',

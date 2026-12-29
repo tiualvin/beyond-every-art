@@ -123,6 +123,22 @@ export const id: Dictionary = {
     moreFromJournal: 'Lainnya dari jurnal',
   },
   blocks: {
+    affiliate: {
+      single: 'Dari rak buku',
+      reading: 'Bacaan lanjutan',
+      materials: 'Bahan dan alat',
+      shop: 'Pilihan studio',
+      carousel: 'Pilihan studio',
+      shopNow: 'Beli sekarang',
+      carouselRole: 'karusel',
+      previous: 'Produk sebelumnya',
+      next: 'Produk berikutnya',
+      show: (title) => `Tampilkan ${title}`,
+      position: (current, total) => `Produk ${current} dari ${total}`,
+      cta: 'Lihat di Amazon',
+      paid: '(tautan berbayar)',
+      disclosure: 'Kami menggunakan tautan afiliasi.',
+    },
     hex: {
       copy: 'Salin hex',
       copied: 'Tersalin',

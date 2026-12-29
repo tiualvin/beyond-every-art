@@ -5,11 +5,16 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
   type ReactNode,
 } from 'react'
 
 import type { ArticleMetrics } from '@/lib/ads/inline-test'
 import { reportArticle } from '@/lib/analytics/events'
+
+// PostView keys this provider by localized path. Remounted rows share the
+// same impression history until the next page view.
+export const AffiliateViews = createContext<Set<string> | null>(null)
 
 export const ArticleContext = createContext<ArticleMetrics | null>(null)
 
@@ -20,6 +25,7 @@ export function ArticleTracking({
   metrics: ArticleMetrics | null
   children: ReactNode
 }) {
+  const [seen] = useState(() => new Set<string>())
   const exposed = useRef(false)
   useEffect(() => {
     if (!metrics || !document.documentElement.dataset.analyticsTag) return
@@ -50,7 +56,7 @@ export function ArticleTracking({
   }, [metrics])
   return (
     <ArticleContext.Provider value={metrics}>
-      {children}
+      <AffiliateViews.Provider value={seen}>{children}</AffiliateViews.Provider>
     </ArticleContext.Provider>
   )
 }

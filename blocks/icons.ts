@@ -90,6 +90,10 @@ export const BLOCK_ICONS = {
     `<rect x="2.5" y="4" width="15" height="12" rx="1"/>` +
       `<path d="M2.5 8h15M8 4v12M13 4v12"/>`,
   ),
+  // An open book.
+  productRecommendation: icon(
+    '<path d="M10 6Q6 3 2 5v11q4-2 8 1 4-3 8-1V5q-4-2-8 1v11"/>',
+  ),
   // A short label beside a longer value, three times over: a `<dl>`.
   keyFacts: icon(
     lines([5.5, 10, 14.5], 3, 6.5) + lines([5.5, 10, 14.5], 9, 17),
@@ -117,6 +121,7 @@ export const BLOCK_GROUPS = {
   bookmark: 'Media',
   featureList: 'Lists & tables',
   comparisonTable: 'Lists & tables',
+  productRecommendation: 'Lists & tables',
   keyFacts: 'Lists & tables',
   button: 'Lists & tables',
   signup: 'Audience',

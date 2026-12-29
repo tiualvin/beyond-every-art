@@ -56,7 +56,7 @@ describe('collectionCapabilities', () => {
       collectionCapabilities()
         .map((row) => row.group)
         .sort(),
-    ).toEqual(['authors', 'media', 'posts', 'tags'])
+    ).toEqual(['authors', 'media', 'posts', 'products', 'tags'])
   })
 })
 

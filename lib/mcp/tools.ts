@@ -64,6 +64,7 @@ import {
 } from './markdown'
 import { getMissingFeaturedImages } from './featured-image-backlog'
 import { localeWorkQueueTool } from './locale-work-queue'
+import { productTools } from './products'
 import { uploadGeneratedImage } from './generated-image'
 import { decodeImageUpload, vetImageBytes } from './upload'
 import { mayPublishThrough } from './publish-guard'
@@ -2541,4 +2542,5 @@ export const mcpTools: McpTool[] = [
   saveTranslationTool,
   translationStatusTool,
   localeWorkQueueTool,
+  ...productTools,
 ]

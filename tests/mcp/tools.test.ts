@@ -48,6 +48,9 @@ describe('mcpTools', () => {
       'saveTranslation',
       'translationStatus',
       'localeWorkQueue',
+      'draftProduct',
+      'setProductRecommendation',
+      'findProductArticles',
     ])
   })
 

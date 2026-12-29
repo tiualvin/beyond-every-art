@@ -13,6 +13,7 @@
 // Pure, and separate from anything that renders, because the thing that is
 // easy to get wrong here is arithmetic about where a boundary falls — not JSX.
 
+import { PRODUCT_BLOCK } from '../../blocks/schema'
 import type { ArticleBody, BodyNode, BodyRoot } from '@/lib/content/body'
 
 import { LIFE_SIZE_COMPARISON_ID } from './mobile-inline-pilot'
@@ -53,9 +54,9 @@ export const INLINE_MAX = 6
 
 /**
  * What a top-level piece of a body is, for the purpose of putting an ad after
- * it. Only three kinds matter, and two of them are rules about *not* breaking.
+ * it. A recommendation protects both edges, including empty separators.
  */
-export type InlineBlockKind = 'heading' | 'figure' | 'text'
+export type InlineBlockKind = 'heading' | 'figure' | 'text' | 'recommendation'
 
 export type InlineBlock = {
   /** Words this block contributes to the running total. */
@@ -92,6 +93,7 @@ function readingBreaks(blocks: InlineBlock[], total: number, limit: number) {
     if (!block.paragraph || !block.words) continue
     if (++paragraphs < 2) continue
     const next = blocks[index + 1]
+    if (next.kind === 'recommendation') continue
     const section = Boolean(next.sectionStart)
     if (!section && !(next.paragraph && next.words)) continue
     if (words < (section ? FIRST_SECTION_WORDS : FIRST_PARAGRAPH_WORDS))
@@ -135,13 +137,15 @@ function readingBreaks(blocks: InlineBlock[], total: number, limit: number) {
  * The rule is a running word count: the first unit once `INLINE_FIRST_WORDS`
  * have been read, then one every `INLINE_GAP_WORDS`, stopping at `INLINE_MAX`.
  *
- * Two boundaries are never used, and both come from §8:
+ * The following boundaries are never used.
  *
  * - **After a heading.** A heading belongs to the paragraph beneath it, and a
  *   unit between them orphans the heading at the bottom of a screen.
  * - **After a figure.** The text under a figure often reads as its caption
  *   whether or not it is marked up as one — that is ordinary in migrated Ghost
  *   bodies — so a unit there splits a picture from its explanation.
+ * - **On either side of a product recommendation.** A display ad needs
+ *   editorial content separating it from the paid links.
  *
  * When a boundary is refused the unit is not lost, it waits: the next legal
  * boundary takes it. That keeps the count right on figure-heavy articles
@@ -169,7 +173,8 @@ export function planInlineBreaks(
     if (words < due) continue
     // Nothing after the last block; that is `article-end`'s job.
     if (index === blocks.length - 1) break
-    if (block.kind === 'heading' || block.kind === 'figure') continue
+    if (block.kind !== 'text' || blocks[index + 1].kind === 'recommendation')
+      continue
 
     // Only a completed paragraph immediately before a new top-level H2.
     // No cuts inside subsections, examples, captions or structured modules.
@@ -369,6 +374,7 @@ export function splitHtmlForAds(
 
 /** The words a node and its descendants contribute. */
 function nodeWords(node: BodyNode): number {
+  if (node.fields?.blockType === PRODUCT_BLOCK) return 0
   const own = node.text ? countWords(node.text) : 0
   return (node.children ?? []).reduce(
     (total, child) => total + nodeWords(child),
@@ -388,6 +394,7 @@ function nodeKind(node: BodyNode): InlineBlockKind {
   if (node.type === 'upload' || node.type === 'horizontalrule') return 'figure'
 
   const block = node.fields?.blockType
+  if (block === PRODUCT_BLOCK) return 'recommendation'
   if (
     block === 'gallery' ||
     block === 'media-text' ||
@@ -401,12 +408,27 @@ function nodeKind(node: BodyNode): InlineBlockKind {
 }
 
 function lexicalBlocks(nodes: BodyNode[]): InlineBlock[] {
-  return nodes.map((node) => ({
+  const blocks = nodes.map((node) => ({
     words: nodeWords(node),
     kind: nodeKind(node),
     paragraph: node.type === 'paragraph',
     sectionStart: node.type === 'heading' && node.tag === 'h2',
   }))
+  // Empty paragraphs and modules that render nothing cannot separate two
+  // commercial placements. Protect the whole run up to visible copy.
+  for (const [i, block] of blocks.entries()) {
+    if (block.kind !== 'recommendation') continue
+    for (const step of [-1, 1]) {
+      for (
+        let j = i + step;
+        blocks[j] && !blocks[j].words && blocks[j].kind !== 'recommendation';
+        j += step
+      ) {
+        blocks[j].kind = 'recommendation'
+      }
+    }
+  }
+  return blocks
 }
 
 /** Use the same word counter and boundaries for both arms, before assignment. */

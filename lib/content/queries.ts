@@ -1,5 +1,9 @@
 import type { Where } from 'payload'
 
+import {
+  resolveRecommendations,
+  type Recommendations,
+} from '@/lib/affiliates/resolve'
 import { cachedRead, CONTENT_TAGS } from '@/lib/cache/content'
 import { toMediaImage, type MediaImage } from '@/lib/content/media'
 import { htmlToPlainText, richTextToPlainText } from '@/lib/content/plain-text'
@@ -810,6 +814,7 @@ export async function searchPosts(
 // --- Detail + archive types --------------------------------------------
 
 export type PostDetail = {
+  recommendations?: Recommendations
   /** The document's id — shared by every language's version of it. */
   id: string
   slug: string
@@ -1086,7 +1091,7 @@ const getPublishedPostBySlug = cachedRead(
  * it — an author may preview only their own posts — so caching it would let
  * one editor's session decide what another one sees.
  */
-export function getPostBySlug(
+export async function getPostBySlug(
   slug: string,
   options: {
     draft?: boolean
@@ -1095,10 +1100,19 @@ export function getPostBySlug(
     locale?: Locale
   } = {},
 ): Promise<PostDetail | null> {
-  if (options.draft) return readPostBySlug(slug, options)
-  return isPrefixedLocale(options.locale)
-    ? getPublishedPostBySlug(slug, options.locale)
-    : getPublishedPostBySlug(slug)
+  const post = await (options.draft
+    ? readPostBySlug(slug, options)
+    : isPrefixedLocale(options.locale)
+      ? getPublishedPostBySlug(slug, options.locale)
+      : getPublishedPostBySlug(slug))
+  return post
+    ? resolveRecommendations(
+        post,
+        options.locale ?? DEFAULT_LOCALE,
+        Boolean(options.draft),
+        options.user,
+      )
+    : null
 }
 
 /**

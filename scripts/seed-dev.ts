@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { seedAffiliates } from './seed-affiliates'
 import config from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 import sharp from 'sharp'
@@ -100,10 +102,17 @@ async function renderPlaceholderImage(image: SeedImage): Promise<Buffer> {
   return sharp(Buffer.from(svg)).jpeg({ quality: 82 }).toBuffer()
 }
 
-/** Uploads a placeholder image once; a re-run reuses the stored file. */
+type StudioImage = Pick<
+  SeedImage,
+  'alt' | 'filename' | 'caption' | 'credit'
+> & {
+  source: 'paintbox' | 'brushes' | 'palette'
+}
+
+/** Uploads each development image once. A re-run reuses the stored file. */
 async function upsertMedia(
   payload: Payload,
-  image: SeedImage,
+  image: SeedImage | StudioImage,
 ): Promise<IdLike> {
   const existing = await payload.find({
     collection: 'media',
@@ -114,7 +123,15 @@ async function upsertMedia(
   })
   if (existing.docs.length > 0) return existing.docs[0].id as IdLike
 
-  const data = await renderPlaceholderImage(image)
+  const data =
+    'source' in image
+      ? await readFile(
+          new URL(
+            `./fixtures/affiliates/${image.source}.webp`,
+            import.meta.url,
+          ),
+        )
+      : await renderPlaceholderImage(image)
   const created = await payload.create({
     collection: 'media',
     overrideAccess: true,
@@ -125,7 +142,7 @@ async function upsertMedia(
     },
     file: {
       data,
-      mimetype: 'image/jpeg',
+      mimetype: 'source' in image ? 'image/webp' : 'image/jpeg',
       name: image.filename,
       size: data.byteLength,
     },
@@ -329,6 +346,40 @@ async function seed(): Promise<void> {
     })
   }
 
+  const colourStudy = await upsertMedia(payload, {
+    filename: 'seed-colour-study.jpg',
+    alt: 'An abstract study in rust, ochre and blue.',
+    width: 800,
+    height: 1050,
+    from: '#d4552e',
+    to: '#14334d',
+    accent: '#ffcd68',
+  })
+  // Original, AI-generated still lifes for these synthetic products only.
+  const studioImage = async (source: StudioImage['source'], alt: string) =>
+    Number(
+      await upsertMedia(payload, {
+        source,
+        filename: `seed-studio-${source}.webp`,
+        alt,
+      }),
+    )
+  await seedAffiliates(payload, Number(livia), {
+    colourStudy: Number(colourStudy),
+    paintbox: await studioImage(
+      'paintbox',
+      'Open watercolour box with pans of blue, ochre and red paint.',
+    ),
+    brushes: await studioImage(
+      'brushes',
+      'Three pointed round brushes beside watercolour swatches.',
+    ),
+    palette: await studioImage(
+      'palette',
+      'White flower-shaped mixing palette with washes of blue and ochre.',
+    ),
+  })
+
   // --- Page ------------------------------------------------------------
   await upsertBySlug(payload, 'pages', 'about', {
     title: 'About',
@@ -437,7 +488,7 @@ async function seed(): Promise<void> {
   }
 
   payload.logger.info(
-    `Seed complete: ${posts.length} posts, 3 images, 3 tags, 1 author, 1 page, ` +
+    `Seed complete: ${posts.length} posts, 5 recommendation drafts, 7 products, 7 images, 3 tags, 1 author, 1 page, ` +
       `${apps.length} apps, 3 globals.`,
   )
 }

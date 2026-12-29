@@ -116,6 +116,22 @@ export const fr: Dictionary = {
     moreFromJournal: 'Dans la revue',
   },
   blocks: {
+    affiliate: {
+      single: 'Dans la bibliothèque',
+      reading: 'Pour aller plus loin',
+      materials: 'Matériel et outils',
+      shop: 'Le choix de l’atelier',
+      carousel: 'La sélection de l’atelier',
+      shopNow: 'Acheter',
+      carouselRole: 'carrousel',
+      previous: 'Produit précédent',
+      next: 'Produit suivant',
+      show: (title) => `Afficher ${title}`,
+      position: (current, total) => `Produit ${current} sur ${total}`,
+      cta: 'Voir sur Amazon',
+      paid: '(lien rémunéré)',
+      disclosure: 'Nous utilisons des liens affiliés.',
+    },
     hex: {
       copy: 'Copier le code',
       copied: 'Copié',

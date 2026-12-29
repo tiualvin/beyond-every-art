@@ -6,7 +6,7 @@ import { noindexField, seoFields } from '../fields/seo'
 import { slugField } from '../fields/slug'
 import { CONTENT_TAGS } from '../lib/cache/content'
 import { stampLastEditedBy, lastEditedByField } from '../lib/content/authorship'
-import { contentEditor } from '../lib/content/editor'
+import { pageEditor } from '../lib/content/editor'
 import { stampPublishedAt } from '../lib/content/publish-date'
 import { purgeOnChange, purgeOnDelete } from '../lib/cache/purge'
 import { recordMcpWrite } from '../lib/mcp/audit'
@@ -68,7 +68,7 @@ export const Pages: CollectionConfig = {
               relationTo: 'media',
               admin: { description: 'Opens the page, where one is set.' },
             },
-            { name: 'content', type: 'richText', editor: contentEditor },
+            { name: 'content', type: 'richText', editor: pageEditor },
             {
               name: 'legacyHTML',
               label: 'Legacy HTML',

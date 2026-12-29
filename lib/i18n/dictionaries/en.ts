@@ -123,6 +123,23 @@ export const en = {
     moreFromJournal: 'More from the journal',
   },
   blocks: {
+    affiliate: {
+      single: 'From the bookshelf',
+      reading: 'Further reading',
+      materials: 'Materials and tools',
+      shop: 'Studio pick',
+      carousel: 'Studio picks',
+      shopNow: 'Shop now',
+      carouselRole: 'carousel',
+      previous: 'Previous product',
+      next: 'Next product',
+      show: (title: string) => `Show ${title}`,
+      position: (current: number, total: number) =>
+        `Product ${current} of ${total}`,
+      cta: 'View on Amazon',
+      paid: '(paid link)',
+      disclosure: 'We use affiliate links.',
+    },
     hex: {
       copy: 'Copy hex',
       copied: 'Copied',

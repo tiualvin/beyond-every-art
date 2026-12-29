@@ -34,6 +34,7 @@ function sanitizedCollections(): Promise<Payload['collections']> {
       { slug: 'users', auth: true, fields: [] },
       { slug: 'media', upload: true, fields: [] },
       { slug: 'signup-campaigns', fields: [] },
+      { slug: 'products', fields: [] },
     ],
   }).then(
     (config) =>

@@ -16,9 +16,8 @@ function Ga4({ id }: { id: string }) {
         strategy="afterInteractive"
       />
       <Script id="ga4-init" strategy="afterInteractive">
-        {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
+        {/* ConsentMode defines gtag before this script. Keep its update listener. */}
+        {`gtag('js', new Date());
 gtag('config', '${id}');`}
       </Script>
     </>

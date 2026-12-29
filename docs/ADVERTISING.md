@@ -275,6 +275,12 @@ by test: the chunks rejoin to the original byte for byte, verified on three
 real migrated bodies. The Lexical branch splits the node list on the same plan,
 so both branches take their breaks from one function.
 
+[Product recommendations](AFFILIATES.md) stay together in the Lexical branch.
+They contribute no words or paragraphs toward the next unit. A cut waits for
+an editorial boundary away from either edge, even across empty paragraphs.
+Hidden recommendations are removed before planning. Keep automatic ad
+insertion disabled in article bodies so the server controls these boundaries.
+
 **Restricted posts should not carry ads.** `post.restricted` renders a teaser
 plus `MembershipGate`. A truncated article with ads on it is thin content in
 the sense AdSense's policies care about, and it is also the worst possible

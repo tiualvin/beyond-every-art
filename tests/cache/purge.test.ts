@@ -6,6 +6,7 @@ import { Authors } from '../../collections/Authors'
 import { Media } from '../../collections/Media'
 import { Pages } from '../../collections/Pages'
 import { Posts } from '../../collections/Posts'
+import { Products } from '../../collections/Products'
 import { Publications } from '../../collections/Publications'
 import { Redirects } from '../../collections/Redirects'
 import { Tags } from '../../collections/Tags'
@@ -50,6 +51,11 @@ describe('CONTENT_TAGS', () => {
 })
 
 describe('revalidateContent', () => {
+  it('purges posts after editing or deleting a shared product', () => {
+    expect(purgedBy(Products.hooks?.afterChange)).toContain(CONTENT_TAGS.posts)
+    expect(purgedBy(Products.hooks?.afterDelete)).toContain(CONTENT_TAGS.posts)
+  })
+
   // The seeds, the Ghost importer, and `payload migrate` all write through the
   // same collection hooks, with no Next.js server around them — `revalidateTag`
   // throws there. Aborting a write because a cache that does not exist could

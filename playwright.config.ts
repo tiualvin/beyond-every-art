@@ -128,6 +128,10 @@ const productionServer = {
     HOSTNAME: '127.0.0.1',
     NODE_ENV: 'production',
     PORT: '3000',
+    // Only this loopback test process gets a synthetic tag. The affiliate
+    // spec checks the response HTML without following a merchant link.
+    AFFILIATE_ENABLED: 'true',
+    AMAZON_ASSOCIATES_TAG: 'bea-e2e-20',
     ...mcpEnvironment,
     ...storageEnvironment,
     ...indexNowEnvironment,

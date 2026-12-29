@@ -1,3 +1,4 @@
+import type { Recommendations } from '@/lib/affiliates/resolve'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 
 import {
@@ -56,6 +57,7 @@ import { buildConverters } from './blocks/registry'
  */
 export function ArticleBody({
   body,
+  recommendations,
   className = 'prose',
   preview = false,
   emptyMessage,
@@ -68,6 +70,7 @@ export function ArticleBody({
 }: {
   /** The page's language, for the words modules supply themselves. */
   locale?: Locale
+  recommendations?: Recommendations
   body: ArticleBodyValue
   className?: string
   preview?: boolean
@@ -130,6 +133,7 @@ export function ArticleBody({
     preview,
     createAnchorAllocator(keptAnchors(body.content.root?.children)),
     locale,
+    recommendations,
   )
 
   return (

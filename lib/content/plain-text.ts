@@ -27,6 +27,7 @@ import {
   FAQ_BLOCK,
   FEATURE_LIST_BLOCK,
   GALLERY_BLOCK,
+  PRODUCT_BLOCK,
   KEY_FACTS_BLOCK,
   KEY_TAKEAWAYS_BLOCK,
   MEDIA_TEXT_BLOCK,
@@ -190,6 +191,9 @@ const blockSerializers: Record<BlockSlug, (fields: unknown) => string> = {
       ),
     ])
   },
+
+  // Keep commercial copy out of excerpts, reading time and editorial data.
+  [PRODUCT_BLOCK]: () => '',
 
   // Each fact as "Label: value" — a label alone is a word with no claim in it,
   // and a value alone is a word with no subject. Half-filled facts are dropped

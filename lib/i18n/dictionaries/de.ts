@@ -123,6 +123,22 @@ export const de: Dictionary = {
     moreFromJournal: 'Mehr aus dem Journal',
   },
   blocks: {
+    affiliate: {
+      single: 'Aus dem Bücherregal',
+      reading: 'Weiterführende Lektüre',
+      materials: 'Materialien und Werkzeuge',
+      shop: 'Atelier-Tipp',
+      carousel: 'Atelier-Tipps',
+      shopNow: 'Jetzt kaufen',
+      carouselRole: 'Karussell',
+      previous: 'Vorheriges Produkt',
+      next: 'Nächstes Produkt',
+      show: (title) => `${title} anzeigen`,
+      position: (current, total) => `Produkt ${current} von ${total}`,
+      cta: 'Bei Amazon ansehen',
+      paid: '(bezahlter Link)',
+      disclosure: 'Wir verwenden Affiliate-Links.',
+    },
     hex: {
       copy: 'Hex kopieren',
       copied: 'Kopiert',

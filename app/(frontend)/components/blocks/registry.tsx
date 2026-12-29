@@ -1,3 +1,5 @@
+import type { Recommendations } from '@/lib/affiliates/resolve'
+import { ProductRecommendation } from './product-recommendation'
 import type {
   JSXConverterArgs,
   JSXConverters,
@@ -17,6 +19,7 @@ import {
   KEY_TAKEAWAYS_BLOCK,
   MEDIA_TEXT_BLOCK,
   PAYWALL_BLOCK,
+  PRODUCT_BLOCK,
   PULL_QUOTE_BLOCK,
   SIGNUP_BLOCK,
   type AccordionData,
@@ -72,6 +75,7 @@ import { UnknownNode } from './unknown'
  * makes both anchors resolve to whichever the browser met first.
  */
 type BlockContext = {
+  recommendations?: Recommendations
   preview: boolean
   allocate: AnchorAllocator
   /**
@@ -95,6 +99,17 @@ type BlockRenderers = Record<
 >
 
 const renderers: BlockRenderers = {
+  [PRODUCT_BLOCK]: (fields, { recommendations, t, preview }) => {
+    const block = recommendations?.blocks.get(String(fields.id))
+    return recommendations && block ? (
+      <ProductRecommendation
+        block={block}
+        article={recommendations}
+        t={t.affiliate}
+        preview={preview}
+      />
+    ) : null
+  },
   [ACCORDION_BLOCK]: (fields, { preview }) => (
     <Accordion data={fields as AccordionData} preview={preview} />
   ),
@@ -260,6 +275,7 @@ export function buildConverters(
   preview: boolean,
   allocate: AnchorAllocator = createAnchorAllocator(),
   locale?: string,
+  recommendations?: Recommendations,
 ) {
   const t = dictionaryFor(locale).blocks
   return ({
@@ -267,7 +283,7 @@ export function buildConverters(
   }: {
     defaultConverters: JSXConverters
   }): JSXConverters => {
-    const context: BlockContext = { preview, allocate, t }
+    const context: BlockContext = { preview, allocate, t, recommendations }
 
     return {
       ...defaultConverters,

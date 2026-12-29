@@ -245,9 +245,11 @@ export async function GET(request: Request): Promise<NextResponse> {
   // Start with the configured collection actions and tools that default on.
   // The consent form handles publishing separately.
   const defaults = new Set<string>([
-    ...collectionCapabilities().flatMap((row) =>
-      row.operations.map((operation) => `${row.group}.${operation}`),
-    ),
+    ...collectionCapabilities()
+      .filter((row) => row.group !== 'products')
+      .flatMap((row) =>
+        row.operations.map((operation) => `${row.group}.${operation}`),
+      ),
     ...mcpTools
       .filter((tool) => tool.defaultEnabled !== false)
       .map((tool) => `tool.${tool.name}`),

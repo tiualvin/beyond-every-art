@@ -117,11 +117,13 @@ query parameter can turn it into an open redirect.
   and the feed, and aiming those at the staff hostname trades a broken button
   for an SEO fault that a recrawl makes expensive to undo.
 
-  **What the split still costs**, and is not fixed here: the postMessage origin
-  check and `SameSite=Lax`. Both work today because the iframe and the page
-  inside it are now the same origin — the admin's. If the iframe is ever
-  pointed at the public hostname again, both break and it would need
-  `SameSite=None; Secure`.
+  **The save listener also needs the CMS origin.** A relative URL fixed opening
+  the preview, but the listener still used the public URL for its readiness
+  message and for checking incoming saves. With separate hosts an open frame
+  could stay on the first draft indefinitely. `LivePreviewListener` now passes
+  the frame's own `window.location.origin` to Payload for both checks. The
+  session cookie stays same-origin and unrelated origins cannot trigger a
+  refresh. Keep the frame on the admin host.
 
 - **Every preview hop carries Payload's session cookie.** The CMS host sends a
   page request without `payload-token` to the public site

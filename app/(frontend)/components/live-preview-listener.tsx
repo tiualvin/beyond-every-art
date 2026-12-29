@@ -11,15 +11,17 @@ import { useRouter } from 'next/navigation'
  * same data the published page would render — relationships resolved, images
  * sized — rather than a second client-side approximation of it.
  *
- * `serverURL` is the origin the message must come from, so a page embedded by
- * anyone else is ignored.
+ * The iframe URL is relative to the CMS. Use that exact origin for both the
+ * readiness handshake and incoming save messages. The public canonical host
+ * can be different and cannot tell an editor's preview to refresh.
  */
-export function LivePreviewListener({ serverURL }: { serverURL: string }) {
+export function LivePreviewListener() {
   const router = useRouter()
+  if (typeof window === 'undefined') return null
   return (
     <RefreshRouteOnSave
       refresh={() => router.refresh()}
-      serverURL={serverURL}
+      serverURL={window.location.origin}
     />
   )
 }
