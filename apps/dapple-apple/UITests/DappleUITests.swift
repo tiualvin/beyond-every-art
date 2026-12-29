@@ -718,7 +718,9 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(item("continue-bakery-nap").exists)
         let gear = find("open-settings")
         XCTAssertGreaterThan(gear.frame.midX, find("gallery-heading").frame.maxX)
-        let themes = find("browse-themes")
+        let themes = find("today-themes")
+        XCTAssertEqual(themes.label, "Today & Themes")
+        XCTAssertFalse(item("browse-themes").exists)
         let rail = find("home-carousel")
         XCTAssertLessThanOrEqual(themes.frame.maxY, rail.frame.minY)
         XCTAssertTrue(rail.frame.intersects(find(dailyOffer()).frame))
@@ -772,8 +774,8 @@ final class DappleUITests: XCTestCase {
 
     func testThemesGridCollectionsAndLastPageClearTheDock() {
         app.launch()
-        tap("browse-themes")
-        menu("theme-filter-animals", label: "Animals")
+        openSearch()
+        tap("filter-animals")
         XCTAssertTrue(find("filter-animals").isSelected)
         revealGallery("open-bakery")
         let first = find("open-bakery")
@@ -783,7 +785,7 @@ final class DappleUITests: XCTestCase {
         XCTAssertTrue((first.value as? String)?.contains("Little Companions") == true)
         XCTAssertTrue((first.value as? String)?.contains("Free") == true)
         XCTAssertFalse((first.value as? String)?.contains("Beyond Every Art") == true)
-        record("Animals after opening Themes")
+        record("Animals in Search")
         XCTAssertFalse(item("open-search").exists)
         XCTAssertTrue(find("filter-animals").isSelected)
         tap("filter-all")
@@ -917,7 +919,7 @@ final class DappleUITests: XCTestCase {
             let to = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.4))
             from.press(forDuration: 0.06, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
-        XCTFail("Couldn’t expose drawing in Today & themes")
+        XCTFail("Couldn’t expose drawing in Today & Themes")
     }
 
     func testTodayUsesOneContinueRouteAfterDrawing() {
@@ -937,7 +939,7 @@ final class DappleUITests: XCTestCase {
         let resume = find("continue-" + page)
         XCTAssertTrue(resume.label.contains("Today"))
         XCTAssertFalse(item(id).exists)
-        XCTAssertTrue(find("browse-themes").isHittable)
+        XCTAssertTrue(find("today-themes").exists)
         resume.tap()
         XCTAssertTrue(find("undo").isEnabled)
     }
@@ -1006,8 +1008,8 @@ final class DappleUITests: XCTestCase {
             XCTAssertEqual(gear.frame.midY, initial.midY - (studio ? 4.5 : 0), accuracy: 1)
         }
         checkGear()
-        tap("browse-themes")
-        menu("theme-filter-animals", label: "Animals")
+        openSearch()
+        tap("filter-animals")
         let mode = find("levels")
         XCTAssertEqual(mode.frame.midY, find("filter-animals").frame.midY, accuracy: 1)
         XCTAssertLessThanOrEqual(initial.maxY, mode.frame.minY)
@@ -1057,7 +1059,7 @@ final class DappleUITests: XCTestCase {
         checkDock("Home")
         let resume = find("continue-window-seat")
         XCTAssertTrue(resume.isHittable)
-        let themes = find("browse-themes")
+        let themes = find("today-themes")
         XCTAssertLessThan(resume.frame.maxY, themes.frame.minY)
         let rail = find("home-carousel")
         XCTAssertLessThanOrEqual(themes.frame.maxY, rail.frame.minY)

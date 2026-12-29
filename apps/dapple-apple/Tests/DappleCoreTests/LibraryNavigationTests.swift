@@ -60,6 +60,9 @@ final class LibraryNavigationTests: XCTestCase {
             }
             XCTAssertEqual(picks().first?.action, .unlock(reward))
             XCTAssertEqual(picks().first?.page, reward.page)
+            XCTAssertEqual(
+                picks().map { $0.badge(today: today) },
+                [.ad, .featured, .premium, .daily, .premium, .featured])
             XCTAssertEqual(picks().filter { $0.action == .premium }.map(\.page), premium)
             XCTAssertGreaterThanOrEqual(picks().filter { $0.action == .color }.count, 2)
             XCTAssertEqual(picks(ads: false), Array(picks().dropFirst()))
@@ -67,8 +70,12 @@ final class LibraryNavigationTests: XCTestCase {
             catalog.unlocked.insert(reward)
             XCTAssertEqual(picks(ads: false).first?.action, .color)
             XCTAssertEqual(picks(ads: false).first?.page, reward.page)
+            XCTAssertEqual(picks(ads: false).first?.badge(today: today), .unlocked)
             catalog.access.premium = true
             XCTAssertTrue(picks().allSatisfy { $0.action == .color })
+            XCTAssertEqual(
+                picks().map { $0.badge(today: today) },
+                [.unlocked, .featured, .premium, .daily, .premium, .featured])
             catalog = GalleryCatalog()
         }
     }
@@ -399,7 +406,7 @@ final class LibraryNavigationTests: XCTestCase {
         }
     }
 
-    func testThemesMenuAlsoRemembersDifficultyWhenReturningToSubjects() {
+    func testChoosingASubjectRemembersDifficultyWhenReturningToSubjects() {
         var selection = GallerySelection(filter: .hard)
         selection.chooseSubject(.animals)
         XCTAssertEqual(selection.filter, .animals)

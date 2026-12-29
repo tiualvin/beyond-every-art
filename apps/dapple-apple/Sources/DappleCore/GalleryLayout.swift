@@ -84,9 +84,36 @@ struct HomePick: Identifiable, Equatable {
         case color, unlock(Reward), premium
     }
 
+    /// The caption is just the page title. VoiceOver still names the badge.
+    enum Badge: String, CaseIterable {
+        case ad = "Today · Free with a simulated ad"
+        case unlocked = "Today · Unlocked"
+        case daily = "Today · Free"
+        case featured = "Featured · Free"
+        case premium = "Premium"
+
+        var symbol: String {
+            switch self {
+            case .ad: return "lock.fill"
+            case .unlocked: return "lock.open.fill"
+            case .daily: return "sun.max.fill"
+            case .featured: return "star.fill"
+            case .premium: return "crown.fill"
+            }
+        }
+    }
+
     let page: Artwork
     let action: Action
     var id: String { page.id }
+
+    func badge(today: Artwork) -> Badge {
+        switch page.access {
+        case .rewarded: return action == .color ? .unlocked : .ad
+        case .premium: return .premium
+        case .free: return page == today ? .daily : .featured
+        }
+    }
 
     // Use the same local-day clock as the journal, but keep its suggestion
     // free. A receipt always belongs to the print, even across midnight.

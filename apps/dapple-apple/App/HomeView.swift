@@ -5,8 +5,6 @@ struct LibraryPicks: View {
     let display: GalleryPresentation
     let layout: GalleryLayout
     @Environment(\.dappleTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var type
-    @Environment(GalleryRouter.self) private var routes
     @Binding var preview: Artwork?
 
     var body: some View {
@@ -15,7 +13,12 @@ struct LibraryPicks: View {
                 ContinueCard(shelf: shelf, page: page, layout: layout)
             }
             VStack(spacing: 10) {
-                header
+                Text("Today & Themes")
+                    .font(.system(.title2, design: .serif, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("today-themes")
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: GalleryLayout.gap) {
                         ForEach(display.picks) { pick in
@@ -46,40 +49,6 @@ struct LibraryPicks: View {
             }
         }
         .padding(.top, display.featured == nil ? 6 : 16)
-    }
-
-    private var header: some View {
-        let row =
-            type.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 8))
-        return row {
-            Text("Today & themes")
-                .font(.system(.title2, design: .serif, weight: .bold))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            Menu {
-                ForEach(GalleryTab.home.filters, id: \.self) { filter in
-                    Button {
-                        routes.show(.search(filter))
-                    } label: {
-                        Text(filter.rawValue)
-                    }
-                    .accessibilityIdentifier("theme-filter-" + filter.rawValue.lowercased())
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Text("Browse")
-                    Image(systemName: "chevron.down").font(.caption.bold())
-                }
-                .font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(minHeight: 44)
-            }
-            .accessibilityLabel("Browse themes")
-            .accessibilityIdentifier("browse-themes")
-        }
     }
 }
 
@@ -134,26 +103,13 @@ private struct HomeCard: View {
     let pick: HomePick
     let layout: GalleryLayout
     let showPremium: () -> Void
-    @Environment(\.dappleTheme) private var theme
     private var page: Artwork { pick.page }
-
-    private var badge: (title: String, symbol: String) {
-        switch pick.action {
-        case .unlock: return ("Today · Free with test ad", "play.circle.fill")
-        case .premium: return ("Premium", "lock.fill")
-        case .color:
-            switch page.access {
-            case .free: return (page == shelf.today ? "Today · Free" : "Featured · Free", "paintbrush")
-            case .rewarded: return ("Today · Unlocked", "lock.open")
-            case .premium: return ("Premium", "sparkles")
-            }
-        }
-    }
+    private var badge: HomePick.Badge { pick.badge(today: shelf.today) }
 
     @ViewBuilder var body: some View {
         switch pick.action {
         case .color:
-            PageButton(shelf: shelf, page: page, prefix: badge.title + ". ", placement: "home-pick-") {
+            PageButton(shelf: shelf, page: page, prefix: badge.rawValue + ". ", placement: "home-pick-") {
                 label
             }
         case .unlock(let reward):
@@ -176,17 +132,30 @@ private struct HomeCard: View {
     }
 
     private var label: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             GalleryPaper(shelf: shelf, page: page, radius: 14, inset: 3)
                 .frame(height: layout.railHeight)
-            Label(badge.title, systemImage: badge.symbol)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(theme.accent)
-                .padding(.top, 3)
-            Text(page.title).font(.system(.headline, design: .serif, weight: .bold))
-            if shelf.catalog.permits(page) && shelf.catalog[page].needsReview {
-                Label("Review save", systemImage: "exclamationmark.circle").font(.caption)
-            }
+                .overlay(alignment: .topTrailing) {
+                    HStack(spacing: 4) {
+                        if shelf.catalog.permits(page) && shelf.catalog[page].needsReview {
+                            Image(systemName: "exclamationmark.circle.fill")
+                        }
+                        Image(systemName: badge.symbol)
+                            .foregroundStyle(badge == .premium ? Color(rgb: 0xFFDC8D) : .white)
+                        if badge == .ad { Image(systemName: "play.fill").font(.system(size: 10)) }
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .frame(minWidth: 30, minHeight: 30)
+                    .background(Color(rgb: 0x271D29).opacity(0.88), in: Capsule())
+                    .overlay { Capsule().strokeBorder(.white.opacity(0.4), lineWidth: 1) }
+                    .padding(8)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+                }
+            Text(page.title)
+                .font(.system(.headline, design: .serif, weight: .bold))
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,19 +164,19 @@ private struct HomeCard: View {
     }
 }
 
-private struct PremiumInvitation: View {
+struct PremiumInvitation: View {
     let shelf: Bookshelf
     var fromDrawing = false
     var activated: () -> Void = {}
     private let plum = Color(rgb: 0x482043)
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 5) {
             Text("Gleam Premium")
-                .font(.system(.title, design: .serif, weight: .bold))
+                .font(.system(.title2, design: .serif, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
-            Text("Color exclusive drawings, create more palettes and design your own book covers.")
-                .font(.subheadline)
+            Text("Unlock more drawings, palettes and custom covers.")
+                .font(.footnote)
             #if DEBUG
                 Text("Free for this session. No charge or renewal.")
                     .font(.footnote.weight(.semibold))
@@ -216,17 +185,17 @@ private struct PremiumInvitation: View {
                     activated()
                 } label: {
                     Text("Start free trial")
-                        .font(.headline)
+                        .font(.subheadline.bold())
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 16).padding(.vertical, 12)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(plum, in: RoundedRectangle(cornerRadius: 25))
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(plum, in: Capsule())
                 }
                 .buttonStyle(PressFeedback())
                 .accessibilityHint("Try Premium for this session only. No charge or renewal.")
                 .accessibilityIdentifier(fromDrawing ? "start-drawing-trial" : "start-home-trial")
                 Text("We’ll save your work. You’ll need Premium to reopen these drawings.")
-                    .font(.footnote)
+                    .font(.caption)
             #else
                 Text("Trials and purchases aren’t available in this build.")
                     .font(.footnote.weight(.semibold))
@@ -236,14 +205,14 @@ private struct PremiumInvitation: View {
         .multilineTextAlignment(.center)
         .foregroundStyle(plum)
         .frame(maxWidth: 390)
-        .padding(.horizontal, 30).padding(.vertical, 24)
+        .padding(.horizontal, 22).padding(.vertical, 14)
         .frame(maxWidth: .infinity)
         .background {
             // Curved bands of pigment frame the text like the painted Gleam mark.
             Canvas { context, size in
                 let w = size.width, h = size.height
                 // The wash reaches farther into the empty margins on iPad.
-                let inset = max(30, (w - 390) / 2)
+                let inset = max(22, (w - 390) / 2)
                 for _ in 0..<2 {
                     for (index, ink) in [0xF6BE68, 0xEA7787, 0xA765A1].enumerated() {
                         let reach = inset * (1 - CGFloat(index) * 0.32)
@@ -252,7 +221,7 @@ private struct PremiumInvitation: View {
                         stroke.addCurve(
                             to: CGPoint(x: reach * 2.8, y: 0),
                             control1: CGPoint(x: reach * 1.6, y: h * 0.48),
-                            control2: CGPoint(x: -reach, y: 12))
+                            control2: CGPoint(x: -reach, y: 8))
                         stroke.addLine(to: .zero)
                         stroke.closeSubpath()
                         context.fill(stroke, with: .color(Color(rgb: UInt32(ink))))
@@ -267,7 +236,7 @@ private struct PremiumInvitation: View {
                 colors: [Color(rgb: 0xFFEFCC), Color(rgb: 0xFBE1F4)],
                 startPoint: .topLeading, endPoint: .bottomTrailing)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 

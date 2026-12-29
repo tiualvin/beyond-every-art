@@ -55,7 +55,8 @@ while IFS=$'\t' read -r kind identifier version name; do
         testEveryPageClipsAndKeepsIndependentUndoAcrossRelaunch testAllBundledImagesAndGalleryThumbnailsDecode \
         testRecoveryCanBeCancelledAndDoesNotBlockAnotherPage testLibraryLevelsFavoritesAndFinishedDrawing \
         testCarouselPaywallCancelActivateAndExpire testHomeFeatureDestinations testPremiumPageRequiresSessionAfterColdLaunch \
-        testHomeAndVisualStudioRoutes testDraftSaveAndDiscardWaitForInFlightAutosave \
+        testHomeAndVisualStudioRoutes testHomeBadgesAndCompactPremiumInvitation \
+        testDraftSaveAndDiscardWaitForInFlightAutosave \
         testJournalAndBookUseOneDrawingWithProtectedNotesAcrossLaunch \
         testTodayHonorsTheLinkedDrawingAndNeverSubstitutesALockedOrMissingPage \
         testPortfolioExportRequiresPreviewAndKeepsPageCount testTodayJournalDrawReflectColdReturnEditAndDelete \

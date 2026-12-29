@@ -468,6 +468,25 @@ final class BookshelfTests: XCTestCase {
         }
 
         @MainActor
+        func testHomeBadgesAndCompactPremiumInvitation() throws {
+            for badge in HomePick.Badge.allCases {
+                XCTAssertNotNil(UIImage(systemName: badge.symbol), badge.rawValue)
+            }
+            #if DEBUG
+                let shelf = launch()
+                func height(_ type: DynamicTypeSize) -> CGFloat {
+                    let view = PremiumInvitation(shelf: shelf).dynamicTypeSize(type)
+                    let host = UIHostingController(rootView: view)
+                    return host.sizeThatFits(in: CGSize(width: 382, height: 2000)).height
+                }
+                // The original 414 pt phone capture had a 260 pt tall offer.
+                let standard = height(.large)
+                XCTAssertEqual(standard, 260 * 0.70, accuracy: 15)
+                XCTAssertGreaterThan(height(.accessibility3), standard)
+            #endif
+        }
+
+        @MainActor
         func testGalleryDockHasDistinctMonochromeSymbolsForBothStates() throws {
             for access: GalleryCatalog.SearchAccess in [.free, .unlocked, .premium, .locked] {
                 XCTAssertNotNil(UIImage(systemName: access.symbol))

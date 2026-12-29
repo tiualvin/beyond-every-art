@@ -20,7 +20,7 @@ Run the default **Debug** scheme. The daily drawing and the theme pack use the s
 
 | What you want                   | Where to find it                                  | After completing the test                                                |
 | ------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
-| Moonrise Cove or Daybreak Peaks | Home → **Today & themes** → **Free with test ad** | Open the drawing. It stays available in Search when the next day begins. |
+| Moonrise Cove or Daybreak Peaks | Home → **Today & Themes** → lock and play badge   | Open the drawing. It stays available in Search when the next day begins. |
 | Dawn and Dusk                   | Top-right gear → Appearance → a locked theme      | Choose either theme. Both remain available in Settings.                  |
 
 Choose **Start test ad** and then **Complete test ad**. One completion earns only the selected reward. **Skip**, **Simulate error**, dismissal, leaving the foreground and a failed receipt write keep it locked. You can retry. Relaunch with the same book to verify access persists. There are no live ads, purchases, tracking, accounts or payment SDKs.
@@ -31,7 +31,7 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 The dock has three monochrome tabs and a separate Search button. Tap or slide between tabs. Artwork scrolls underneath the glass, and the last item can scroll clear of it. On iOS 26 and later, UIKit sizes the symbols and labels. Older systems use a floating SwiftUI dock. Opening Search, a book, Journal, Settings or the editor hides the dock.
 
-- **Home** opens with **Continue** when you have unfinished work. Swipe **Today & themes** horizontally to browse the daily unlock, free picks and Premium pages. The carousel skips the drawing shown in Continue. A redo-only save qualifies for Continue. A finished page, starter example or save awaiting recovery does not.
+- **Home** opens with **Continue** when you have unfinished work. Swipe **Today & Themes** horizontally. A lock and play badge marks the daily unlock, an open lock an earned drawing, a star a featured page, a sun the free daily page and a crown a Premium page. Use Search for subject filters. The carousel skips the drawing shown in Continue. A redo-only save qualifies for Continue. A finished page, starter example or save awaiting recovery does not.
 - **Today’s unlock** alternates between Moonrise Cove and Daybreak Peaks at local midnight. Each simulated ad earns only its own drawing. A completed unlock stays earned on later rotations. The free journal suggestion rotates separately and never requires an ad.
 - **Gleam Premium** sits below the carousel. In Debug, tap **Start free trial** to enable the session preview. Tapping **Star Garden** or **Above the Clouds** first shows the drawing and offer. Closing it leaves the page locked. Starting the trial there opens the selected drawing.
 - **Slow mornings** opens Cozy search results. **Today’s Color Journal** opens the journal, where **Tap to color** uses the linked drawing or today’s free suggestion. **Mix your own colors** opens My palettes.
