@@ -499,14 +499,10 @@ final class BookshelfTests: XCTestCase {
                     let icon = try XCTUnwrap(UIImage(systemName: name), name)
                     XCTAssertTrue(icon.isSymbolImage, name)
                     XCTAssertEqual(name.hasSuffix(".fill"), selected)
-                    #if compiler(>=6.2)
-                        if #available(iOS 26, *) {
-                            let image = try XCTUnwrap(SystemGallery.icon(tab, selected: selected))
-                            XCTAssertEqual(image.renderingMode, .alwaysTemplate)
-                            XCTAssertTrue(image.isSymbolImage)
-                            XCTAssertEqual(image.size, icon.size)
-                        }
-                    #endif
+                    let font = UIFont.systemFont(ofSize: 12, weight: .semibold)
+                    let title = (tab.rawValue as NSString).size(withAttributes: [.font: font])
+                    XCTAssertLessThanOrEqual(title.height, GalleryLayout.captionBox)
+                    XCTAssertLessThan(title.width, 51 - 4)
                 }
             }
         }
@@ -556,35 +552,35 @@ final class BookshelfTests: XCTestCase {
         }
 
         @MainActor
-        func testSearchPushKeepsNativeDockSelectionAndHasNoPageDissolve() throws {
-            #if compiler(>=6.2)
-                if #available(iOS 26, *) {
-                    let shelf = launch()
-                    let routes = GalleryRouter()
-                    let gallery = SystemGallery(shelf: shelf, routes: routes)
-                    let delegate = gallery.makeCoordinator()
-                    let controller = gallery.makeDockController(coordinator: delegate, phase: .active)
-                    controller.loadViewIfNeeded()
-                    let library = try XCTUnwrap(controller.tabs.first { $0.identifier == GalleryTab.library.id })
-                    let search = try XCTUnwrap(controller.tabs.last as? UISearchTab)
-                    XCTAssertNotNil(search.viewController)
-                    XCTAssertTrue(delegate.tabBarController(controller, shouldSelectTab: library))
-                    controller.selectedTab = library
-                    delegate.tabBarController(controller, didSelectTab: library, previousTab: nil)
-                    shelf.selection.selectProjects()
-                    let before = shelf.selection
-                    XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
-                    XCTAssertEqual(routes.path.count, 1)
-                    XCTAssertEqual(shelf.selection, before)
-                    XCTAssertTrue(controller.selectedTab === library)
-                    XCTAssertFalse(delegate.tabBarController(controller, shouldSelectTab: search))
-                    XCTAssertEqual(routes.path.count, 1)
-                    let animator = delegate.tabBarController(
-                        controller, animationControllerForTransitionFrom: UIViewController(), to: UIViewController()
-                    )
-                    XCTAssertEqual(animator?.transitionDuration(using: nil), 0)
-                }
-            #endif
+        func testSearchMorphKeepsDockSelectionAndCancelsLateFocus() {
+            let shelf = launch()
+            let routes = GalleryRouter()
+            shelf.selection.selectProjects()
+            let before = shelf.selection
+            routes.openSearch(focus: true)
+            XCTAssertEqual(routes.dock, .opening)
+            XCTAssertTrue(routes.path.isEmpty)
+            routes.search.query = "bear"
+            routes.openSearch(focus: true)
+            routes.expandField()
+            XCTAssertEqual(routes.dock, .search)
+            XCTAssertEqual(routes.search.query, "bear")
+            routes.show(.settings)
+            XCTAssertEqual(routes.path.count, 1)
+            routes.path.removeLast()
+            XCTAssertEqual(routes.search.query, "bear")
+            routes.closeSearch()
+            XCTAssertEqual(routes.dock, .tabs)
+            XCTAssertEqual(shelf.selection, before)
+
+            routes.openSearch(focus: true)
+            routes.closeSearch()
+            routes.expandField()
+            XCTAssertEqual(routes.dock, .tabs)
+            routes.openSearch(subject: .cozy)
+            XCTAssertEqual(routes.dock, .search)
+            XCTAssertEqual(routes.search, .search(subject: .cozy))
+            XCTAssertTrue(routes.path.isEmpty)
         }
 
         func testAllBundledImagesAndGalleryThumbnailsDecode() async throws {

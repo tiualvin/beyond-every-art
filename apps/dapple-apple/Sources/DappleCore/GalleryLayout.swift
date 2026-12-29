@@ -8,10 +8,12 @@ struct GalleryLayout {
     static let gap: CGFloat = 12
     static let dockInset: CGFloat = 4
     static let dockGap: CGFloat = 10
-    // The fallback uses the same symbol weight and baseline for all three
-    // sections. UIKit sizes its own symbols and captions on iOS 26.
-    static let dockSymbolSize: CGFloat = 21
-    static let dockLabelSize: CGFloat = 11
+    // Keep both rows identical across all three tabs, including filled symbols.
+    static let dockSymbolSize: CGFloat = 19
+    static let dockLabelSize: CGFloat = 10.5
+    static let symbolBox: CGFloat = 23
+    static let captionBox: CGFloat = 16
+    static let captionGap: CGFloat = 2
     static let dockTop: CGFloat = 12
     let titleInset: CGFloat
     let headerWidth: CGFloat
@@ -23,6 +25,8 @@ struct GalleryLayout {
     let cardWidth: CGFloat
     let dockWidth: CGFloat
     let dockHeight: CGFloat
+    let searchHeight: CGFloat
+    let searchWidth: CGFloat
     var tabBarWidth: CGFloat { dockWidth - dockHeight - Self.dockGap }
     var tabWidth: CGFloat { (tabBarWidth - 2 * Self.dockInset) / CGFloat(GalleryTab.allCases.count) }
     var tabHeight: CGFloat { dockHeight - 2 * Self.dockInset }
@@ -68,6 +72,8 @@ struct GalleryLayout {
         // and positive, even before the window has its final bounds.
         dockWidth = min(424, max(minimum, viewport.width - 32))
         dockBottom = bottomSafeArea > 0 ? max(16, bottomSafeArea - 12) : 8
+        searchHeight = accessibility ? 72 : largeType ? 56 : 50
+        searchWidth = min(620, max(minimum, viewport.width - 16))
     }
 
     func tab(at point: CGPoint, rightToLeft: Bool) -> GalleryTab? {
@@ -76,6 +82,45 @@ struct GalleryLayout {
         else { return nil }
         let i = min(tabs.count - 1, Int(point.x / tabWidth))
         return tabs[rightToLeft ? tabs.count - 1 - i : i]
+    }
+}
+
+/// The magnifier is the same trailing surface throughout. First it takes
+/// space from the tabs. Then the section chip retreats and X separates.
+enum GalleryDockPhase {
+    case tabs, opening, search
+
+    var searching: Bool { self != .tabs }
+}
+
+struct GalleryDockLayout {
+    let width: CGFloat
+    let height: CGFloat
+    let sections: CGFloat
+    let field: CGFloat
+    let trailingSpace: CGFloat
+
+    init(_ layout: GalleryLayout, phase: GalleryDockPhase) {
+        switch phase {
+        case .tabs:
+            width = layout.dockWidth
+            height = layout.dockHeight
+            sections = layout.tabBarWidth
+            field = height
+            trailingSpace = 0
+        case .opening:
+            width = layout.dockWidth
+            height = layout.searchHeight
+            sections = height
+            field = width - sections - GalleryLayout.dockGap
+            trailingSpace = 0
+        case .search:
+            width = layout.searchWidth
+            height = layout.searchHeight
+            sections = 0
+            trailingSpace = height + 8
+            field = width - trailingSpace
+        }
     }
 }
 

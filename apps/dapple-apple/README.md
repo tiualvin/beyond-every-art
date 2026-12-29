@@ -8,7 +8,7 @@ Gleam is an offline coloring book from Beyond Every Art. This native project inc
 2. Select the **Dapple** scheme and an installed **iPhone 16e** or **iPad** Simulator running iOS or iPadOS 17 or later.
 3. Press **⌘R**. Tap the magnifying glass beside the dock, choose **Animals** and tap **Bakery Nap**. The print should expand from its tile and settle upright before the tools appear.
 4. Draw, undo and redo. Tap **Fill**. Only the floating brush should remain. Draw through the old toolbar position, tap the brush to restore controls, then tap **Fit**.
-5. Go back to Search. **Animals** should still be selected. Go back once more to Home. Quit and reopen to check **Continue**.
+5. Go back to Search. **Animals** should still be selected. Tap the **X** beside the search field to return to Home. Quit and reopen to check **Continue**.
 
 Use Xcode 16.2 or later. Native Liquid Glass needs Xcode 26 or later and iOS or iPadOS 26 or later. Earlier combinations use a frosted material. Reduce Transparency or Increase Contrast selects solid surfaces. If the Metal compiler is missing, check Xcode → Settings → Components → Metal Toolchain.
 
@@ -29,14 +29,14 @@ A Debug launch argument of `-DappleDisableTestAds` hides new offers. Release als
 
 ## Home, Library and Studio
 
-The dock has three monochrome tabs and a separate Search button. Tap or slide between tabs. Artwork scrolls underneath the glass, and the last item can scroll clear of it. On iOS 26 and later, UIKit sizes the symbols and labels. Older systems use a floating SwiftUI dock. Opening Search, a book, Journal, Settings or the editor hides the dock.
+The dock has three monochrome tabs and a separate Search button. Tap or slide between tabs. Artwork scrolls underneath the glass, and the last item can scroll clear of it. All three symbols and captions share the same alignment on iPhone and iPad. Large accessibility sizes and short landscape windows use symbols with spoken labels. Opening a book, Journal, Settings or the editor hides the dock.
 
 - **Home** opens with **Continue** when you have unfinished work. Swipe **Today & Themes** horizontally. A lock and play badge marks the daily unlock, an open lock an earned drawing, a star a featured page, a sun the free daily page and a crown a Premium page. Use Search for subject filters. The carousel skips the drawing shown in Continue. A redo-only save qualifies for Continue. A finished page, starter example or save awaiting recovery does not.
 - **Today’s unlock** alternates between Moonrise Cove and Daybreak Peaks at local midnight. Each simulated ad earns only its own drawing. A completed unlock stays earned on later rotations. The free journal suggestion rotates separately and never requires an ad.
 - **Gleam Premium** sits below the carousel. In Debug, tap **Start free trial** to enable the session preview. Tapping **Star Garden** or **Above the Clouds** first shows the drawing and offer. Closing it leaves the page locked. Starting the trial there opens the selected drawing.
 - **Slow mornings** opens Cozy search results. **Today’s Color Journal** opens the journal, where **Tap to color** uses the linked drawing or today’s free suggestion. **Mix your own colors** opens My palettes.
-- **Search** opens a drawing grid from any tab. Tap the bottom field to search by title, collection, artist or subject. The field rises with the keyboard while the results scroll above it. Each drawing shows its collection. An open lock means free, a seal means earned, a crown means Premium access and a closed lock opens a Premium preview. VoiceOver reads the access state.
-- **Themes** and **Levels** narrow the results. For example, type **flower** in **Animals** to find scenes with daisies, lilies or tulips. Choose **Show all** to keep the query and see Flower Shop and Garden anemones first. Returning from a drawing keeps the query, filters and scroll position. Back takes you to the original tab.
+- **Search** opens a drawing grid from any tab. Tap the magnifier to expand the dock into a field and a separate **X**. The field rises with the keyboard while the results scroll. Search by title, collection, artist or subject. Tap the magnifier again to show or hide the keyboard. The small clear button removes the query. The separate **X** closes Search. Each drawing shows its collection. An open lock means free, a seal means earned, a crown means Premium access and a closed lock opens a Premium preview. VoiceOver reads the access state.
+- **Themes** and **Levels** narrow the results. For example, type **flower** in **Animals** to find scenes with daisies, lilies or tulips. Choose **Show all** to keep the query and see Flower Shop and Garden anemones first. Returning from a drawing keeps the query, filters and scroll position. Closing Search takes you to the original tab and scroll position.
 - **Library → Saved** keeps your existing favorites, including their order. Hold a page or tap its three dots to save or remove it. The sort menu includes an inline text filter. **Library → Projects** includes all personal work, even pages you haven’t saved to your collection. Browse **In progress**, **Finished** or **Collections**. Mark a page finished through its menu. Drawing on it again returns it to In progress.
 - **Studio** opens with Today’s mood and thoughts, a coloring shortcut and **Add Entry**. **My Bookshelf** shows four portrait covers. Highlighted books appear first and available coloring collections fill any remaining spaces. Tap a cover to read, or tap the heading to manage books and browse every collection.
 
@@ -92,6 +92,6 @@ A bounded undo cache keeps recent edits fast. Long documents can use a verified,
 
 ## Implementation and checks
 
-SwiftUI lays out the gallery, controls and opening print. A system tab controller manages the dock on iOS 26 and later. UIKit collects coalesced finger and Pencil samples. Swift and C compute stroke coverage and region clipping. MetalKit uploads changed paint tiles and composites the sheet, user pigment and immutable print. A software path uses the same paint data. Previews render away from the stroke path.
+SwiftUI lays out the gallery, floating dock, controls and opening print. UIKit collects coalesced finger and Pencil samples. Swift and C compute stroke coverage and region clipping. MetalKit uploads changed paint tiles and composites the sheet, user pigment and immutable print. A software path uses the same paint data. Previews render away from the stroke path.
 
 See [credits and provenance](CREDITS.md), the [earlier ten-reviewer report](REVIEW.md) and [verification record](VERIFY.md). Linux checks cover the engine, resources and project structure. Run **⌘U** in Xcode for the hosted and UI suites, or use `bash Scripts/check-mac.sh` to test both Simulator sizes. Apple compilation, visual behavior and real device performance still need verification.

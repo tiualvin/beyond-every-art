@@ -610,11 +610,22 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(find("undo").isEnabled)
     }
 
-    private func openSearch() {
+    private func openSearch(keepFocus: Bool = false) {
         tap("open-search")
-        XCTAssertTrue(find("close-search").isHittable)
+        // Focus is delayed until the section pill has contracted. It also
+        // works with a hardware keyboard attached to the simulator.
+        let hide = find("hide-search-keyboard")
+        let field = find("search-drawings")
+        let close = find("close-search")
+        XCTAssertTrue(close.isHittable)
+        XCTAssertEqual(close.label, "Close search")
+        XCTAssertGreaterThanOrEqual(close.frame.minX, field.frame.maxX)
+        XCTAssertEqual(close.frame.midY, field.frame.midY, accuracy: 2)
         XCTAssertEqual(find("gallery-heading").label, "Search")
-        XCTAssertTrue(find("search-drawings").exists)
+        if !keepFocus {
+            hide.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        }
         XCTAssertFalse(item("tab-home").exists && item("tab-home").isHittable)
     }
 
@@ -622,7 +633,7 @@ final class DappleUITests: XCTestCase {
     /// viewport on compact phones. Never tap through the floating controls.
     private func revealGallery(_ id: String, towardsTop: Bool = false) {
         let list = find("gallery-scroll")
-        let dock = item("tab-home")
+        let dock = item("search-drawings").exists ? item("search-drawings") : item("tab-home")
         let bottom = dock.exists && dock.isHittable ? dock.frame.minY : list.frame.maxY
         for _ in 0..<16 {
             let element = item(id)
@@ -689,7 +700,6 @@ final class DappleUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(window.maxY - dock.maxY, 0)
         XCTAssertEqual(dock.midX, window.midX, accuracy: 6)
         if selected == "Library" { XCTAssertFalse(item("drawing-count").exists) }
-        let nativeTabBar = app.tabBars.firstMatch.exists
         for (name, button) in zip(names, buttons) {
             XCTAssertTrue(button.isHittable, name)
             XCTAssertEqual(button.label, name)
@@ -698,13 +708,7 @@ final class DappleUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, name)
             XCTAssertEqual(button.frame.width, first.width, accuracy: 1, name)
             XCTAssertEqual(button.frame.midY, first.midY, accuracy: 1, name)
-            // UIKit expands neighboring accessibility frames past the visible
-            // edges. Each tab must still have its own 44-point tap target.
-            let frame = button.frame
-            let target =
-                nativeTabBar
-                ? CGRect(x: frame.midX - 22, y: frame.midY - 22, width: 44, height: 44)
-                : frame.insetBy(dx: 1, dy: 1)
+            let target = button.frame.insetBy(dx: 1, dy: 1)
             for other in buttons where other.label != name {
                 XCTAssertFalse(target.intersects(other.frame), name)
             }
@@ -796,7 +800,7 @@ final class DappleUITests: XCTestCase {
         // Even the daily page belongs to the complete Search catalogue.
         for _ in 0..<10 {
             list.swipeUp()
-            if last.exists && last.isHittable && last.frame.maxY <= list.frame.maxY { break }
+            if last.exists && last.isHittable && last.frame.maxY <= dock.frame.minY { break }
         }
         XCTAssertTrue(last.isHittable)
         XCTAssertLessThanOrEqual(last.frame.maxY, dock.frame.minY)
@@ -807,6 +811,30 @@ final class DappleUITests: XCTestCase {
         XCTAssertFalse(item("filter-all").exists)
     }
 
+    func testSearchFocusAndCloseRestoreScrolledHome() {
+        app.launch()
+        revealGallery("home-cozy")
+        let start = find("home-cozy").frame.midY
+        openSearch(keepFocus: true)
+        let field = find("search-drawings")
+        field.typeText("flower")
+        XCTAssertEqual(field.value as? String, "flower")
+        let close = find("close-search")
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists && keyboard.frame.width >= app.frame.width * 0.9 {
+            XCTAssertLessThanOrEqual(close.frame.maxY, keyboard.frame.minY + 1)
+        }
+        XCTAssertLessThan(find("clear-search").frame.maxX, close.frame.minX)
+        tap("clear-search")
+        XCTAssertTrue(find("hide-search-keyboard").exists)
+        record("Focused Search with a separate glass close button")
+        tap("close-search")
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        checkDock("Home")
+        XCTAssertEqual(find("home-cozy").frame.midY, start, accuracy: 2)
+        XCTAssertFalse(item("search-drawings").exists)
+    }
+
     func testSearchDockFollowsKeyboardAndBroadensFlowerResults() {
         app.launch()
         openSearch()
@@ -814,7 +842,7 @@ final class DappleUITests: XCTestCase {
         let field = find("search-drawings")
         let list = find("gallery-scroll")
         let resting = field.frame
-        XCTAssertLessThanOrEqual(list.frame.maxY, resting.minY + 1)
+        XCTAssertGreaterThan(list.frame.maxY, resting.midY)
         XCTAssertLessThan(app.frame.maxY - resting.maxY, 64)
         field.tap()
         field.typeText("flower")
@@ -826,7 +854,7 @@ final class DappleUITests: XCTestCase {
             XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1)
             XCTAssertLessThan(field.frame.midY, resting.midY)
         }
-        XCTAssertLessThanOrEqual(list.frame.maxY, field.frame.minY + 1)
+        XCTAssertGreaterThan(list.frame.maxY, field.frame.midY)
         record("Flowers in animal scenes above the keyboard")
         tap("search-all-matches")
         XCTAssertTrue(find("filter-all").isSelected)
@@ -980,6 +1008,7 @@ final class DappleUITests: XCTestCase {
         revealGallery("home-cozy")
         tap("home-cozy")
         XCTAssertTrue(find("filter-cozy").isSelected)
+        XCTAssertTrue(find("show-search-keyboard").exists)
         tap("close-search")
         revealGallery("home-journal")
         tap("home-journal")
@@ -1078,7 +1107,7 @@ final class DappleUITests: XCTestCase {
 
     /// Sample the glass between the icon and the leading edge of the
     /// unselected Library tab. Ignore text, snapshots of the status bar,
-    /// and changes to the shape of UIKit's selection highlight.
+    /// and the dock selection highlight.
     private func dockSample(_ tab: CGRect) throws -> [Int] {
         let screen = try XCTUnwrap(app.screenshot().image.cgImage)
         let scale = CGFloat(screen.width) / app.frame.width

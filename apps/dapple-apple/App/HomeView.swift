@@ -243,11 +243,11 @@ struct PremiumInvitation: View {
 private enum HomeFeature: String, CaseIterable {
     case cozy, journal, palettes
 
-    var destination: GalleryDestination {
+    func open(in routes: GalleryRouter) {
         switch self {
-        case .cozy: return .search(.cozy)
-        case .journal: return .journal
-        case .palettes: return .palettes
+        case .cozy: routes.openSearch(subject: .cozy)
+        case .journal: routes.show(.journal)
+        case .palettes: routes.show(.palettes)
         }
     }
 
@@ -274,6 +274,7 @@ private enum HomeFeature: String, CaseIterable {
 
 private struct FeatureCard: View {
     let shelf: Bookshelf
+    @Environment(GalleryRouter.self) private var routes
     let feature: HomeFeature
     let width: CGFloat
     @Environment(\.dappleTheme) private var theme
@@ -284,7 +285,9 @@ private struct FeatureCard: View {
             Text(copy.section.uppercased())
                 .font(.caption.weight(.semibold)).tracking(1.6)
                 .foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
-            GalleryLink(value: feature.destination) {
+            Button {
+                feature.open(in: routes)
+            } label: {
                 VStack(spacing: 8) {
                     illustration
                         .frame(maxWidth: .infinity)

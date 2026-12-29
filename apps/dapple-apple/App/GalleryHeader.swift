@@ -2,26 +2,11 @@ import SwiftUI
 
 struct GalleryHeader: View {
     let selection: GallerySelection
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var vertical
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            if selection.searching {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.backward")
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(width: 44, height: 44).contentShape(Circle())
-                }
-                .buttonStyle(PressFeedback())
-                .controlSurface(Circle(), interactive: true)
-                .accessibilityLabel("Back")
-                .accessibilityIdentifier("close-search")
-                .frame(height: GalleryLayout.headerHeight)
-            }
             title
             GalleryLink(value: GalleryDestination.settings) {
                 Image(systemName: "gearshape")

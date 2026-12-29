@@ -268,17 +268,51 @@ final class LibraryNavigationTests: XCTestCase {
     }
 
     func testDockSymbolsAndCaptionsLeaveTheWholeTargetAvailable() {
-        XCTAssertEqual(GalleryLayout.dockSymbolSize, 21)
-        XCTAssertEqual(GalleryLayout.dockLabelSize, 11)
+        XCTAssertLessThan(GalleryLayout.dockSymbolSize, GalleryLayout.symbolBox)
+        XCTAssertLessThan(GalleryLayout.dockLabelSize, GalleryLayout.captionBox)
+        let rows = GalleryLayout.symbolBox + GalleryLayout.captionGap + GalleryLayout.captionBox
         for width: CGFloat in [320, 375, 390, 414, 430, 744, 834, 1194, 1366] {
             let dock = GalleryLayout(
                 viewport: CGSize(width: width, height: 730), tab: .home,
                 accessibility: false, largeType: false)
             XCTAssertGreaterThanOrEqual(dock.tabWidth, 68)
+            XCTAssertGreaterThanOrEqual(dock.tabHeight - rows, 12)
             XCTAssertGreaterThanOrEqual(dock.tabHeight, 44)
             XCTAssertGreaterThanOrEqual(dock.dockHeight, 44)
             XCTAssertLessThan(dock.tabBarWidth + dock.dockHeight, dock.dockWidth)
             XCTAssertEqual(dock.dockWidth, min(424, width - 32))
+        }
+    }
+
+    func testSearchExpandsFromMagnifierAndReleasesTheCloseButton() {
+        for width in stride(from: 220, through: 1370, by: 5) {
+            for height in [240, 375, 714, 1024] {
+                for (large, accessibility) in [(false, false), (true, false), (true, true)] {
+                    let layout = GalleryLayout(
+                        viewport: CGSize(width: width, height: height), tab: .home,
+                        accessibility: accessibility, largeType: large, bottomSafeArea: 34)
+                    let tabs = GalleryDockLayout(layout, phase: .tabs)
+                    let opening = GalleryDockLayout(layout, phase: .opening)
+                    let search = GalleryDockLayout(layout, phase: .search)
+                    XCTAssertEqual(tabs.sections, layout.tabBarWidth)
+                    XCTAssertEqual(tabs.field, tabs.height)
+                    XCTAssertEqual(opening.sections, opening.height)
+                    XCTAssertEqual(opening.width, tabs.width)
+                    XCTAssertEqual(opening.sections + GalleryLayout.dockGap + opening.field, opening.width)
+                    XCTAssertEqual(opening.trailingSpace, 0)
+                    XCTAssertGreaterThan(opening.field, tabs.field)
+                    XCTAssertEqual(search.sections, 0)
+                    XCTAssertGreaterThan(search.field, opening.field)
+                    XCTAssertEqual(search.field + search.trailingSpace, search.width)
+                    XCTAssertGreaterThanOrEqual(search.height, 44)
+                    XCTAssertGreaterThan(search.trailingSpace, search.height)
+                    XCTAssertLessThanOrEqual(search.width, min(CGFloat(width), 620))
+                    if width >= 320 {
+                        // Clear, the magnifier and the X each have their own slot.
+                        XCTAssertGreaterThanOrEqual(search.field - 2 * 44 - 4, 120)
+                    }
+                }
+            }
         }
     }
 

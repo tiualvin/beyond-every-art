@@ -30,7 +30,7 @@ for (runtime, devices) in list.devices {
         let model = (item.deviceTypeIdentifier ?? item.name).lowercased()
         let kind: String, score: Int
         if model.contains("iphone") {
-            // Exercise the standalone bar and the older floating dock when
+            // Exercise native glass and the frosted fallback when
             // both generations of iPhone runtime are installed.
             kind = major >= 26 ? "phone" : "legacy-phone"
             if model.contains("16e") {
