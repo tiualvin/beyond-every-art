@@ -12,7 +12,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
-import { archivePagePath, buildPagination } from '@/lib/content/pagination'
+import {
+  archivePagePath,
+  buildPagination,
+  type Pagination,
+} from '@/lib/content/pagination'
 import type { Archive, PostPage } from '@/lib/content/queries'
 import type { Alternates } from '@/lib/i18n/alternates'
 import { dictionaryFor } from '@/lib/i18n/dictionaries'
@@ -154,12 +158,14 @@ export function LocaleArchive({
   locale,
   archive,
   kind,
+  pagination,
 }: {
   locale: Locale
   archive: Archive
   kind: 'topic' | 'author'
+  pagination?: Pagination
 }) {
-  const t = dictionaryFor(locale).archive
+  const { archive: t, home: pageLabels } = dictionaryFor(locale)
   return (
     <main>
       <section className="archive">
@@ -175,6 +181,35 @@ export function LocaleArchive({
             </div>
           </FadeIn>
           <PostList posts={archive.posts} />
+          {pagination && pagination.totalPages > 1 && (
+            <nav className="pagination" aria-label={t.topic}>
+              {pagination.prevPath ? (
+                <Link
+                  className="button button--ghost"
+                  href={pagination.prevPath}
+                  rel="prev"
+                >
+                  {pageLabels.newer}
+                </Link>
+              ) : (
+                <span />
+              )}
+              <p className="pagination__status">
+                {pageLabels.page(pagination.page, pagination.totalPages)}
+              </p>
+              {pagination.nextPath ? (
+                <Link
+                  className="button button--ghost"
+                  href={pagination.nextPath}
+                  rel="next"
+                >
+                  {pageLabels.older}
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
         </div>
       </section>
     </main>

@@ -880,6 +880,7 @@ export type Archive = {
   /** A tag's featured image. Authors keep theirs on the author record. */
   image: MediaImage | null
   posts: PostCard[]
+  totalPages?: number
 }
 
 export type SlugRef = { slug: string; updatedAt: string | null }
@@ -1329,6 +1330,7 @@ async function readArchive(
   slug: string,
   relationField: 'tags' | 'authors',
   locale: Locale = DEFAULT_LOCALE,
+  page?: number,
 ): Promise<Archive | null> {
   try {
     const payload = await getPayloadClient()
@@ -1363,15 +1365,29 @@ async function readArchive(
       overrideAccess: true,
       depth: 1,
       limit: 100,
+      ...(page !== undefined ? { page } : {}),
       sort:
-        locale === DEFAULT_LOCALE ? '-publishedAt' : '-translationPublishedAt',
+        page === undefined
+          ? locale === DEFAULT_LOCALE
+            ? '-publishedAt'
+            : '-translationPublishedAt'
+          : [
+              locale === DEFAULT_LOCALE
+                ? '-publishedAt'
+                : '-translationPublishedAt',
+              '-id',
+            ],
       where: {
         and: [{ [relationField]: { in: [doc.id] } }, liveIn(locale)],
       },
       ...localeArgs(locale),
     })
     // A translated archive with nothing live in its language does not exist.
-    if (locale !== DEFAULT_LOCALE && posts.docs.length === 0) return null
+    if (
+      locale !== DEFAULT_LOCALE &&
+      (page === undefined ? posts.docs.length === 0 : posts.totalDocs === 0)
+    )
+      return null
 
     return {
       name: doc.name ?? slug,
@@ -1380,6 +1396,7 @@ async function readArchive(
       metaTitle: doc.metaTitle?.trim() || null,
       metaDescription: doc.metaDescription?.trim() || null,
       image: toMediaImage(doc.featuredImage),
+      ...(page !== undefined ? { totalPages: posts.totalPages } : {}),
       posts: (posts.docs as RawPost[])
         .map((doc) => toPostCard(doc, locale))
         .filter((p): p is PostCard => p !== null),
@@ -1400,10 +1417,9 @@ const getArchive = cachedRead('archive', readArchive, [
 export function getPostsByTag(
   slug: string,
   locale: Locale = DEFAULT_LOCALE,
+  page = 1,
 ): Promise<Archive | null> {
-  return locale === DEFAULT_LOCALE
-    ? getArchive('tags', slug, 'tags')
-    : getArchive('tags', slug, 'tags', locale)
+  return getArchive('tags', slug, 'tags', locale, page)
 }
 
 /** Posts written by an author, plus the author's own metadata. */

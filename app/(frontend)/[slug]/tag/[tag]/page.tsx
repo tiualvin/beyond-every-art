@@ -2,6 +2,12 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 
+import {
+  archivePagePath,
+  buildPagination,
+  parsePageParam,
+} from '@/lib/content/pagination'
+
 import { getPostsByTag, getSiteSettings } from '@/lib/content/queries'
 import { alternatesForPath } from '@/lib/i18n/alternates'
 import { getLocaleIndex } from '@/lib/i18n/locale-index'
@@ -20,23 +26,46 @@ import { LocaleArchive, localeArchiveMetadata } from '../../../locale-pages'
 // and at least one article live in that language; otherwise a 404.
 export const dynamic = 'force-dynamic'
 
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
+
 type Params = { slug: string; tag: string }
 
-const resolve = cache(async (locale: string, tag: string) => {
+const resolve = cache(async (locale: string, tag: string, page: number) => {
   if (!isPrefixedLocale(locale)) return null
   await requireLookupableSlug(tag)
-  const archive = await getPostsByTag(tag, locale as Locale)
-  if (!archive) await recordSlugMiss()
+  const archive = await getPostsByTag(tag, locale as Locale, page)
+  if (!archive && page === 1) await recordSlugMiss()
   return archive
 })
 
+async function resolvePage(
+  locale: string,
+  tag: string,
+  rawPage: string | string[] | undefined,
+) {
+  const page = parsePageParam(rawPage)
+  if (!Number.isSafeInteger(page)) notFound()
+  const first = await resolve(locale, tag, 1)
+  if (!first || page === 1) return { first, archive: first, page }
+  if (page > (first.totalPages ?? 1)) notFound()
+  const archive = await resolve(locale, tag, page)
+  if (!archive || page > (archive.totalPages ?? 1)) notFound()
+  return { first, archive, page }
+}
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<Params>
+  searchParams: SearchParams
 }): Promise<Metadata> {
   const { slug: locale, tag } = await params
-  const archive = await resolve(locale, tag)
+  const { first: archive, page } = await resolvePage(
+    locale,
+    tag,
+    (await searchParams).page,
+  )
   if (!archive) return { title: 'Not found' }
   const path = localeTagPath(archive.slug, locale as Locale)
   const [settings, index] = await Promise.all([
@@ -46,19 +75,25 @@ export async function generateMetadata({
   return localeArchiveMetadata({
     locale: locale as Locale,
     archive,
-    path,
-    alternates: alternatesForPath(index, path),
+    path: archivePagePath(path, page),
+    alternates: page === 1 ? alternatesForPath(index, path) : null,
     siteTitle: settings.title,
   })
 }
 
 export default async function TranslatedTagPage({
   params,
+  searchParams,
 }: {
   params: Promise<Params>
+  searchParams: SearchParams
 }) {
   const { slug: locale, tag } = await params
-  const archive = await resolve(locale, tag)
+  const { archive, page } = await resolvePage(
+    locale,
+    tag,
+    (await searchParams).page,
+  )
   if (!archive) {
     if (isPrefixedLocale(locale)) {
       await logMissingRoute(localeTagPath(tag, locale as Locale))
@@ -66,6 +101,15 @@ export default async function TranslatedTagPage({
     notFound()
   }
   return (
-    <LocaleArchive locale={locale as Locale} archive={archive} kind="topic" />
+    <LocaleArchive
+      locale={locale as Locale}
+      archive={archive}
+      kind="topic"
+      pagination={buildPagination({
+        basePath: localeTagPath(archive.slug, locale as Locale),
+        page,
+        totalPages: archive.totalPages ?? 1,
+      })}
+    />
   )
 }

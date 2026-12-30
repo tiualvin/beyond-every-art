@@ -3,6 +3,12 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 
+import {
+  archivePagePath,
+  buildPagination,
+  parsePageParam,
+} from '@/lib/content/pagination'
+
 import { adClientFor } from '@/lib/ads/eligibility'
 import {
   getPostsByTag,
@@ -33,6 +39,8 @@ import { FadeIn } from '../../components/motion/fade-in'
 // behind it are cached and purged on publish (lib/cache/content.ts).
 export const dynamic = 'force-dynamic'
 
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
+
 type Params = { slug: string }
 
 /** Enough to move on with, without turning the foot into a second archive. */
@@ -40,23 +48,45 @@ const SIBLING_TOPICS = 5
 
 // Resolved once per request, and gated first: a slug that cannot name a tag
 // is answered 404 without a query. See `lib/security/slug-requests.ts`.
-const resolve = cache(async (slug: string) => {
+const resolve = cache(async (slug: string, page: number) => {
   await requireLookupableSlug(slug)
-  const archive = await getPostsByTag(slug)
-  if (!archive) await recordSlugMiss()
+  const archive = await getPostsByTag(slug, DEFAULT_LOCALE, page)
+  if (!archive && page === 1) await recordSlugMiss()
   return archive
 })
 
+async function resolvePage(
+  slug: string,
+  rawPage: string | string[] | undefined,
+) {
+  const page = parsePageParam(rawPage)
+  if (!Number.isSafeInteger(page)) notFound()
+  const first = await resolve(slug, 1)
+  if (!first || page === 1) return { first, archive: first, page }
+  if (page > (first.totalPages ?? 1)) notFound()
+  const archive = await resolve(slug, page)
+  if (!archive || page > (archive.totalPages ?? 1)) notFound()
+  return { first, archive, page }
+}
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<Params>
+  searchParams: SearchParams
 }): Promise<Metadata> {
   const { slug } = await params
-  const archive = await resolve(slug)
+  const { first: archive, page } = await resolvePage(
+    slug,
+    (await searchParams).page,
+  )
   if (!archive) return { title: 'Not found' }
   const siteUrl = getSiteUrl()
-  const canonical = absoluteUrl(tagPath(archive.slug), siteUrl)
+  const canonical = absoluteUrl(
+    archivePagePath(tagPath(archive.slug), page),
+    siteUrl,
+  )
   const settings = await getSiteSettings()
   // The tag's own search fields first, then a sentence built from its
   // articles; the newest article's image when the tag has none of its own.
@@ -74,10 +104,10 @@ export async function generateMetadata({
     typeof meta.title === 'string' ? meta.title : meta.title.absolute
   // Other languages' archives of this tag, once there are any; nothing is
   // added to a tag that exists in English only.
-  const alternates = alternatesForPath(
-    await getLocaleIndex(),
-    tagPath(archive.slug),
-  )
+  const alternates =
+    page === 1
+      ? alternatesForPath(await getLocaleIndex(), tagPath(archive.slug))
+      : null
   const languages = hreflangFor(alternates, siteUrl)
   return {
     title: meta.title,
@@ -100,14 +130,28 @@ export async function generateMetadata({
   }
 }
 
-export default async function TagPage({ params }: { params: Promise<Params> }) {
+export default async function TagPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<Params>
+  searchParams: SearchParams
+}) {
   const { slug } = await params
-  const archive = await resolve(slug)
+  const { archive, first, page } = await resolvePage(
+    slug,
+    (await searchParams).page,
+  )
   if (!archive) {
     await logMissingRoute(tagPath(slug))
     notFound()
   }
 
+  const pagination = buildPagination({
+    basePath: tagPath(archive.slug),
+    page,
+    totalPages: archive.totalPages ?? 1,
+  })
   const subjects = await getTagsWithCounts()
   // The topic archive carries listing units on the same terms as the journal.
   const adClient = adClientFor()
@@ -130,11 +174,11 @@ export default async function TagPage({ params }: { params: Promise<Params> }) {
   const siteUrl = getSiteUrl()
   const jsonLd = serializeJsonLd(
     buildCollectionPageJsonLd({
-      url: absoluteUrl(tagPath(archive.slug), siteUrl),
+      url: absoluteUrl(archivePagePath(tagPath(archive.slug), page), siteUrl),
       name: archive.name,
       // The same sentence the meta description carries, so the two never
       // describe one page differently.
-      description: topicMeta(archive, settings.title).description,
+      description: topicMeta(first ?? archive, settings.title).description,
       siteName: settings.title,
       siteUrl,
     }),
@@ -189,6 +233,35 @@ export default async function TagPage({ params }: { params: Promise<Params> }) {
             <p className="archive__empty">
               Nothing filed under this topic yet.
             </p>
+          )}
+          {pagination.totalPages > 1 && (
+            <nav className="pagination" aria-label="Topic pages">
+              {pagination.prevPath ? (
+                <Link
+                  className="button button--ghost"
+                  href={pagination.prevPath}
+                  rel="prev"
+                >
+                  Newer stories
+                </Link>
+              ) : (
+                <span />
+              )}
+              <p className="pagination__status">
+                Page {pagination.page} of {pagination.totalPages}
+              </p>
+              {pagination.nextPath ? (
+                <Link
+                  className="button button--ghost"
+                  href={pagination.nextPath}
+                  rel="next"
+                >
+                  Older stories
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
           )}
         </div>
       </section>
